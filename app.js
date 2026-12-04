@@ -21,6 +21,9 @@
     searchClear: document.getElementById('search-clear'),
     sortSelect: document.getElementById('sort-select'),
     filterChips: document.getElementById('filter-chips'),
+    statTotalGames: document.getElementById('stat-total-games'),
+    statBotsGames: document.getElementById('stat-bots-games'),
+    chipGroupLabel: document.getElementById('chip-group-label'),
     resultsSummary: document.getElementById('results-summary'),
     recentSection: document.getElementById('recent-section'),
     recentChips: document.getElementById('recent-chips'),
@@ -309,7 +312,24 @@
       .replace(/'/g, '&#39;');
   }
 
+  function renderHeroStats() {
+    const total = games.length;
+    const bots = games.filter((g) => g.hasBots).length;
+    const maxPlayers = Math.max(2, ...games.map((g) => g.maxPlayers || 2));
+
+    if (els.statTotalGames) {
+      els.statTotalGames.textContent = `${total} ${total === 1 ? 'jogo completo' : 'jogos completos'}`;
+    }
+    if (els.statBotsGames) {
+      els.statBotsGames.textContent = `🤖 ${bots} ${bots === 1 ? 'jogo com Bots (IA)' : 'jogos com Bots (IA)'}`;
+    }
+    if (els.chipGroupLabel) {
+      els.chipGroupLabel.textContent = `Grupo (2–${maxPlayers})`;
+    }
+  }
+
   function renderAll() {
+    renderHeroStats();
     renderFilterCounts();
     renderRecentBar();
     renderGamesGrid();
