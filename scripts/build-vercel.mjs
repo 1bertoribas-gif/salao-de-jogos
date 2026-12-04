@@ -24,7 +24,7 @@ const REMOTE_GAMES = {
   'jaipur-online': 'https://jaipuronline.netlify.app/',
   'dixit-online': 'https://dixitonline.netlify.app/',
   'citadels': 'https://citadels-sigma.vercel.app/'
-   'truco': 'https://1bertoribas-gif.github.io/truco/'
+   'truco': 'https://truco-raiz-online.vercel.app/'
 };
 
 function injectPortalBack(html, label) {
