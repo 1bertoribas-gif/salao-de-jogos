@@ -23,7 +23,7 @@ const REMOTE_GAMES = {
   'kelp-tubarao-vs-polvo': 'https://kelp-orpin.vercel.app/',
   'jaipur-online': 'https://jaipuronline.netlify.app/',
   'dixit-online': 'https://dixitonline.netlify.app/',
-  'citadels': 'https://citadels-sigma.vercel.app/'
+  'citadels': 'https://citadels-sigma.vercel.app/',
    'truco': 'https://truco-raiz-online.vercel.app/'
 };
 
