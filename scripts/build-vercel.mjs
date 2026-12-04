@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -14,17 +14,17 @@ const STATIC_FILES = [
   'favicon.svg'
 ];
 
-const GAMES = [
-  { slug: '7-wonders-duel', url: 'https://7wondersduel.vercel.app/' },
-  { slug: 'azul-multiplayer', url: 'https://azulonline.netlify.app/' },
-  { slug: 'bang-web', url: 'https://bang-bice.vercel.app/' },
-  { slug: 'castelos-borgonha', url: 'https://castlesofburgundy.netlify.app/' },
-  { slug: 'hive-multiplayer', url: 'https://hive-delta-teal.vercel.app/' },
-  { slug: 'kelp-tubarao-vs-polvo', url: 'https://kelp-orpin.vercel.app/' },
-  { slug: 'jaipur-online', url: 'https://jaipuronline.netlify.app/' },
-  { slug: 'dixit-online', url: 'https://dixitonline.netlify.app/' },
-  { slug: 'citadels', url: 'https://citadels-sigma.vercel.app/' }
-];
+const REMOTE_GAMES = {
+  '7-wonders-duel': 'https://7wondersduel.vercel.app/',
+  'azul-multiplayer': 'https://azulonline.netlify.app/',
+  'bang-web': 'https://bang-bice.vercel.app/',
+  'castelos-borgonha': 'https://castlesofburgundy.netlify.app/',
+  'hive-multiplayer': 'https://hive-delta-teal.vercel.app/',
+  'kelp-tubarao-vs-polvo': 'https://kelp-orpin.vercel.app/',
+  'jaipur-online': 'https://jaipuronline.netlify.app/',
+  'dixit-online': 'https://dixitonline.netlify.app/',
+  'citadels': 'https://citadels-sigma.vercel.app/'
+};
 
 function injectPortalBack(html, label) {
   if (html.includes('portal-back.js')) return html;
@@ -33,6 +33,19 @@ function injectPortalBack(html, label) {
     throw new Error(`Tag </body> nao encontrada em ${label}`);
   }
   return `${html.slice(0, idx)}  ${PORTAL_BACK_TAG}\n${html.slice(idx)}`;
+}
+
+function discoverSlugs() {
+  const slugs = new Set(Object.keys(REMOTE_GAMES));
+  const jogosDir = join(ROOT, 'jogos');
+  if (existsSync(jogosDir)) {
+    for (const entry of readdirSync(jogosDir, { withFileTypes: true })) {
+      if (entry.isDirectory() && existsSync(join(jogosDir, entry.name, 'index.html'))) {
+        slugs.add(entry.name);
+      }
+    }
+  }
+  return Array.from(slugs);
 }
 
 async function main() {
@@ -49,30 +62,38 @@ async function main() {
     copyFileSync(src, dest);
   }
 
-  for (const game of GAMES) {
-    const localGame = join(ROOT, 'jogos', game.slug, 'index.html');
-    const outDir = join(DIST, 'jogos', game.slug);
+  const slugs = discoverSlugs();
+
+  for (const slug of slugs) {
+    const localDir = join(ROOT, 'jogos', slug);
+    const localGame = join(localDir, 'index.html');
+    const outDir = join(DIST, 'jogos', slug);
     const outFile = join(outDir, 'index.html');
     mkdirSync(outDir, { recursive: true });
 
     let html;
     if (existsSync(localGame)) {
+      cpSync(localDir, outDir, { recursive: true });
       html = readFileSync(localGame, 'utf8');
-      console.log(`[local] ${game.slug}`);
+      console.log(`[local] ${slug}`);
     } else {
-      const res = await fetch(game.url);
+      const remoteUrl = REMOTE_GAMES[slug];
+      if (!remoteUrl) {
+        throw new Error(`Jogo sem pasta local e sem URL remota: ${slug}`);
+      }
+      const res = await fetch(remoteUrl);
       if (!res.ok) {
-        throw new Error(`Falha ao baixar ${game.slug} (${game.url}): HTTP ${res.status}`);
+        throw new Error(`Falha ao baixar ${slug} (${remoteUrl}): HTTP ${res.status}`);
       }
       html = await res.text();
-      console.log(`[fetch] ${game.slug} <- ${game.url}`);
+      console.log(`[fetch] ${slug} <- ${remoteUrl}`);
     }
 
-    const finalHtml = injectPortalBack(html, game.slug);
+    const finalHtml = injectPortalBack(html, slug);
     writeFileSync(outFile, finalHtml, 'utf8');
   }
 
-  console.log(`Build concluido em dist/ com ${GAMES.length} jogos.`);
+  console.log(`Build concluido em dist/ com ${slugs.length} jogos.`);
 }
 
 main().catch((err) => {
