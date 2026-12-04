@@ -1,0 +1,3091 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PERFIL — Jogo Multiplayer em Tempo Real</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #0b1120;
+      --bg-card: #131c31;
+      --accent-indigo: #6366f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #090d16 100%);
+      color: #f8fafc;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .app-screen {
+      width: 100%;
+      height: 100dvh;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .app-screen.active {
+      display: flex;
+    }
+
+    /* Scroll interno suave apenas para telas de menu/lobby/modais */
+    .scroll-area {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scroll-area::-webkit-scrollbar {
+      width: 5px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+
+    /* Animações das fichas (1 a 20) */
+    @keyframes tilePop {
+      0% { transform: scale(0.82) rotateY(90deg); opacity: 0.4; }
+      60% { transform: scale(1.06) rotateY(-10deg); opacity: 1; }
+      100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+    }
+    .tile-revealed-anim {
+      animation: tilePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(99, 102, 241, 0); }
+    }
+    .turn-glow {
+      animation: pulseGlow 1.6s infinite;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { transform: translateY(-20px) scale(1.2); opacity: 1; }
+      85% { transform: translateY(-180px) scale(1); opacity: 0.95; }
+      100% { transform: translateY(-230px) scale(0.8); opacity: 0; }
+    }
+    .emoji-float {
+      position: fixed;
+      bottom: 84px;
+      font-size: 2.1rem;
+      pointer-events: none;
+      z-index: 80;
+      animation: floatUp 2.1s ease-out forwards;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
+    }
+
+    @keyframes toastIn {
+      0% { transform: translate(-50%, -20px) scale(0.95); opacity: 0; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .toast-anim {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+
+    /* Botão tátil 3D sutil */
+    .btn-3d {
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    /* Trilha do tabuleiro */
+    .track-pin {
+      transition: left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Container de Toasts / Avisos -->
+  <div id="toastContainer" class="fixed top-3 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- Container de Emojis Flutuantes -->
+  <div id="reactionLayer" class="fixed inset-0 pointer-events-none z-[75] overflow-hidden"></div>
+
+  <!-- Canvas de Confete (Vitória) -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-[70] hidden"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 1: INÍCIO (HOME) -->
+  <!-- ===================================================================== -->
+  <section id="screenHome" class="app-screen active items-center justify-center p-4">
+    <div class="w-full max-w-md h-full flex flex-col justify-between py-2 scroll-area">
+      <!-- Header / Logo -->
+      <div class="text-center pt-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold mb-2">
+          <span>🎲 Clássico de Tabuleiro</span>
+          <span>•</span>
+          <span>Multiplayer Online</span>
+        </div>
+        <h1 class="text-5xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-rose-400 to-indigo-400 bg-clip-text text-transparent drop-shadow-sm">
+          PERFIL
+        </h1>
+        <p class="text-slate-400 text-sm mt-1">Descubra a carta secreta com o menor número de dicas!</p>
+      </div>
+
+      <!-- Banner de Reconexão Rápida (aparece se houver sessão salva) -->
+      <div id="reconnectBanner" class="hidden my-2 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Partida anterior encontrada</p>
+          <p class="text-sm text-white truncate">Sala <strong id="reconnectRoomLabel">----</strong></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnReconnectNow" class="btn-3d px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
+            Reconectar
+          </button>
+          <button id="btnDismissReconnect" class="p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white text-xs" title="Ignorar">✕</button>
+        </div>
+      </div>
+
+      <!-- Card Principal -->
+      <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/70 rounded-3xl p-4 shadow-2xl space-y-4 my-auto">
+        <!-- Apelido -->
+        <div>
+          <label for="inputNickname" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Seu Apelido</label>
+          <input id="inputNickname" type="text" maxlength="16" placeholder="Ex: Ana, Lucas, Bia..."
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 focus:outline-none text-white font-semibold text-base placeholder-slate-500" />
+        </div>
+
+        <!-- Avatares -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Escolha seu Avatar</label>
+          <div id="avatarGrid" class="grid grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- Botão Criar Sala -->
+        <button id="btnCreateRoom" class="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 hover:brightness-110 text-white font-extrabold text-base shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2">
+          <span>✨ Criar Nova Sala</span>
+        </button>
+
+        <!-- Divisor -->
+        <div class="flex items-center gap-3">
+          <div class="h-px flex-1 bg-slate-800"></div>
+          <span class="text-xs font-bold text-slate-500 uppercase">ou entrar com código</span>
+          <div class="h-px flex-1 bg-slate-800"></div>
+        </div>
+
+        <!-- Entrar na Sala -->
+        <div class="flex gap-2">
+          <input id="inputRoomCode" type="text" maxlength="4" placeholder="ABCD"
+            class="w-32 text-center uppercase tracking-[0.25em] font-black text-lg px-3 py-3 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-emerald-400 focus:outline-none text-emerald-300 placeholder-slate-600" />
+          <button id="btnJoinRoom" class="btn-3d flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20">
+            Entrar na Sala
+          </button>
+        </div>
+
+        <!-- Toggle Modo Local (opcional para testar em 2 abas sem rede) -->
+        <div class="flex items-center justify-between pt-1 border-t border-slate-800/80">
+          <span class="text-xs text-slate-400">Modo Local (2 abas no mesmo PC/celular)</span>
+          <label class="inline-flex items-center cursor-pointer">
+            <input id="toggleLocalMode" type="checkbox" class="sr-only peer">
+            <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-indigo-500"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Rodapé -->
+      <div class="flex items-center justify-between text-xs text-slate-500 px-1 pt-2">
+        <span>32 Cartas • 640 Dicas Reais</span>
+        <button id="btnHomeRules" class="text-indigo-300 hover:text-indigo-200 font-semibold underline">Como jogar?</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 2: LOBBY (SALA DE ESPERA) -->
+  <!-- ===================================================================== -->
+  <section id="screenLobby" class="app-screen items-center p-3 sm:p-4">
+    <div class="w-full max-w-md h-full flex flex-col gap-3">
+      <!-- Topo do Lobby -->
+      <div class="flex items-center justify-between">
+        <button id="btnLobbyLeave" class="btn-3d px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-300 text-xs font-bold">
+          ← Sair
+        </button>
+        <div id="lobbyNetBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="lobbyNetText">P2P Online</span>
+        </div>
+        <button id="btnLobbySound" class="btn-3d w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-base" title="Som">
+          🔊
+        </button>
+      </div>
+
+      <!-- Card Código da Sala -->
+      <div class="bg-gradient-to-br from-indigo-900/70 to-slate-900/90 border border-indigo-500/40 rounded-3xl p-4 text-center shadow-xl">
+        <p class="text-[11px] font-bold uppercase tracking-widest text-indigo-300">Código da Sala</p>
+        <div id="lobbyRoomCode" class="text-4xl font-black tracking-[0.28em] text-white my-1 pl-2">----</div>
+        <button id="btnCopyInvite" class="btn-3d mt-2 w-full py-2.5 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md">
+          <span>🔗 Copiar Link de Convite</span>
+        </button>
+      </div>
+
+      <!-- Lista de Jogadores + Configurações (área rolável se precisar) -->
+      <div class="flex-1 min-h-0 scroll-area space-y-3 pr-0.5">
+        <!-- Jogadores -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Jogadores (<span id="lobbyPlayerCount">1</span>/6)
+            </h2>
+            <button id="btnAddBot" class="hidden btn-3d px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30">
+              + Adicionar Bot IA
+            </button>
+          </div>
+          <div id="lobbyPlayerList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Configurações da Partida -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Configurações</h2>
+            <span id="configLockHint" class="text-[11px] text-slate-500">Apenas o Host altera</span>
+          </div>
+
+          <!-- Meta de Casas -->
+          <div>
+            <label class="block text-xs text-slate-300 font-semibold mb-1.5">Meta do Tabuleiro</label>
+            <div class="grid grid-cols-3 gap-1.5" id="cfgGoalGroup">
+              <button data-goal="25" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-300">Curta (25)</button>
+              <button data-goal="40" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-indigo-400 bg-indigo-500/30 text-white">Clássica (40)</button>
+              <button data-goal="60" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-300">Longa (60)</button>
+            </div>
+          </div>
+
+          <!-- Tempo por Turno -->
+          <div>
+            <label class="block text-xs text-slate-300 font-semibold mb-1.5">Tempo por Turno</label>
+            <div class="grid grid-cols-3 gap-1.5" id="cfgTimerGroup">
+              <button data-timer="0" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-indigo-400 bg-indigo-500/30 text-white">Sem limite</button>
+              <button data-timer="30" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-300">30 seg</button>
+              <button data-timer="45" class="cfg-btn py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-300">45 seg</button>
+            </div>
+          </div>
+
+          <!-- Ações Especiais -->
+          <div class="flex items-center justify-between pt-1">
+            <div>
+              <p class="text-xs font-semibold text-slate-200">Fichas de Ação Especial</p>
+              <p class="text-[11px] text-slate-400">⚡ +1 casa e joga de novo / 🛑 Perca a vez</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer">
+              <input id="cfgSpecialActions" type="checkbox" checked class="sr-only peer">
+              <div class="w-10 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botão Iniciar (Host) ou Aguardando (Cliente) -->
+      <div class="pt-1">
+        <button id="btnStartGame" class="hidden btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-base shadow-lg shadow-emerald-500/20">
+          🚀 Iniciar Partida
+        </button>
+        <div id="waitingHostBanner" class="hidden w-full py-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 text-center text-sm font-semibold text-slate-300">
+          ⏳ Aguardando o Host iniciar a partida...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 3: PARTIDA (100dvh RIGOROSO SEM ROLAGEM DA PÁGINA) -->
+  <!-- ===================================================================== -->
+  <section id="screenGame" class="app-screen w-full max-w-lg mx-auto px-2.5 py-1.5 justify-between gap-1.5">
+
+    <!-- 1. BARRA SUPERIOR COMPACTA (44px) -->
+    <header class="h-[42px] shrink-0 flex items-center justify-between bg-slate-900/85 border border-slate-800 rounded-2xl px-2.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="gameRoomBadge" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-black text-xs tracking-wider">----</span>
+        <span class="text-xs font-bold text-slate-300 truncate">
+          Rodada <strong id="gameRoundNum" class="text-white">1</strong>
+          <span class="text-slate-500 mx-1">•</span>
+          Meta <strong id="gameGoalNum" class="text-amber-300">40</strong>
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnGameRules" class="btn-3d w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center" title="Regras">❓</button>
+        <button id="btnGameSound" class="btn-3d w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm flex items-center justify-center" title="Som">🔊</button>
+        <button id="btnGameLeave" class="btn-3d w-8 h-8 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold flex items-center justify-center" title="Sair">✕</button>
+      </div>
+    </header>
+
+    <!-- 2. TRILHA DO TABULEIRO (62px) -->
+    <div class="h-[62px] shrink-0 bg-slate-900/85 border border-slate-800 rounded-2xl px-3 py-1.5 flex flex-col justify-between relative overflow-hidden">
+      <div class="flex items-center justify-between text-[10px] font-bold text-slate-400 px-0.5">
+        <span>🏁 0</span>
+        <span id="trackMidLabel">20</span>
+        <span id="trackGoalLabel" class="text-amber-300">🏆 40</span>
+      </div>
+      <!-- Pista -->
+      <div class="relative h-8 flex items-center">
+        <div class="w-full h-2 rounded-full bg-slate-800 border border-slate-700/80 overflow-hidden">
+          <div class="w-full h-full bg-gradient-to-r from-indigo-500/30 via-fuchsia-500/30 to-amber-400/40"></div>
+        </div>
+        <!-- Pinos dos jogadores (injetados via JS) -->
+        <div id="trackPinsContainer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- 3. BANNER DA CARTA & DICA ATUAL (~112px) -->
+    <div id="clueBanner" class="shrink-0 bg-slate-900/95 border border-slate-700/80 rounded-2xl p-2.5 shadow-lg flex flex-col gap-1.5">
+      <!-- Linha 1: Categoria + Placar da Rodada + Botão Histórico -->
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="cardCategoryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-rose-500 text-white shrink-0">
+            PESSOA
+          </span>
+          <span id="roundPointsHint" class="text-[11px] font-bold text-slate-300 truncate">
+            Acertar: <strong class="text-emerald-400">+20</strong> • Med: <strong class="text-amber-300">+0</strong>
+          </span>
+        </div>
+        <button id="btnOpenHistory" class="btn-3d px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-indigo-300 shrink-0">
+          📜 Dicas (<span id="historyCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Caixa Exclusiva do Mediador (Resposta Secreta) -->
+      <div id="mediatorSecretBox" class="hidden items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/40">
+        <div class="min-w-0 flex items-center gap-1.5">
+          <span class="text-xs">🎙️</span>
+          <span class="text-[11px] font-bold text-amber-200 uppercase">Resposta:</span>
+          <span id="mediatorSecretText" class="text-xs font-black text-white truncate">---</span>
+        </div>
+        <button id="btnToggleSecret" class="text-xs px-1.5 py-0.5 rounded bg-slate-900/60 text-amber-200 shrink-0">👁️</button>
+      </div>
+
+      <!-- Texto da Última Dica Revelada -->
+      <div id="latestClueBox" class="min-h-[46px] flex items-center justify-center text-center px-2 py-1 rounded-xl bg-slate-950/75 border border-slate-800/90">
+        <p id="latestClueText" class="text-xs sm:text-sm font-semibold text-slate-200 leading-snug line-clamp-3">
+          Aguardando a primeira ficha ser escolhida...
+        </p>
+      </div>
+    </div>
+
+    <!-- 4. ÁREA CENTRAL: GRADE 5x4 DE FICHAS OU PAINEL DE JULGAMENTO (flex-1) -->
+    <div class="flex-1 min-h-0 relative flex flex-col justify-center">
+      <!-- Grade 5x4 (20 fichas) -->
+      <div id="tilesGrid" class="grid grid-cols-5 grid-rows-4 gap-1.5 w-full h-full max-h-[300px] my-auto"></div>
+
+      <!-- Overlay de Julgamento do Palpite (quando há palpite pendente) -->
+      <div id="judgeOverlay" class="hidden absolute inset-0 bg-slate-950/92 backdrop-blur-sm rounded-2xl border-2 border-amber-400/70 p-3 flex flex-col items-center justify-center text-center gap-2.5 z-20">
+        <span class="px-3 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-wider">
+          ⚖️ Julgamento do Palpite
+        </span>
+        <p id="judgeGuesserLine" class="text-sm text-slate-300">
+          <strong class="text-white">Jogador</strong> palpitou:
+        </p>
+        <div id="judgeGuessText" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 border border-indigo-400/50 text-lg font-black text-indigo-200 break-words">
+          ---
+        </div>
+
+        <!-- Controles apenas para o Mediador -->
+        <div id="judgeMediatorControls" class="hidden w-full space-y-2">
+          <p class="text-xs text-amber-200">
+            Resposta Oficial: <strong id="judgeOfficialAnswer" class="text-white">---</strong>
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnJudgeReject" class="btn-3d py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg">
+              ❌ RECUSAR
+            </button>
+            <button id="btnJudgeAccept" class="btn-3d py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg">
+              ✅ ACEITAR
+            </button>
+          </div>
+        </div>
+
+        <!-- Mensagem para os demais jogadores -->
+        <p id="judgeWaitingText" class="hidden text-xs font-semibold text-slate-400 animate-pulse">
+          Aguardando o Mediador avaliar o palpite...
+        </p>
+      </div>
+    </div>
+
+    <!-- 5. BARRA DE CONTROLES INFERIOR (64px) -->
+    <footer class="h-[64px] shrink-0 bg-slate-900/95 border border-slate-800 rounded-2xl px-2.5 flex items-center gap-2 relative">
+      <!-- Modo A: Escolher ficha -->
+      <div id="ctrlChooseTile" class="hidden flex-1 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xl">👆</span>
+          <div class="min-w-0">
+            <p class="text-xs font-black text-emerald-300 uppercase tracking-wide">Sua vez!</p>
+            <p class="text-xs text-slate-200 truncate">Toque em uma ficha (1–20)</p>
+          </div>
+        </div>
+        <span class="timer-pill hidden px-2.5 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-black text-sm">30s</span>
+      </div>
+
+      <!-- Modo B: Arriscar Palpite ou Passar -->
+      <div id="ctrlGuessOrPass" class="hidden flex-1 flex items-center gap-1.5">
+        <input id="inputGuess" type="text" maxlength="50" placeholder="Digite seu palpite..."
+          class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950 border border-indigo-400/60 focus:border-indigo-300 focus:outline-none text-white text-sm font-semibold placeholder-slate-500" />
+        <button id="btnSendGuess" class="btn-3d px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0">
+          Palpitar
+        </button>
+        <button id="btnPassTurn" class="btn-3d px-2.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs shrink-0">
+          Passar
+        </button>
+      </div>
+
+      <!-- Modo C: Aguardando outro jogador / Mediador -->
+      <div id="ctrlWaiting" class="flex-1 flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="waitingTurnAvatar" class="text-xl shrink-0">🎲</span>
+          <div class="min-w-0">
+            <p id="waitingTurnTitle" class="text-xs font-bold text-slate-300 truncate">Aguardando...</p>
+            <p id="waitingTurnSub" class="text-[11px] text-slate-400 truncate">Preparando rodada</p>
+          </div>
+        </div>
+        <span class="timer-pill hidden px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-black text-sm shrink-0">30s</span>
+      </div>
+
+      <!-- Botão de Reações Rápidas -->
+      <div class="relative shrink-0">
+        <button id="btnToggleReactions" class="btn-3d w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg" title="Reações">
+          🔥
+        </button>
+        <!-- Popup de Emojis -->
+        <div id="reactionsPopup" class="hidden absolute bottom-14 right-0 bg-slate-900 border border-slate-700 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1 z-50">
+          <button data-emoji="🔥" class="reaction-btn btn-3d w-10 h-10 rounded-xl hover:bg-slate-800 text-xl flex items-center justify-center">🔥</button>
+          <button data-emoji="🤔" class="reaction-btn btn-3d w-10 h-10 rounded-xl hover:bg-slate-800 text-xl flex items-center justify-center">🤔</button>
+          <button data-emoji="😱" class="reaction-btn btn-3d w-10 h-10 rounded-xl hover:bg-slate-800 text-xl flex items-center justify-center">😱</button>
+          <button data-emoji="😂" class="reaction-btn btn-3d w-10 h-10 rounded-xl hover:bg-slate-800 text-xl flex items-center justify-center">😂</button>
+          <button data-emoji="👏" class="reaction-btn btn-3d w-10 h-10 rounded-xl hover:bg-slate-800 text-xl flex items-center justify-center">👏</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 4: FIM DE JOGO (PÓDIO) -->
+  <!-- ===================================================================== -->
+  <section id="screenPodium" class="app-screen items-center justify-center p-4">
+    <div class="w-full max-w-md h-full flex flex-col justify-between py-2 scroll-area">
+      <div class="text-center pt-2">
+        <div class="text-5xl mb-1">🏆</div>
+        <h1 class="text-3xl font-black text-amber-300 tracking-tight">FIM DE JOGO!</h1>
+        <p id="podiumSubtitle" class="text-sm text-slate-300 mt-1 font-semibold">Temos um grande campeão!</p>
+      </div>
+
+      <!-- Pódio Top 3 + Ranking -->
+      <div class="bg-slate-900/85 border border-slate-700/80 rounded-3xl p-4 my-3 space-y-3 shadow-2xl">
+        <div id="podiumList" class="space-y-2"></div>
+
+        <!-- Estatísticas -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+          <div class="p-2.5 rounded-2xl bg-slate-950/70 text-center">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Rodadas Jogadas</p>
+            <p id="statTotalRounds" class="text-lg font-black text-white">0</p>
+          </div>
+          <div class="p-2.5 rounded-2xl bg-slate-950/70 text-center">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Maior Acertador</p>
+            <p id="statBestGuesser" class="text-sm font-black text-emerald-300 truncate mt-0.5">---</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões Finais -->
+      <div class="space-y-2 pb-2">
+        <button id="btnPlayAgain" class="hidden btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-base shadow-lg">
+          🔄 Jogar Novamente
+        </button>
+        <p id="podiumWaitHost" class="hidden text-center text-xs text-slate-400 py-2">
+          Aguardando o Host iniciar uma nova partida...
+        </p>
+        <button id="btnPodiumExit" class="btn-3d w-full py-3 rounded-2xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-sm">
+          Voltar ao Início
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: RESUMO DA RODADA -->
+  <!-- ===================================================================== -->
+  <div id="modalRoundSummary" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-5 text-center space-y-3 shadow-2xl">
+      <div id="summaryIcon" class="text-4xl">🎉</div>
+      <h2 id="summaryTitle" class="text-xl font-black text-white">Rodada Encerrada!</h2>
+      <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">A resposta secreta era:</p>
+        <p id="summaryAnswer" class="text-2xl font-black text-amber-300 mt-0.5">---</p>
+        <p id="summaryCategory" class="text-xs font-bold text-indigo-300 mt-0.5">PESSOA</p>
+      </div>
+      <div id="summaryPointsBox" class="space-y-1.5 text-sm"></div>
+      <button id="btnNextRound" class="hidden btn-3d w-full py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm">
+        Próxima Rodada →
+      </button>
+      <p id="summaryCountdown" class="text-xs font-semibold text-slate-400">Próxima rodada em 6s...</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: HISTÓRICO DE DICAS REVELADAS -->
+  <!-- ===================================================================== -->
+  <div id="modalHistory" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[80dvh] bg-slate-900 border border-slate-700 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black uppercase tracking-wider text-indigo-300">📜 Dicas Reveladas</h3>
+        <button id="btnCloseHistory" class="btn-3d w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="historyList" class="flex-1 scroll-area space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: REGRAS DO PERFIL -->
+  <!-- ===================================================================== -->
+  <div id="modalRules" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md max-h-[85dvh] bg-slate-900 border border-slate-700 rounded-3xl p-5 flex flex-col gap-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-amber-300">📖 Como Jogar PERFIL</h3>
+        <button id="btnCloseRules" class="btn-3d w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="flex-1 scroll-area text-xs sm:text-sm text-slate-300 space-y-2.5 pr-1 leading-relaxed">
+        <p><strong class="text-white">Objetivo:</strong> Ser o primeiro a alcançar a meta de casas no tabuleiro (25, 40 ou 60).</p>
+        <p><strong class="text-white">Mediador vs. Palpiteiros:</strong> A cada rodada, um jogador é o <span class="text-amber-300 font-bold">Mediador</span> (conhece a resposta secreta) e os demais tentam adivinhar qual é a <span class="text-rose-300 font-bold">Pessoa</span>, <span class="text-emerald-300 font-bold">Lugar</span>, <span class="text-amber-300 font-bold">Coisa</span> ou <span class="text-indigo-300 font-bold">Ano</span>.</p>
+        <p><strong class="text-white">Na sua vez:</strong> Escolha uma das 20 fichas numeradas para revelar uma dica. Depois, você pode <strong class="text-emerald-300">Arriscar um Palpite</strong> ou <strong class="text-slate-200">Passar a Vez</strong>.</p>
+        <p><strong class="text-white">Pontuação Oficial:</strong> Se você acertar após <strong>D</strong> dicas reveladas, você avança <strong>max(1, 20 − D)</strong> casas e o Mediador avança <strong>D</strong> casas. Se todas as 20 dicas forem abertas e ninguém acertar, o Mediador avança <strong>20 casas</strong>!</p>
+        <p><strong class="text-white">Ações Especiais (opcional):</strong> Em cada carta, uma ficha dá <strong>⚡ +1 casa e joga de novo</strong> e outra faz você <strong>🛑 Perder a vez</strong>.</p>
+      </div>
+      <button id="btnRulesOk" class="btn-3d w-full py-2.5 rounded-xl bg-indigo-500 text-white font-bold text-sm">Entendi!</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT COMPLETO: BARALHO + ÁUDIO + REDE P2P/LOCAL + ENGINE + UI -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =====================================================================
+      // 1. CONSTANTES E BARALHO OFICIAL (32 CARTAS x 20 DICAS = 640 DICAS REAIS)
+      // =====================================================================
+      const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🦉', '🐙', '🦄', '🐝', '🦖', '🤖', '👽', '🧙'];
+
+      const CATEGORY_META = {
+        PESSOA: { label: 'PESSOA', bg: 'bg-rose-500', text: 'text-rose-300', border: 'border-rose-500/40' },
+        LUGAR:  { label: 'LUGAR',  bg: 'bg-emerald-500', text: 'text-emerald-300', border: 'border-emerald-500/40' },
+        COISA:  { label: 'COISA',  bg: 'bg-amber-500', text: 'text-amber-300', border: 'border-amber-500/40' },
+        ANO:    { label: 'ANO',    bg: 'bg-indigo-500', text: 'text-indigo-300', border: 'border-indigo-500/40' }
+      };
+
+      const DECK = [
+        // ======================== 8 PESSOAS ========================
+        {
+          id: 'p1', category: 'PESSOA', answer: 'Ayrton Senna',
+          aliases: ['senna', 'airton senna', 'ayrton senna da silva'],
+          clues: [
+            'Nasci em São Paulo no dia 21 de março de 1960.',
+            'Comecei a pilotar karts aos 4 anos de idade.',
+            'Fui tricampeão mundial na principal categoria do automobilismo.',
+            'Meu capacete amarelo com listras verde e azul ficou mundialmente famoso.',
+            'Venci seis vezes o Grande Prêmio de Mônaco, um recorde histórico.',
+            'Tive uma rivalidade lendária nas pistas com o francês Alain Prost.',
+            'Conquistei minha primeira vitória em Interlagos em 1991, correndo no fim apenas com a sexta marcha.',
+            'Era conhecido como o "Rei da Chuva" pela minha habilidade em pistas molhadas.',
+            'Corri pelas equipes Toleman, Lotus, McLaren e Williams.',
+            'Meu gesto de erguer a bandeira do Brasil ao vencer emocionava o país nas manhãs de domingo.',
+            'Conquistei 41 vitórias e 65 pole positions na Fórmula 1.',
+            'O tema musical "Tema da Vitória" ficou eternamente associado às minhas conquistas.',
+            'Fui campeão mundial nos anos de 1988, 1990 e 1991.',
+            'Falei em entrevistas sobre minha profunda fé e concentração antes das largadas.',
+            'Minha irmã Viviane fundou um instituto educacional com o meu nome.',
+            'Sofri um acidente fatal na curva Tamburello, em Ímola, na Itália.',
+            'Morri em 1º de maio de 1994, gerando luto nacional no Brasil.',
+            'Sou frequentemente eleito por pilotos e jornalistas como o maior piloto de todos os tempos.',
+            'Meu sobrenome é sinônimo de velocidade e superação no esporte brasileiro.',
+            'Sou Ayrton Senna da Silva.'
+          ]
+        },
+        {
+          id: 'p2', category: 'PESSOA', answer: 'Santos Dumont',
+          aliases: ['alberto santos dumont', 'santos-dumont', 'dumont'],
+          clues: [
+            'Nasci em Minas Gerais em 20 de julho de 1873.',
+            'Minha família tinha uma grande fazenda de café em Ribeirão Preto.',
+            'Mudei-me jovem para Paris, onde realizei quase todos os meus projetos.',
+            'Ficava famoso na França usando chapéu panamá e colarinho alto.',
+            'Antes dos aviões, construí diversos balões e dirigíveis.',
+            'Em 1901, contornei a Torre Eiffel com meu dirigível nº 6 e ganhei o Prêmio Deutsch.',
+            'Pedi ao amigo joalheiro Louis Cartier que criasse um relógio de pulso para eu ver as horas voando.',
+            'Nunca patenteie minhas invenções, pois queria que pertencessem a toda a humanidade.',
+            'Em 23 de outubro de 1906, fiz o primeiro voo público de um aparelho mais pesado que o ar.',
+            'Esse voo histórico aconteceu no Campo de Bagatelle, em Paris.',
+            'Minha aeronave mais famosa se chamava 14-Bis.',
+            'Também construí o Demoiselle, um dos primeiros ultraleves da história.',
+            'Em Petrópolis, construí uma casa cheia de engenhocas chamada "A Encantada".',
+            'Na minha casa em Petrópolis, a escada tinha degraus recortados que obrigavam a subir com o pé direito.',
+            'Fiquei profundamente triste ao ver minha invenção ser usada como arma na Primeira Guerra Mundial.',
+            'Sou conhecido no Brasil como o "Pai da Aviação".',
+            'Um dos aeroportos mais famosos do Rio de Janeiro leva o meu nome.',
+            'A cidade mineira onde nasci hoje tem o meu sobrenome.',
+            'Morri em Guarujá, em 1932, aos 59 anos.',
+            'Meu nome completo é Alberto Santos Dumont.'
+          ]
+        },
+        {
+          id: 'p3', category: 'PESSOA', answer: 'Machado de Assis',
+          aliases: ['joaquim maria machado de assis', 'machado', 'bruxo do cosme velho'],
+          clues: [
+            'Nasci no Morro do Livramento, no Rio de Janeiro, em 1839.',
+            'Sou filho de um pintor de paredes e de uma lavadeira açoriana.',
+            'Tive origem humilde e fui autodidata, aprendendo francês e inglês sozinho.',
+            'Trabalhei como aprendiz de tipógrafo e revisor de provas antes de me consagrar.',
+            'Fui um dos fundadores e o primeiro presidente da Academia Brasileira de Letras.',
+            'Recebi o apelido de "Bruxo do Cosme Velho", bairro onde morei por décadas.',
+            'Sofri de epilepsia e gagueira ao longo da vida.',
+            'Fui casado com Carolina Augusta Xavier de Novais, a quem dediquei um famoso soneto.',
+            'Inaugurei o Realismo na literatura brasileira em 1881.',
+            'Escrevi um romance narrado por um "defunto autor".',
+            'Brás Cubas é um dos meus personagens mais célebres.',
+            'Criei o mistério literário mais debatido do Brasil: Capitu traiu ou não traiu Bentinho?',
+            'Escrevi "Dom Casmurro", "Quincas Borba" e "Memórias Póstumas de Brás Cubas".',
+            'Também sou mestre nos contos, como "A Cartomante" e "O Alienista".',
+            'Em "O Alienista", o médico Simão Bacamarte interna quase toda a cidade de Itaguaí.',
+            'Minha escrita é marcada por ironia fina, pessimismo e análise psicológica profunda.',
+            'Trabalhei como funcionário público no Ministério da Agricultura.',
+            'Sou considerado por críticos do mundo inteiro o maior escritor brasileiro.',
+            'Morri em 1908, no Rio de Janeiro.',
+            'Meu nome é Joaquim Maria Machado de Assis.'
+          ]
+        },
+        {
+          id: 'p4', category: 'PESSOA', answer: 'Albert Einstein',
+          aliases: ['einstein', 'albert einstein'],
+          clues: [
+            'Nasci em Ulm, na Alemanha, em 14 de março de 1879.',
+            'Quando criança, fiquei fascinado ao ganhar uma bússola de presente do meu pai.',
+            'Trabalhei em um escritório de patentes em Berna, na Suíça.',
+            'O ano de 1905 ficou conhecido como meu "Ano Miraculoso", quando publiquei quatro artigos revolucionários.',
+            'Ganhei o Prêmio Nobel de Física em 1921 pela explicação do efeito fotoelétrico.',
+            'Minha equação mais famosa relaciona energia, massa e a velocidade da luz.',
+            'E = mc² é a fórmula que todo mundo associa ao meu nome.',
+            'Formulei a Teoria da Relatividade Restrita e a Teoria da Relatividade Geral.',
+            'Um eclipse solar observado em Sobral, no Ceará, em 1919, ajudou a comprovar minha teoria.',
+            'Tocava violino como hobby e admirava muito Mozart.',
+            'Com a ascensão do nazismo, emigrei para os Estados Unidos em 1933.',
+            'Trabalhei no Instituto de Estudos Avançados de Princeton.',
+            'Em 1952, fui convidado para ser presidente de Israel, mas recusei.',
+            'Uma foto famosa minha mostra-me mostrando a língua para os fotógrafos.',
+            'Meu cabelo branco despenteado e meu bigode viraram ícone da cultura pop.',
+            'Critiquei aspectos da mecânica quântica dizendo que "Deus não joga dados".',
+            'Fui um pacifista convicto e defensor dos direitos civis.',
+            'Meu sobrenome virou sinônimo popular de gênio.',
+            'Morri em Princeton, em 1955.',
+            'Sou o físico Albert Einstein.'
+          ]
+        },
+        {
+          id: 'p5', category: 'PESSOA', answer: 'Pelé',
+          aliases: ['pele', 'edson arantes do nascimento', 'rei pele', 'rei do futebol'],
+          clues: [
+            'Nasci em Três Corações, Minas Gerais, em 23 de outubro de 1940.',
+            'Meu nome de batismo homenageia o inventor Thomas Edison.',
+            'Cresci em Bauru, no interior de São Paulo, onde comecei a jogar bola de meia.',
+            'Aos 15 anos, fui levado por Waldemar de Brito para testar no Santos Futebol Clube.',
+            'Vesti a camisa número 10 e a transformei na mais mítica do esporte.',
+            'Aos 17 anos, venci minha primeira Copa do Mundo na Suécia, em 1958.',
+            'Sou o único jogador da história a conquistar três Copas do Mundo.',
+            'Venci os mundiais de 1958, 1962 e 1970.',
+            'Marquei meu milésimo gol de pênalti no Maracanã, em 1969, contra o Vasco.',
+            'Ao longo da carreira, marquei mais de 1.280 gols contando jogos oficiais e amistosos.',
+            'Joguei quase toda a minha carreira no Santos e depois no New York Cosmos.',
+            'Em 1969, uma excursão do meu time ajudou a pausar temporariamente uma guerra na Nigéria.',
+            'Fui eleito o Atleta do Século XX pelo Comitê Olímpico Internacional.',
+            'Fui Ministro Extraordinário dos Esportes do Brasil nos anos 1990.',
+            'Atuei no filme "Fuga para a Vitória" ao lado de Sylvester Stallone.',
+            'Meu apelido de infância surgiu porque eu pronunciava errado o nome do goleiro Bilé.',
+            'Sou conhecido no mundo inteiro simplesmente como "O Rei".',
+            'Em 2023, meu apelido entrou oficialmente no dicionário Michaelis como sinônimo de excepcional.',
+            'Falecei em dezembro de 2022, aos 82 anos.',
+            'Sou Edson Arantes do Nascimento, o Pelé.'
+          ]
+        },
+        {
+          id: 'p6', category: 'PESSOA', answer: 'Marie Curie',
+          aliases: ['curie', 'madame curie', 'maria sklodowska', 'marie sklodowska curie'],
+          clues: [
+            'Nasci em Varsóvia, na Polônia, em 1867.',
+            'Mudei-me para Paris para estudar Física e Matemática na Universidade de Sorbonne.',
+            'Fui a primeira mulher a ganhar um Prêmio Nobel.',
+            'Fui também a primeira pessoa na história a ganhar dois Prêmios Nobel.',
+            'Sou a única pessoa a conquistar o Nobel em duas ciências diferentes: Física e Química.',
+            'Cunhei o termo "radioatividade" para descrever a radiação emitida por certos elementos.',
+            'Descobri dois elementos químicos novos junto com meu marido Pierre.',
+            'Batizei um dos elementos de polônio, em homenagem à minha terra natal.',
+            'O outro elemento que descobri e isolei foi o rádio.',
+            'Durante a Primeira Guerra Mundial, criei unidades móveis de raio-X chamadas "Pequenas Curies".',
+            'Essas ambulâncias de radiografia ajudaram a salvar milhares de soldados feridos.',
+            'Fui a primeira mulher a se tornar professora na Sorbonne.',
+            'Minha filha Irène também ganhou o Prêmio Nobel de Química.',
+            'Meus cadernos de laboratório originais ainda hoje são radioativos e guardados em caixas de chumbo.',
+            'Fui a primeira mulher a ser sepultada no Panteão de Paris por méritos próprios.',
+            'Sofri os efeitos da exposição prolongada à radiação, que na época era pouco compreendida.',
+            'Morri em 1934, de anemia aplástica.',
+            'O elemento químico de número atômico 96, o cúrio, homenageia minha família.',
+            'Sou um dos maiores símbolos mundiais das mulheres na ciência.',
+            'Meu nome é Marie Curie.'
+          ]
+        },
+        {
+          id: 'p7', category: 'PESSOA', answer: 'Leonardo da Vinci',
+          aliases: ['da vinci', 'leonardo', 'vinci'],
+          clues: [
+            'Nasci em 1452, em uma pequena vila na região da Toscana, na Itália.',
+            'Sou considerado o maior símbolo do Renascimento europeu.',
+            'Fui pintor, escultor, arquiteto, engenheiro, anatomista e inventor.',
+            'Costumava escrever minhas anotações em escrita espelhada, da direita para a esquerda.',
+            'Dissequei corpos humanos para desenhar com precisão músculos, ossos e órgãos.',
+            'Desenhei projetos visionários de helicópteros, paraquedas e tanques de guerra séculos antes de existirem.',
+            'Meu desenho "O Homem Vitruviano" estuda as proporções ideais do corpo humano.',
+            'Pintei um mural famoso em Milão retratando Jesus e os doze apóstolos à mesa.',
+            'Essa obra se chama "A Última Ceia".',
+            'Minha pintura mais famosa está exposta no Museu do Louvre, em Paris.',
+            'O sorriso enigmático da mulher nesse quadro intriga o mundo há mais de 500 anos.',
+            'Essa obra-prima é conhecida como "Mona Lisa" ou "La Gioconda".',
+            'Passei meus últimos anos na França, a convite do rei Francisco I.',
+            'Fui aprendiz na oficina do mestre Verrocchio, em Florença.',
+            'Estudei o voo dos pássaros na tentativa de criar máquinas voadoras.',
+            'Também pintei "A Dama com Arminho" e "A Virgem das Rochas".',
+            'Meu nome deu título a um famoso livro de mistério de Dan Brown.',
+            'Uma das Tartarugas Ninja recebeu o meu primeiro nome.',
+            'Morri em 1519, em Amboise, na França.',
+            'Sou Leonardo da Vinci.'
+          ]
+        },
+        {
+          id: 'p8', category: 'PESSOA', answer: 'Frida Kahlo',
+          aliases: ['frida', 'kahlo', 'magdalena carmen frida kahlo'],
+          clues: [
+            'Nasci em Coyoacán, na Cidade do México, em 1907.',
+            'Minha casa azul, a "Casa Azul", hoje é um dos museus mais visitados do México.',
+            'Aos 6 anos tive poliomielite, que deixou minha perna direita mais fina.',
+            'Aos 18 anos, sofri um grave acidente de bonde que quase tirou minha vida.',
+            'Passei meses imobilizada na cama, onde comecei a pintar usando um espelho no teto.',
+            'Mais de um terço das minhas obras são autorretratos.',
+            'Minhas sobrancelhas grossas e unidas se tornaram minha marca registrada.',
+            'Usava vestidos tradicionais tehuana, tranças e flores coloridas na cabeça.',
+            'Tive um casamento intenso e turbulento com o muralista Diego Rivera.',
+            'Minhas telas misturam dor física, folclore mexicano, natureza e surrealismo.',
+            'Entre minhas obras famosas estão "As Duas Fridas" e "A Coluna Quebrada".',
+            'Fui militante política e hospedei Leon Trotsky em minha casa.',
+            'Dizia que pintava a mim mesma porque era o assunto que eu melhor conhecia.',
+            'Uma de minhas frases célebres é: "Pés, para que os quero, se tenho asas para voar?".',
+            'Em 2002, Salma Hayek me interpretou em um filme indicado ao Oscar.',
+            'Mesmo debilitada, compareci à minha primeira exposição individual no México deitada em uma cama.',
+            'Sou considerada um ícone do feminismo, da arte latino-americana e da cultura pop.',
+            'Morri em 1954, aos 47 anos.',
+            'Meu nome completo era Magdalena Carmen Frida Kahlo y Calderón.',
+            'Sou a pintora mexicana Frida Kahlo.'
+          ]
+        },
+
+        // ======================== 8 LUGARES ========================
+        {
+          id: 'l1', category: 'LUGAR', answer: 'Rio de Janeiro',
+          aliases: ['rio', 'rj', 'cidade maravilhosa'],
+          clues: [
+            'Fui fundada em 1º de março de 1565 por Estácio de Sá.',
+            'Fui a capital do Brasil de 1763 até 1960.',
+            'Em 1808, tornei-me a única capital de um império europeu fora da Europa.',
+            'Sou mundialmente conhecida como a "Cidade Maravilhosa".',
+            'Meus habitantes são chamados de cariocas.',
+            'Tenho uma das maiores florestas urbanas do mundo: a Floresta da Tijuca.',
+            'Meu calçadão mais famoso tem ondas em pedras portuguesas pretas e brancas.',
+            'Copacabana, Ipanema e Leblon são algumas das minhas praias mais célebres.',
+            'A música "Garota de Ipanema" foi inspirada em uma jovem que passava por minhas ruas.',
+            'Abrigo um dos estádios de futebol mais lendários do planeta: o Maracanã.',
+            'Em 2016, sediei os primeiros Jogos Olímpicos da América do Sul.',
+            'Meu Carnaval de rua e os desfiles na Marquês de Sapucaí atraem milhões de turistas.',
+            'O bondinho que sobe até o Pão de Açúcar é um dos meus cartões-postais.',
+            'No alto do Morro do Corcovado está uma das Sete Maravilhas do Mundo Moderno.',
+            'A estátua do Cristo Redentor abre os braços sobre a Baía de Guanabara.',
+            'Minha festa de Réveillon em Copacabana é famosa pela queima de fogos.',
+            'Tenho bairros boêmios tradicionais como a Lapa e Santa Teresa.',
+            'Sou a segunda cidade mais populosa do Brasil.',
+            'Fico na Região Sudeste brasileira, banhada pelo Oceano Atlântico.',
+            'Sou a cidade do Rio de Janeiro.'
+          ]
+        },
+        {
+          id: 'l2', category: 'LUGAR', answer: 'Japão',
+          aliases: ['japao', 'nippon', 'terra do sol nascente'],
+          clues: [
+            'Sou um arquipélago formado por milhares de ilhas no Oceano Pacífico.',
+            'Minhas quatro ilhas principais são Honshu, Hokkaido, Kyushu e Shikoku.',
+            'Sou conhecido como a "Terra do Sol Nascente".',
+            'Minha bandeira é branca com um grande círculo vermelho no centro.',
+            'Minha moeda oficial é o Iene.',
+            'Tenho o famoso trem-bala chamado Shinkansen, célebre pela pontualidade.',
+            'Minha montanha mais alta e icônica é o Monte Fuji.',
+            'Na primavera, o florescimento das cerejeiras (sakura) é celebrado em parques.',
+            'Fui o berço de artes marciais como judô, karatê, sumô e aikidô.',
+            'Os guerreiros samurais e os ninjas fazem parte da minha história medieval.',
+            'A arte de dobrar papel, o origami, nasceu na minha cultura.',
+            'Sou a terra dos animes, mangás e grandes empresas de videogames como Nintendo e Sony.',
+            'Sushi, sashimi, lámen e tempurá são pratos típicos da minha culinária.',
+            'Estou localizado no Círculo de Fogo do Pacífico, sujeito a terremotos frequentes.',
+            'Sofri os ataques nucleares de Hiroshima e Nagasaki em 1945.',
+            'Minha capital é a região metropolitana mais populosa do mundo: Tóquio.',
+            'Quioto, minha antiga capital imperial, é famosa pelos templos e gueixas.',
+            'O Brasil abriga a maior população de descendentes meus fora do meu território.',
+            'Tenho um imperador como chefe de Estado em uma monarquia constitucional.',
+            'Sou o Japão.'
+          ]
+        },
+        {
+          id: 'l3', category: 'LUGAR', answer: 'Egito',
+          aliases: ['egito antigo', 'republica arabe do egito'],
+          clues: [
+            'Estou localizado no nordeste da África, com uma pequena parte na Ásia (Península do Sinai).',
+            'O grande historiador Heródoto disse que eu sou "uma dádiva do Nilo".',
+            'O Rio Nilo atravessa meu território de sul a norte.',
+            'Grande parte da minha área é coberta pelo Deserto do Saara.',
+            'Na Antiguidade, fui governado por soberanos chamados faraós.',
+            'Cleópatra e Tutancâmon estão entre as figuras mais famosas da minha história.',
+            'Minha escrita antiga utilizava símbolos chamados hieróglifos.',
+            'A Pedra de Roseta foi fundamental para decifrar minha escrita milenar.',
+            'Meus antigos habitantes inventaram o papiro, precursor do papel.',
+            'A mumificação era praticada para preservar os corpos para a vida após a morte.',
+            'Apenas uma das Sete Maravilhas do Mundo Antigo ainda existe, e ela fica em mim.',
+            'As Pirâmides de Gizé e a Grande Esfinge são meus monumentos mais icônicos.',
+            'O Canal de Suez, em meu território, liga o Mar Mediterrâneo ao Mar Vermelho.',
+            'Minha capital é o Cairo, uma das maiores metrópoles da África.',
+            'Alexandria, cidade costeira minha, abrigou uma biblioteca lendária na Antiguidade.',
+            'Os gatos eram animais sagrados na minha civilização antiga.',
+            'O idioma oficial atual é o árabe.',
+            'O Vale dos Reis guarda dezenas de tumbas reais esculpidas na rocha.',
+            'O jogador de futebol Mohamed Salah é um dos meus cidadãos mais famosos hoje.',
+            'Sou o Egito.'
+          ]
+        },
+        {
+          id: 'l4', category: 'LUGAR', answer: 'Amazônia',
+          aliases: ['amazonia', 'floresta amazonica', 'amazonas'],
+          clues: [
+            'Sou a maior floresta tropical contínua do planeta.',
+            'Estendo-me por nove países da América do Sul.',
+            'Cerca de 60% do meu território fica dentro do Brasil.',
+            'Abrigado em mim está o rio com maior volume de água do mundo.',
+            'O fenômeno do Encontro das Águas dos rios Negro e Solimões acontece aqui.',
+            'Tenho a maior biodiversidade de fauna e flora da Terra.',
+            'Onça-pintada, boto-cor-de-rosa, arara-azul e preguiça vivem em mim.',
+            'A vitória-régia é uma planta aquática gigante símbolo da minha região.',
+            'Meus "rios voadores" de umidade regulam as chuvas de boa parte da América do Sul.',
+            'Sou habitat de centenas de povos indígenas, muitos ainda isolados.',
+            'Manaus e Belém são duas das minhas maiores cidades urbanas.',
+            'O ciclo da borracha trouxe grande riqueza às minhas cidades no século XIX.',
+            'O Teatro Amazonas foi construído no coração da minha floresta.',
+            'Frutas como açaí, cupuaçu e guaraná são nativas daqui.',
+            'A castanha-do-pará cresce em árvores gigantescas minhas.',
+            'Fui batizada por exploradores espanhóis inspirados nas guerreiras da mitologia grega.',
+            'Sofro ameaças constantes com o desmatamento e as queimadas.',
+            'A pororoca é uma onda gigante que acontece no encontro das minhas águas com o oceano.',
+            'Sou frequentemente chamada, de forma popular, de "pulmão do mundo".',
+            'Sou a Amazônia.'
+          ]
+        },
+        {
+          id: 'l5', category: 'LUGAR', answer: 'Paris',
+          aliases: ['cidade luz', 'paris franca'],
+          clues: [
+            'Sou atravessada pelo famoso Rio Sena.',
+            'Sou conhecida mundialmente como a "Cidade Luz".',
+            'Também tenho fama de ser a capital mundial do romance e da moda.',
+            'Abaixo das minhas ruas existe uma extensa rede de catacumbas.',
+            'Em 1789, a queda da Bastilha em meu território marcou a Revolução Francesa.',
+            'Abrigo o museu de arte mais visitado do planeta, o Louvre.',
+            'A Catedral de Notre-Dame fica em uma ilha no meu centro histórico.',
+            'A Avenida Champs-Élysées termina no imponente Arco do Triunfo.',
+            'Meu bairro boêmio de Montmartre é famoso por artistas e pelo cabaré Moulin Rouge.',
+            'Croissants, baguetes e macarons fazem parte do meu cotidiano gastronômico.',
+            'O Palácio de Versalhes fica a poucos quilômetros do meu centro.',
+            'Sediei os Jogos Olímpicos de Verão em 1900, 1924 e 2024.',
+            'Meu metrô é famoso pelas entradas em estilo Art Nouveau.',
+            'O time de futebol Paris Saint-Germain leva o meu nome.',
+            'Em 1889, ganhei uma torre de ferro de mais de 300 metros para uma Exposição Universal.',
+            'Essa torre foi projetada por Gustave Eiffel e virou meu maior símbolo.',
+            'Meus cafés com cadeiras voltadas para a calçada são cena clássica.',
+            'Sou a capital da França.',
+            'Meus moradores são chamados de parisienses.',
+            'Sou Paris.'
+          ]
+        },
+        {
+          id: 'l6', category: 'LUGAR', answer: 'Machu Picchu',
+          aliases: ['machu pichu', 'cidade perdida dos incas'],
+          clues: [
+            'Estou localizada no alto da Cordilheira dos Andes, a 2.430 metros de altitude.',
+            'Fui construída no século XV pela civilização Inca.',
+            'Meu nome na língua quéchua significa "Montanha Velha".',
+            'Fico na região de Cusco, no Peru.',
+            'Sou frequentemente chamada de "A Cidade Perdida dos Incas".',
+            'Os colonizadores espanhóis nunca chegaram a me encontrar ou destruir.',
+            'Em 1911, o explorador americano Hiram Bingham me apresentou ao mundo científico.',
+            'Minhas paredes foram feitas com pedras gigantes encaixadas perfeitamente, sem argamassa.',
+            'A técnica construtiva resistiu a séculos de terremotos na região andina.',
+            'Lhamas e alpacas costumam pastar livremente pelos meus terraços gramados.',
+            'O Templo do Sol e a pedra Intihuatana são estruturas famosas dentro de mim.',
+            'A montanha pontiaguda que aparece atrás de mim nas fotos se chama Huayna Picchu.',
+            'Muitos viajantes chegam até mim percorrendo a famosa Trilha Inca a pé.',
+            'O rio Urubamba serpenteia no vale profundo logo abaixo das minhas ruínas.',
+            'Fui declarada Patrimônio Mundial da UNESCO em 1983.',
+            'Em 2007, fui eleita uma das Sete Maravilhas do Mundo Moderno.',
+            'A cidade base mais próxima para pegar o trem ou ônibus até mim é Águas Calientes.',
+            'Meus terraços agrícolas em degraus permitiam cultivar milho e batatas na encosta.',
+            'Sou o principal destino turístico arqueológico da América do Sul.',
+            'Sou Machu Picchu.'
+          ]
+        },
+        {
+          id: 'l7', category: 'LUGAR', answer: 'Marte',
+          aliases: ['planeta marte', 'planeta vermelho'],
+          clues: [
+            'Sou o quarto planeta a partir do Sol no Sistema Solar.',
+            'Sou o segundo menor planeta do nosso sistema, maior apenas que Mercúrio.',
+            'Recebi o nome do deus romano da guerra.',
+            'Sou conhecido como o "Planeta Vermelho".',
+            'Minha cor avermelhada vem da grande quantidade de óxido de ferro (ferrugem) na minha superfície.',
+            'Tenho duas pequenas luas irregulares chamadas Fobos e Deimos.',
+            'Um dia em mim dura cerca de 24 horas e 37 minutos, muito parecido com a Terra.',
+            'Um ano em mim equivale a quase 687 dias terrestres.',
+            'Abrigo o maior vulcão conhecido do Sistema Solar, o Monte Olimpo.',
+            'Tenho também um desfiladeiro gigantesco chamado Valles Marineris.',
+            'Minha atmosfera é muito rarefeita e composta principalmente por dióxido de carbono.',
+            'Possuo calotas polares feitas de gelo de água e gelo seco.',
+            'Tempestades de poeira podem cobrir toda a minha superfície por semanas.',
+            'Sou o planeta mais explorado por robôs enviados pela humanidade.',
+            'Os rovers Curiosity e Perseverance percorrem meu solo coletando amostras.',
+            'O pequeno helicóptero Ingenuity realizou os primeiros voos motorizados em outro planeta em mim.',
+            'Inspirei clássicos da ficção científica como "A Guerra dos Mundos" e "Perdido em Marte".',
+            'Agências espaciais e empresas privadas planejam enviar astronautas até mim nas próximas décadas.',
+            'Sou vizinho da Terra, logo depois da nossa órbita.',
+            'Sou o planeta Marte.'
+          ]
+        },
+        {
+          id: 'l8', category: 'LUGAR', answer: 'Veneza',
+          aliases: ['venezia', 'cidade dos canais'],
+          clues: [
+            'Fico no nordeste da Itália, construída sobre uma lagoa no Mar Adriático.',
+            'Sou formada por mais de 100 pequenas ilhas ligadas por mais de 400 pontes.',
+            'Em meu centro histórico não circulam carros nem motos.',
+            'Minhas "ruas" são canais de água percorridos por barcos.',
+            'A embarcação tradicional preta conduzida com um único remo em mim é a gôndola.',
+            'O Grande Canal corta meu centro em formato de um "S" invertido.',
+            'A Ponte de Rialto e a Ponte dos Suspiros são duas das minhas pontes mais famosas.',
+            'Minha praça principal é a Praça de São Marcos, cercada por cafés e pombos.',
+            'Sofro frequentemente com o fenômeno da "Acqua Alta", quando a maré inunda minhas praças.',
+            'Meu Carnaval é famoso mundialmente pelas máscaras elaboradas e trajes de época.',
+            'O explorador Marco Polo nasceu em mim no século XIII.',
+            'A ilha vizinha de Murano é famosa há séculos pela produção artesanal de vidro.',
+            'A ilha de Burano, próxima a mim, é conhecida pelas casinhas coloridas e rendas.',
+            'Sedio um dos festivais de cinema mais antigos e prestigiados do mundo.',
+            'O prêmio máximo do meu festival de cinema é o Leão de Ouro.',
+            'Shakespeare ambientou em mim a peça "O Mercador de Veneza".',
+            'A Bienal de Arte que realizo é referência mundial em arte contemporânea.',
+            'O transporte público aquático nos meus canais é feito pelo vaporetto.',
+            'Sou conhecida como a "Cidade dos Canais" ou "Sereníssima".',
+            'Sou Veneza.'
+          ]
+        },
+
+        // ======================== 8 COISAS ========================
+        {
+          id: 'c1', category: 'COISA', answer: 'Café',
+          aliases: ['cafe', 'cafezinho', 'grao de cafe'],
+          clues: [
+            'Sou uma das bebidas mais consumidas no mundo inteiro.',
+            'Minha origem histórica remonta às terras altas da Etiópia, na África.',
+            'Diz a lenda que um pastor chamado Kaldi descobriu meus efeitos observando suas cabras agitadas.',
+            'O Brasil é o meu maior produtor e exportador mundial há mais de 150 anos.',
+            'Minhas duas principais espécies comerciais são a Arábica e a Robusta (Conilon).',
+            'Sou extraído da semente torrada e moída de um fruto vermelho chamado cereja.',
+            'Contenho uma substância estimulante natural que afasta o sono.',
+            'Essa substância se chama cafeína.',
+            'Posso ser preparado coado no pano, no filtro de papel, na prensa francesa ou sob pressão.',
+            'Expresso, cappuccino, latte e macchiato são variações populares minhas.',
+            'Em muitas casas brasileiras, sou servido quentinho acompanhado de pão de queijo.',
+            'Tive papel decisivo na economia e na política do Brasil durante a "República do Café com Leite".',
+            'Meu aroma recém-passado é considerado um dos cheiros mais agradáveis do cotidiano.',
+            'Também sou ingrediente clássico da sobremesa italiana tiramisù.',
+            'Existem profissões especializadas no meu preparo artístico, os baristas.',
+            'Posso ser encontrado na versão solúvel, em cápsulas ou em grãos.',
+            'A cor marrom escura de muitos objetos leva o meu nome.',
+            'No Brasil, o diminutivo do meu nome é sinônimo de hospitalidade e pausa no trabalho.',
+            'A primeira refeição do dia no Brasil costuma levar o meu nome.',
+            'Sou o café.'
+          ]
+        },
+        {
+          id: 'c2', category: 'COISA', answer: 'Violão',
+          aliases: ['violao', 'guitarra acustica', 'violao acustico'],
+          clues: [
+            'Sou um instrumento musical de cordas dedilhadas.',
+            'Tenho uma caixa de ressonância de madeira com uma abertura circular no centro.',
+            'Na versão mais tradicional, possuo seis cordas.',
+            'No Brasil, também sou muito tocado em uma versão de sete cordas no choro e no samba.',
+            'Minhas cordas podem ser de nylon ou de aço.',
+            'Meu braço possui divisões metálicas chamadas trastes.',
+            'Na minha extremidade superior ficam as tarraxas, usadas para afinar as cordas.',
+            'A afinação padrão das minhas cordas, da mais grave à mais aguda, é Mi-Lá-Ré-Sol-Si-Mi.',
+            'Fui o instrumento essencial no nascimento da Bossa Nova, com João Gilberto.',
+            'Sou presença garantida em rodas de fogueira, praia e churrascos entre amigos.',
+            'Posso ser tocado com os dedos ou com o auxílio de uma palheta.',
+            'No inglês e no espanhol, meu nome é o mesmo da minha parente elétrica ("guitar" / "guitarra").',
+            'Toco tanto acordes para acompanhamento quanto melodias solo no estilo clássico.',
+            'Heitor Villa-Lobos compôs obras-primas mundiais para mim.',
+            'O espanhol Andrés Segovia ajudou a me consagrar nas salas de concerto.',
+            'A parte onde as cordas são presas no corpo se chama cavalete.',
+            'Para me transportar com segurança, costumam usar uma capa ou case.',
+            'Sou um dos primeiros instrumentos que muitas pessoas escolhem aprender a tocar.',
+            'A palavra "voz e ___" define um formato íntimo de show musical.',
+            'Sou o violão.'
+          ]
+        },
+        {
+          id: 'c3', category: 'COISA', answer: 'Bicicleta',
+          aliases: ['bike', 'magrela', 'camelo', 'bicicleta'],
+          clues: [
+            'Sou um veículo de duas rodas movido exclusivamente pela força humana.',
+            'Não emito gases poluentes e sou um símbolo de mobilidade sustentável.',
+            'Meus principais componentes incluem quadro, guidão, selim, pedais e corrente.',
+            'O alemão Karl Drais criou um dos meus primeiros ancestrais em 1817, sem pedais.',
+            'Na década de 1880, ganhei rodas do mesmo tamanho e transmissão por corrente.',
+            'Sou usada tanto como meio de transporte quanto para lazer e esporte.',
+            'O Tour de France é a competição esportiva mais famosa disputada comigo.',
+            'Existo em modelos como Mountain Bike, Speed, BMX e urbana.',
+            'A Holanda e a Dinamarca são países famosos pela enorme quantidade de usuários meus.',
+            'Crianças costumam aprender a me usar com rodinhas de apoio atrás.',
+            'Existe um ditado popular que diz que "andar em mim nunca se esquece".',
+            'No Brasil, sou carinhosamente apelidada de "magrela" ou "camelo".',
+            'Possuo marchas e câmbios para facilitar subidas e ganhar velocidade em retas.',
+            'Ciclofaixas e ciclovias são espaços criados especialmente para a minha circulação.',
+            'No cinema, voei em frente à lua cheia no clássico filme "E.T. – O Extraterrestre".',
+            'Tenho uma versão fixa encontrada em academias para exercícios aeróbicos.',
+            'O capacete e as luzes sinalizadoras aumentam a segurança de quem anda em mim.',
+            'No futebol, um chute acrobático de costas para o gol leva o meu nome.',
+            'O Dia Mundial meu é celebrado em 3 de junho pela ONU.',
+            'Sou a bicicleta.'
+          ]
+        },
+        {
+          id: 'c4', category: 'COISA', answer: 'Chuveiro Elétrico',
+          aliases: ['chuveiro', 'ducha eletrica', 'chuveiro eletrico'],
+          clues: [
+            'Sou um eletrodoméstico presente na imensa maioria dos banheiros brasileiros.',
+            'Fui inventado no Brasil na década de 1930 pelo engenheiro Francisco Canhos.',
+            'Minha criação aconteceu na cidade de Jaú, no interior de São Paulo.',
+            'Uso uma resistência metálica interna para aquecer a água instantaneamente.',
+            'Costumo causar espanto e curiosidade em turistas estrangeiros que visitam o Brasil.',
+            'Muitos gringos me chamam de "suicide shower" por causa dos fios elétricos próximos à água.',
+            'Tenho uma chave seletora clássica com posições como Verão, Inverno e Desligado.',
+            'Modelos mais modernos permitem ajustar minha temperatura com uma haste eletrônica.',
+            'Sou um dos aparelhos que mais consomem energia elétrica em uma residência.',
+            'Quando minha resistência queima, o banho vira um susto gelado imediato.',
+            'Trocar minha resistência é um ritual clássico de "faça você mesmo" no Brasil.',
+            'Só ligo minha resistência quando a pressão da água aciona o diafragma interno.',
+            'O fio terra é fundamental na minha instalação para evitar choques no registro.',
+            'Tenho vários furinhos no espalhador por onde a água cai em forma de chuva.',
+            'Economizo espaço por não precisar de um boiler ou aquecedor a gás central.',
+            'No inverno rigoroso, muita gente diminui o registro de água para eu esquentar mais.',
+            'Fico instalado no alto da parede do box, conectado diretamente ao cano de água.',
+            'Marcas como Lorenzetti e Corona ficaram famosas fabricando modelos meus.',
+            'Sou um dos maiores orgulhos da engenharia prática brasileira no dia a dia.',
+            'Sou o chuveiro elétrico.'
+          ]
+        },
+        {
+          id: 'c5', category: 'COISA', answer: 'Xadrez',
+          aliases: ['jogo de xadrez', 'xadrez'],
+          clues: [
+            'Sou um dos jogos de estratégia mais antigos e populares do mundo.',
+            'Minha origem remonta à Índia antiga, por volta do século VI, onde me chamava Chaturanga.',
+            'Sou jogado em um tabuleiro quadrado com 64 casas alternadas em duas cores.',
+            'Cada jogador começa a partida com exatamente 16 peças.',
+            'As peças brancas sempre fazem o primeiro movimento da partida.',
+            'Tenho peças chamadas peão, torre, cavalo, bispo, dama e rei.',
+            'O cavalo é a única peça minha capaz de saltar sobre outras peças, movendo-se em "L".',
+            'O objetivo final é encurralar o rei adversário sem que ele tenha escapatória.',
+            'Quando isso acontece, declara-se "xeque-mate".',
+            'Existe uma jogada especial chamada "roque" que envolve o rei e uma torre.',
+            'Se um peão alcança a última fileira do tabuleiro, ele pode ser promovido a outra peça.',
+            'Sou reconhecido como esporte pelo Comitê Olímpico Internacional.',
+            'O título máximo vitalício de um jogador meu é Grande Mestre (GM).',
+            'Em 1997, o supercomputador Deep Blue derrotou meu campeão mundial Garry Kasparov.',
+            'O norueguês Magnus Carlsen é um dos maiores gênios da minha história recente.',
+            'A série "O Gambito da Rainha" gerou uma explosão mundial no interesse por mim.',
+            'Em torneios oficiais, usa-se um relógio duplo para controlar o tempo dos jogadores.',
+            'O empate por afogamento ocorre quando o jogador não está em xeque mas não tem lance legal.',
+            'Sou frequentemente usado como metáfora para inteligência, estratégia e planejamento.',
+            'Sou o xadrez.'
+          ]
+        },
+        {
+          id: 'c6', category: 'COISA', answer: 'Internet',
+          aliases: ['web', 'rede mundial de computadores', 'www', 'internet'],
+          clues: [
+            'Sou uma rede global que conecta bilhões de dispositivos ao redor do planeta.',
+            'Meu embrião surgiu no final dos anos 1960 nos EUA, chamado ARPANET.',
+            'Em 1989, Tim Berners-Lee criou a World Wide Web, que me tornou acessível ao público.',
+            'No Brasil, comecei a me popularizar comercialmente em meados da década de 1990.',
+            'Nos meus primeiros anos em casa, eu fazia um barulho estridente no modem discado.',
+            'Naquela época, usar meu acesso ocupava a linha do telefone fixo.',
+            'Hoje chego às pessoas por fibra óptica, cabo, Wi-Fi, 4G, 5G e satélites.',
+            'Cabos submarinos gigantescos atravessam os oceanos para transmitir meus dados.',
+            'Protocolos como TCP/IP e HTTP fazem meu funcionamento possível.',
+            'Permiti o surgimento de e-mails, redes sociais, streaming e compras online.',
+            'Transformei radicalmente o jornalismo, a educação, o trabalho e o entretenimento.',
+            'A cultura dos memes nasceu e se espalha diariamente dentro de mim.',
+            'Sem mim, este jogo multiplayer que você está jogando agora não conectaria celulares à distância.',
+            'Endereços meus costumam começar com "www." ou "https://".',
+            'A "nuvem" onde guardamos fotos e arquivos funciona através de servidores ligados a mim.',
+            'Quando o sinal cai, o dinossauro do navegador Chrome vira o passatempo preferido.',
+            'O termo "navegar" passou a ser usado para descrever o ato de explorar minhas páginas.',
+            'Hoje, até geladeiras, relógios e lâmpadas se conectam a mim na chamada "IoT".',
+            'Sou considerada uma das maiores revoluções tecnológicas da história humana.',
+            'Sou a Internet.'
+          ]
+        },
+        {
+          id: 'c7', category: 'COISA', answer: 'Pizza',
+          aliases: ['pizza napolitana', 'redonda', 'pizza'],
+          clues: [
+            'Sou um dos alimentos mais amados e consumidos em todo o planeta.',
+            'Minha forma moderna nasceu na cidade de Nápoles, na Itália.',
+            'Minha base tradicional é uma massa assada feita de farinha, água, sal e fermento.',
+            'Molho de tomate e queijo muçarela formam a base clássica da minha cobertura.',
+            'Um dos meus sabores mais tradicionais homenageia a rainha Margherita de Saboia.',
+            'As cores desse sabor (vermelho, branco e verde) representam a bandeira da Itália.',
+            'Sou tradicionalmente redonda, venho em caixa quadrada e sou cortada em triângulos.',
+            'São Paulo é considerada uma das capitais mundiais do meu consumo.',
+            'No Brasil, ganhei versões criativas como frango com catupiry, portuguesa e até sabores doces.',
+            'No Rio de Janeiro, há um debate eterno com paulistas sobre colocar ou não ketchup em mim.',
+            'Posso ser assada em forno a lenha, forno a gás ou elétrico.',
+            'O profissional especializado em preparar minha massa e cobertura é o pizzaiolo.',
+            'Em 10 de julho celebra-se o meu dia oficial no Brasil.',
+            'As Tartarugas Ninja são completamente viciadas em mim.',
+            'No Brasil, existe a expressão política "acabou em ___" para casos sem punição.',
+            'Posso ter borda fina, grossa ou recheada com queijo ou chocolate.',
+            'Em gráficos estatísticos, um formato circular dividido em fatias leva o meu nome.',
+            'Sou uma das campeãs absolutas de pedidos por delivery nos fins de semana.',
+            'A UNESCO reconheceu a arte tradicional dos meus preparadores napolitanos como patrimônio cultural.',
+            'Sou a pizza.'
+          ]
+        },
+        {
+          id: 'c8', category: 'COISA', answer: 'Bússola',
+          aliases: ['bussola', 'agulha magnetica'],
+          clues: [
+            'Sou um instrumento de navegação e orientação geográfica.',
+            'Fui inventada na China antiga há cerca de dois mil anos.',
+            'Meu funcionamento se baseia no campo magnético da Terra.',
+            'Possuo uma agulha imantada que gira livremente sobre um eixo.',
+            'Minha agulha aponta sempre para o norte magnético.',
+            'Fui fundamental durante a Era das Grandes Navegações nos séculos XV e XVI.',
+            'Com a minha ajuda, navegadores puderam atravessar oceanos mesmo em noites nubladas.',
+            'Tenho desenhada em meu mostrador a chamada Rosa dos Ventos.',
+            'Norte, Sul, Leste e Oeste são os quatro pontos cardeais marcados em mim.',
+            'Também indico pontos colaterais como Nordeste, Sudeste, Noroeste e Sudoeste.',
+            'Escoteiros, trilheiros e montanhistas me carregam junto com mapas topográficos.',
+            'Ímãs fortes ou grandes estruturas metálicas próximas podem interferir na minha precisão.',
+            'Hoje quase todos os smartphones possuem um sensor digital que imita minha função.',
+            'Albert Einstein contou que ficar fascinado comigo aos 5 anos despertou seu amor pela ciência.',
+            'No filme "Piratas do Caribe", Jack Sparrow carrega uma versão mágica minha que aponta o que ele mais deseja.',
+            'Meu nome vem do italiano "bussola", que significa pequena caixa.',
+            'Sou usada metaforicamente na expressão "___ moral" para indicar senso ético.',
+            'Em aviões e navios modernos, continuo presente como instrumento reserva confiável.',
+            'Não preciso de pilhas nem sinal de satélite para funcionar na versão clássica.',
+            'Sou a bússola.'
+          ]
+        },
+
+        // ======================== 8 ANOS ========================
+        {
+          id: 'a1', category: 'ANO', answer: '1969',
+          aliases: ['69', 'ano de 1969', 'mil novecentos e sessenta e nove'],
+          clues: [
+            'Sou um ano da década de 1960, no século XX.',
+            'Em janeiro deste ano, os Beatles fizeram seu último show ao vivo no telhado da Apple em Londres.',
+            'Em fevereiro, o primeiro avião Boeing 747 (Jumbo) fez seu voo inaugural.',
+            'Em março, o avião supersônico Concorde realizou seu primeiro voo teste.',
+            'Em junho, ocorreu a Rebelião de Stonewall em Nova York, marco dos direitos LGBTQIA+.',
+            'Em agosto, centenas de milhares de jovens se reuniram no lendário Festival de Woodstock.',
+            'Jimi Hendrix tocou o hino americano na guitarra nesse festival.',
+            'Em setembro, foi exibido nos EUA o primeiro episódio do desenho Scooby-Doo.',
+            'Em outubro, foi enviada a primeira mensagem pela ARPANET, embrião da Internet.',
+            'No Brasil, o Jornal Nacional estreou na TV Globo em 1º de setembro.',
+            'Também no Brasil, Pelé marcou seu milésimo gol no Maracanã em novembro.',
+            'Os Beatles lançaram o icônico álbum "Abbey Road" com a foto da faixa de pedestres.',
+            'O ator brasileiro Rodrigo Santoro ainda não tinha nascido, mas o piloto Michael Schumacher nasceu em janeiro.',
+            'A cantora Jennifer Lopez e o músico Dave Grohl nasceram neste ano.',
+            'Em julho, cerca de 600 milhões de pessoas assistiram ao vivo pela TV ao maior feito espacial da história.',
+            'A missão Apollo 11 partiu da Terra levando Neil Armstrong, Buzz Aldrin e Michael Collins.',
+            'Em 20 de julho, o ser humano pisou na Lua pela primeira vez.',
+            '"Um pequeno passo para o homem, um salto gigantesco para a humanidade" foi dita em mim.',
+            'Sou o último ano da década de 60.',
+            'Sou o ano de 1969.'
+          ]
+        },
+        {
+          id: 'a2', category: 'ANO', answer: '1500',
+          aliases: ['ano de 1500', 'mil e quinhentos'],
+          clues: [
+            'Sou o último ano do século XV.',
+            'Ocorri no auge da Era das Grandes Navegações europeias.',
+            'Em Portugal, reinava Dom Manuel I, conhecido como "O Venturoso".',
+            'Em 9 de março, uma esquadra de 13 embarcações partiu de Lisboa rumo às Índias.',
+            'O comandante dessa frota era o fidalgo português Pedro Álvares Cabral.',
+            'A expedição afastou-se da costa africana e seguiu para oeste pelo Atlântico.',
+            'Em 22 de abril, os navegadores avistaram um monte alto no horizonte.',
+            'Esse monte foi batizado de Monte Pascoal, por ser época de Páscoa.',
+            'A frota ancorou em uma baía segura no sul da atual Bahia, chamada Porto Seguro.',
+            'Em 26 de abril, Frei Henrique de Coimbra celebrou a primeira missa na nova terra.',
+            'O escrivão Pero Vaz de Caminha redigiu uma famosa carta ao rei de Portugal descrevendo a terra.',
+            'Na carta, ele escreveu que "em se plantando, tudo dá".',
+            'A nova terra foi inicialmente chamada de Ilha de Vera Cruz.',
+            'Milhões de indígenas já habitavam o território há milhares de anos antes da chegada dos navios.',
+            'Nesse mesmo ano, o espanhol Vicente Yáñez Pinzón também navegou pela costa norte sul-americana.',
+            'Na Europa, o artista Michelangelo tinha acabado de esculpir a famosa Pietà.',
+            'Sou a data oficial ensinada nas escolas para o "Descobrimento do Brasil".',
+            'Exatamente 500 anos depois de mim, o Brasil celebrou seus 500 anos.',
+            'Sou um ano redondo, terminado em dois zeros.',
+            'Sou o ano de 1500.'
+          ]
+        },
+        {
+          id: 'a3', category: 'ANO', answer: '1994',
+          aliases: ['94', 'ano de 1994', 'mil novecentos e noventa e quatro'],
+          clues: [
+            'Sou um ano da década de 1990.',
+            'Em janeiro, entrou em vigor o NAFTA na América do Norte.',
+            'Em abril, Nelson Mandela foi eleito o primeiro presidente negro da África do Sul.',
+            'Em maio, foi inaugurado o Eurotúnel ligando a França ao Reino Unido sob o mar.',
+            'Em 1º de maio, o Brasil chorou a morte trágica de Ayrton Senna em Ímola.',
+            'Em 1º de julho, entrou em circulação no Brasil uma nova moeda para combater a hiperinflação.',
+            'O Plano Real trouxe estabilidade econômica ao país.',
+            'A moeda brasileira passou a se chamar Real.',
+            'Em julho, a Copa do Mundo foi disputada nos Estados Unidos.',
+            'A Seleção Brasileira venceu a Itália nos pênaltis em Pasadena.',
+            'O Brasil conquistou o Tetracampeonato Mundial de futebol, com Romário e Bebeto.',
+            '"É tetra! É tetra!" ecoou pela voz de Galvão Bueno em todo o país.',
+            'Nos cinemas, estrearam clássicos como "O Rei Leão", "Forrest Gump" e "Pulp Fiction".',
+            'Na TV americana, estreou a série "Friends".',
+            'A Sony lançou no Japão o primeiro console PlayStation.',
+            'Jeff Bezos fundou a Amazon em sua garagem neste ano.',
+            'Em outubro, Fernando Henrique Cardoso foi eleito presidente do Brasil.',
+            'O cantor Justin Bieber nasceu em março deste ano.',
+            'O vocalista do Nirvana, Kurt Cobain, morreu em abril.',
+            'Sou o ano de 1994.'
+          ]
+        },
+        {
+          id: 'a4', category: 'ANO', answer: '1889',
+          aliases: ['ano de 1889', 'mil oitocentos e oitenta e nove'],
+          clues: [
+            'Sou um ano do final do século XIX.',
+            'Em março, foi inaugurada em Paris a Torre Eiffel, para a Exposição Universal.',
+            'Em setembro, foi fundada no Japão a empresa Nintendo, originalmente fabricando cartas de baralho.',
+            'Em junho, Vincent van Gogh pintou sua obra-prima "A Noite Estrelada".',
+            'Em abril, nasceu em Londres o ator e cineasta Charlie Chaplin.',
+            'No Brasil, o país vivia os últimos meses da monarquia após a abolição da escravidão no ano anterior.',
+            'O Imperador Dom Pedro II enfrentava crises com os militares, a Igreja e fazendeiros.',
+            'Em novembro, realizou-se o luxuoso Baile da Ilha Fiscal, no Rio de Janeiro.',
+            'Poucos dias depois desse baile, um movimento militar derrubou o Império.',
+            'Em 15 de novembro, o Marechal Deodoro da Fonseca liderou a Proclamação da República.',
+            'A Família Imperial Brasileira partiu para o exílio na Europa.',
+            'O Brasil deixou de ser um Império e passou a ser uma República.',
+            'Quatro dias depois, em 19 de novembro, foi adotada a atual bandeira brasileira com "Ordem e Progresso".',
+            'O Marechal Deodoro tornou-se o primeiro presidente do Brasil.',
+            'O estado do Paraná já existia, e a capital do Brasil continuava sendo o Rio de Janeiro.',
+            'O 15 de novembro virou feriado nacional brasileiro por minha causa.',
+            'Aconteci exatamente um ano após a assinatura da Lei Áurea.',
+            'Sou o penúltimo ano da década de 1880.',
+            'Marquei o nascimento da República Federativa do Brasil.',
+            'Sou o ano de 1889.'
+          ]
+        },
+        {
+          id: 'a5', category: 'ANO', answer: '1989',
+          aliases: ['89', 'ano de 1989', 'mil novecentos e oitenta e nove'],
+          clues: [
+            'Sou o último ano da década de 1980.',
+            'Em março, Tim Berners-Lee apresentou a proposta inicial da World Wide Web.',
+            'A Nintendo lançou no Japão o portátil Game Boy.',
+            'Em dezembro, foi exibido o primeiro episódio regular de "Os Simpsons".',
+            'Nos cinemas, estreou "Batman" de Tim Burton e "De Volta para o Futuro II".',
+            'A cantora Taylor Swift nasceu em dezembro e batizou um de seus álbuns mais famosos com o meu número.',
+            'O ator Daniel Radcliffe, o Harry Potter, também nasceu em mim.',
+            'No Brasil, após quase 30 anos, houve a primeira eleição presidencial direta pós-ditadura.',
+            'Fernando Collor venceu Lula no segundo turno dessa eleição brasileira.',
+            'Na China, ocorreram os protestos da Praça da Paz Celestial.',
+            'Na Europa Oriental, regimes comunistas começaram a cair em efeito dominó.',
+            'Em 9 de novembro, aconteceu o evento mais simbólico do fim da Guerra Fria.',
+            'Milhares de pessoas subiram e começaram a derrubar o Muro de Berlim com marretas.',
+            'A Alemanha Oriental abriu suas fronteiras com a Alemanha Ocidental.',
+            'Famílias separadas por 28 anos voltaram a se abraçar em Berlim.',
+            'No Brasil, o escritor Paulo Coelho já fazia sucesso e a banda Legião Urbana lançou "As Quatro Estações".',
+            'Aconteci exatamente 100 anos depois da Proclamação da República no Brasil.',
+            'O acidente com o petroleiro Exxon Valdez aconteceu no Alasca neste ano.',
+            'Sou lembrado principalmente pela Queda do Muro de Berlim.',
+            'Sou o ano de 1989.'
+          ]
+        },
+        {
+          id: 'a6', category: 'ANO', answer: '1945',
+          aliases: ['45', 'ano de 1945', 'mil novecentos e quarenta e cinco'],
+          clues: [
+            'Sou um dos anos mais decisivos do século XX.',
+            'Em janeiro, tropas soviéticas libertaram o campo de concentração de Auschwitz.',
+            'Em abril, faleceu o presidente americano Franklin D. Roosevelt.',
+            'Em 30 de abril, Adolf Hitler morreu em seu bunker em Berlim.',
+            'Em 8 de maio, a Alemanha nazista se rendeu, marcando o "Dia da Vitória" na Europa.',
+            'Em agosto, os Estados Unidos lançaram bombas atômicas sobre Hiroshima e Nagasaki.',
+            'Em 2 de setembro, o Japão assinou a rendição formal a bordo do couraçado Missouri.',
+            'Assim chegou ao fim o maior conflito armado da história: a Segunda Guerra Mundial.',
+            'Os pracinhas da Força Expedicionária Brasileira (FEB) retornaram vitoriosos da Itália.',
+            'Em outubro, foi fundada oficialmente a Organização das Nações Unidas (ONU).',
+            'A conferência de Yalta reuniu Churchill, Roosevelt e Stalin para redesenhar o pós-guerra.',
+            'No Brasil, terminou o Estado Novo com a deposição de Getúlio Vargas em outubro.',
+            'O escritor George Orwell publicou o clássico "A Revolução dos Bichos".',
+            'O músico jamaicano Bob Marley nasceu em fevereiro deste ano.',
+            'O presidente brasileiro Luiz Inácio Lula da Silva nasceu em outubro deste ano.',
+            'A cantora Elis Regina também nasceu em março.',
+            'O forno de micro-ondas teve seu princípio descoberto acidentalmente por Percy Spencer.',
+            'Após o meu término, teve início a Guerra Fria entre EUA e União Soviética.',
+            'Sou universalmente lembrado pelo fim da Segunda Guerra Mundial.',
+            'Sou o ano de 1945.'
+          ]
+        },
+        {
+          id: 'a7', category: 'ANO', answer: '1970',
+          aliases: ['70', 'ano de 1970', 'mil novecentos e setenta'],
+          clues: [
+            'Sou o primeiro ano da década de 1970.',
+            'Em abril, Paul McCartney anunciou oficialmente o fim dos Beatles.',
+            'Também em abril, a missão espacial Apollo 13 sofreu uma explosão e conseguiu retornar salva à Terra.',
+            '"Houston, nós temos um problema" ficou marcada nesse episódio.',
+            'A música "Let It Be" dos Beatles foi lançada neste ano.',
+            'A cantora Janis Joplin e o guitarrista Jimi Hendrix morreram tragicamente.',
+            'Em abril, foi celebrado o primeiro Dia da Terra nos Estados Unidos.',
+            'No Brasil, foi inaugurada a construção da rodovia Transamazônica.',
+            'Em junho, a Copa do Mundo de futebol foi disputada no México.',
+            'Foi a primeira Copa do Mundo transmitida ao vivo e em cores para a televisão.',
+            'A Seleção Brasileira era treinada por Zagallo e tinha Pelé, Tostão, Jairzinho, Rivelino e Gérson.',
+            'Na final no Estádio Azteca, o Brasil venceu a Itália por 4 a 1.',
+            'O Brasil tornou-se o primeiro país Tricampeão Mundial de futebol.',
+            'Com o tri, o Brasil ganhou a posse definitiva da Taça Jules Rimet.',
+            'O capitão Carlos Alberto Torres levantou a taça após marcar um golaço histórico.',
+            'A música "Pra Frente Brasil" virou hino popular da torcida naquele torneio.',
+            'O ator Matt Damon e a cantora Mariah Carey nasceram neste ano.',
+            'O primeiro microprocessador comercial estava prestes a nascer no ano seguinte.',
+            'Sou lembrado no Brasil principalmente pelo Tri no México.',
+            'Sou o ano de 1970.'
+          ]
+        },
+        {
+          id: 'a8', category: 'ANO', answer: '2000',
+          aliases: ['ano 2000', 'dois mil', 'virada do milenio'],
+          clues: [
+            'Sou um ano redondo que marcou a virada do milênio nas celebrações populares.',
+            'Na minha primeira madrugada, o mundo temia uma falha gigante nos computadores chamada "Bug do Milênio" (Y2K).',
+            'Felizmente, o temido colapso digital não aconteceu.',
+            'Em abril, o Brasil celebrou oficialmente os 500 anos da chegada dos portugueses.',
+            'A Sony lançou o PlayStation 2, que se tornaria o console mais vendido da história.',
+            'A Nokia lançou o indestrutível celular Nokia 3310.',
+            'O jogo "The Sims" foi lançado para computadores e virou febre mundial.',
+            'Em setembro, os Jogos Olímpicos de Verão foram realizados em Sydney, na Austrália.',
+            'Naqueles Jogos, o Brasil conquistou 12 medalhas, incluindo pratas no judô e vôlei de praia.',
+            'Em janeiro, o Corinthians venceu o primeiro Mundial de Clubes da FIFA no Maracanã.',
+            'Nos cinemas, estrearam "Gladiador", "X-Men" e "O Auto da Compadecida".',
+            'A primeira tripulação permanente passou a habitar a Estação Espacial Internacional (ISS).',
+            'O primeiro rascunho completo do Projeto Genoma Humano foi anunciado.',
+            'Na música pop, Britney Spears lançou "Oops!... I Did It Again" e o Coldplay lançou "Yellow".',
+            'Nos EUA, George W. Bush venceu Al Gore em uma das eleições mais apertadas da história.',
+            'Na Rússia, Vladimir Putin assumiu a presidência pela primeira vez.',
+            'Fui um ano bissexto especial, divisível por 400.',
+            'Durante décadas, filmes de ficção científica me imaginavam cheio de carros voadores.',
+            'Sou o marco simbólico da entrada nos anos 2000.',
+            'Sou o ano 2000.'
+          ]
+        }
+      ];
+
+      // =====================================================================
+      // 2. SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API) & FEEDBACK TÁTIL
+      // =====================================================================
+      const SFX = {
+        ctx: null,
+        muted: localStorage.getItem('perfil_muted') === 'true',
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        toggleMute() {
+          this.muted = !this.muted;
+          localStorage.setItem('perfil_muted', String(this.muted));
+          this.updateButtons();
+          if (!this.muted) this.playClick();
+        },
+
+        updateButtons() {
+          const icon = this.muted ? '🔇' : '🔊';
+          const b1 = document.getElementById('btnLobbySound');
+          const b2 = document.getElementById('btnGameSound');
+          if (b1) b1.textContent = icon;
+          if (b2) b2.textContent = icon;
+        },
+
+        tone(freq, duration, type = 'sine', vol = 0.12, delay = 0) {
+          if (this.muted) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {}
+        },
+
+        playClick() { this.tone(520, 0.07, 'triangle', 0.1); },
+        playReveal() { this.tone(440, 0.09, 'sine', 0.11); this.tone(660, 0.12, 'sine', 0.11, 0.06); },
+        playTurn() { this.tone(587, 0.1, 'sine', 0.12); this.tone(880, 0.16, 'sine', 0.12, 0.09); },
+        playWrong() { this.tone(240, 0.16, 'sawtooth', 0.08); this.tone(180, 0.22, 'sawtooth', 0.08, 0.12); },
+        playCorrect() {
+          this.tone(523.25, 0.12, 'triangle', 0.14, 0);
+          this.tone(659.25, 0.12, 'triangle', 0.14, 0.09);
+          this.tone(783.99, 0.15, 'triangle', 0.15, 0.18);
+          this.tone(1046.5, 0.32, 'triangle', 0.16, 0.28);
+        },
+        playReaction() { this.tone(740, 0.06, 'sine', 0.07); },
+        playWin() {
+          [523, 659, 784, 1046, 784, 1046].forEach((f, i) => {
+            this.tone(f, i === 5 ? 0.45 : 0.14, 'triangle', 0.15, i * 0.11);
+          });
+        }
+      };
+
+      function vibrate(pattern) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(pattern);
+        } catch (_) {}
+      }
+
+      // =====================================================================
+      // 3. UTILITÁRIOS (NORMALIZAÇÃO, LEVENSHTEIN, TOAST, CONFETE)
+      // =====================================================================
+      function normalizeText(str) {
+        return String(str || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        if (!m) return n;
+        if (!n) return m;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          }
+        }
+        return dp[m][n];
+      }
+
+      function isAutoMatch(guess, card) {
+        const g = normalizeText(guess);
+        if (!g) return false;
+        const candidates = [card.answer, ...(card.aliases || [])].map(normalizeText);
+        for (const c of candidates) {
+          if (!c) continue;
+          if (g === c) return true;
+          // Para anos (4 dígitos), exige igualdade exata
+          if (card.category === 'ANO') {
+            if (g.includes(c) && c.length === 4) return true;
+            continue;
+          }
+          // Tolerância pequena de digitação para palavras maiores
+          const maxDist = c.length >= 9 ? 2 : (c.length >= 5 ? 1 : 0);
+          if (maxDist > 0 && levenshtein(g, c) <= maxDist) return true;
+        }
+        return false;
+      }
+
+      function randomRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function uid() {
+        return 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const colors = {
+          info: 'bg-slate-800/95 border-indigo-400/50 text-white',
+          success: 'bg-emerald-600/95 border-emerald-300 text-white',
+          error: 'bg-rose-600/95 border-rose-300 text-white',
+          warn: 'bg-amber-500/95 border-amber-200 text-slate-950'
+        };
+        const el = document.createElement('div');
+        el.className = `toast-anim px-4 py-2 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold text-center ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      function spawnFloatingEmoji(emoji, senderName = '') {
+        const layer = document.getElementById('reactionLayer');
+        const el = document.createElement('div');
+        el.className = 'emoji-float flex flex-col items-center';
+        const left = 12 + Math.random() * 76;
+        el.style.left = left + '%';
+        el.innerHTML = `<span>${emoji}</span>${senderName ? `<span class="text-[10px] font-bold bg-slate-900/80 text-white px-1.5 py-0.5 rounded-full -mt-1">${senderName}</span>` : ''}`;
+        layer.appendChild(el);
+        SFX.playReaction();
+        setTimeout(() => el.remove(), 2200);
+      }
+
+      // Confete leve em Canvas
+      let confettiAnimId = null;
+      function startConfetti() {
+        const canvas = document.getElementById('confettiCanvas');
+        canvas.classList.remove('hidden');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const ctx = canvas.getContext('2d');
+        const pieces = Array.from({ length: 90 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: 6 + Math.random() * 6,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 2.5,
+          vy: 2.2 + Math.random() * 3.2,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 8,
+          color: ['#f59e0b', '#10b981', '#6366f1', '#f43f5e', '#38bdf8', '#eab308'][Math.floor(Math.random() * 6)]
+        }));
+
+        let frames = 0;
+        function draw() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const p of pieces) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vrot;
+            if (p.y > canvas.height + 20) {
+              p.y = -20;
+              p.x = Math.random() * canvas.width;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+          frames++;
+          if (frames < 360) {
+            confettiAnimId = requestAnimationFrame(draw);
+          } else {
+            stopConfetti();
+          }
+        }
+        draw();
+      }
+
+      function stopConfetti() {
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        confettiAnimId = null;
+        const canvas = document.getElementById('confettiCanvas');
+        canvas.classList.add('hidden');
+      }
+
+      // =====================================================================
+      // 4. ESTADO LOCAL DO JOGADOR & PERSISTÊNCIA
+      // =====================================================================
+      const myProfile = {
+        id: localStorage.getItem('perfil_playerId') || uid(),
+        name: localStorage.getItem('perfil_nickname') || '',
+        avatar: localStorage.getItem('perfil_avatar') || AVATARS[0]
+      };
+      localStorage.setItem('perfil_playerId', myProfile.id);
+
+      let isHost = false;
+      let currentRoomCode = '';
+      let networkMode = 'p2p'; // 'p2p' | 'local'
+      let secretVisible = true;
+      let lastNotifiedTurnKey = '';
+
+      // Estado público recebido pelo cliente (ou renderizado pelo Host)
+      let clientViewState = null;
+
+      // =====================================================================
+      // 5. CAMADA DE REDE (PeerJS P2P + FALLBACK AUTOMÁTICO BroadcastChannel)
+      // =====================================================================
+      const Net = {
+        peer: null,
+        hostConn: null,        // conexão do cliente -> host
+        clientConns: new Map(), // host: playerId -> DataConnection
+        bc: null,              // BroadcastChannel para modo local/fallback
+        prefix: 'perfil-br-',
+        reconnectTimer: null,
+
+        cleanup() {
+          if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+          if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} this.hostConn = null; }
+          for (const conn of this.clientConns.values()) { try { conn.close(); } catch (_) {} }
+          this.clientConns.clear();
+          if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
+          if (this.bc) { try { this.bc.close(); } catch (_) {} this.bc = null; }
+        },
+
+        updateNetBadge() {
+          const badge = document.getElementById('lobbyNetBadge');
+          const txt = document.getElementById('lobbyNetText');
+          if (!badge || !txt) return;
+          if (networkMode === 'local') {
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-400/30 text-amber-300 flex items-center gap-1.5';
+            txt.textContent = 'Modo Local (Abas)';
+          } else {
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center gap-1.5';
+            txt.textContent = 'P2P Online';
+          }
+        },
+
+        // ---- CRIAR SALA (HOST) ----
+        async createRoom(roomCode, forceLocal = false) {
+          this.cleanup();
+          isHost = true;
+          currentRoomCode = roomCode;
+          localStorage.setItem('perfil_lastRoom', roomCode);
+          localStorage.setItem('perfil_wasHost', 'true');
+
+          HostEngine.initRoom(roomCode);
+
+          if (forceLocal || typeof Peer === 'undefined') {
+            this.startLocalChannel(roomCode);
+            return;
+          }
+
+          networkMode = 'p2p';
+          this.updateNetBadge();
+
+          try {
+            await new Promise((resolve, reject) => {
+              let settled = false;
+              const fallbackTimeout = setTimeout(() => {
+                if (!settled) { settled = true; reject(new Error('timeout')); }
+              }, 5500);
+
+              this.peer = new Peer(this.prefix + roomCode, { debug: 0 });
+              this.peer.on('open', () => {
+                if (!settled) { settled = true; clearTimeout(fallbackTimeout); resolve(); }
+              });
+              this.peer.on('connection', (conn) => this.setupHostConnection(conn));
+              this.peer.on('error', (err) => {
+                if (!settled) { settled = true; clearTimeout(fallbackTimeout); reject(err); }
+              });
+              this.peer.on('disconnected', () => {
+                try { this.peer && this.peer.reconnect(); } catch (_) {}
+              });
+            });
+            // Também escuta BroadcastChannel em paralelo para permitir testar com 2ª aba local
+            this.attachLocalMirror(roomCode);
+          } catch (err) {
+            console.warn('PeerJS indisponível, ativando fallback local:', err);
+            showToast('Rede P2P indisponível — usando Modo Local (Abas)', 'warn');
+            this.startLocalChannel(roomCode);
+          }
+        },
+
+        setupHostConnection(conn) {
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'JOIN' && msg.player) {
+              this.clientConns.set(msg.player.id, conn);
+              conn._playerId = msg.player.id;
+            }
+            HostEngine.handleClientMessage(msg);
+          });
+          conn.on('close', () => {
+            if (conn._playerId) {
+              HostEngine.setPlayerOnline(conn._playerId, false);
+              this.clientConns.delete(conn._playerId);
+            }
+          });
+        },
+
+        // ---- ENTRAR NA SALA (CLIENTE) ----
+        async joinRoom(roomCode, forceLocal = false) {
+          this.cleanup();
+          isHost = false;
+          currentRoomCode = roomCode;
+          localStorage.setItem('perfil_lastRoom', roomCode);
+          localStorage.setItem('perfil_wasHost', 'false');
+
+          if (forceLocal || typeof Peer === 'undefined') {
+            this.startLocalChannel(roomCode);
+            this.sendToHost({ type: 'JOIN', player: { ...myProfile } });
+            return;
+          }
+
+          networkMode = 'p2p';
+          this.updateNetBadge();
+
+          try {
+            await new Promise((resolve, reject) => {
+              let settled = false;
+              const timeout = setTimeout(() => {
+                if (!settled) { settled = true; reject(new Error('timeout')); }
+              }, 6000);
+
+              this.peer = new Peer(undefined, { debug: 0 });
+              this.peer.on('open', () => {
+                const conn = this.peer.connect(this.prefix + roomCode, { reliable: true });
+                this.hostConn = conn;
+                conn.on('open', () => {
+                  if (!settled) { settled = true; clearTimeout(timeout); resolve(); }
+                  conn.send({ type: 'JOIN', player: { ...myProfile } });
+                });
+                conn.on('data', (msg) => handleServerMessage(msg));
+                conn.on('close', () => {
+                  showToast('Conexão perdida. Tentando reconectar...', 'warn');
+                  this.scheduleClientReconnect();
+                });
+                conn.on('error', (err) => {
+                  if (!settled) { settled = true; clearTimeout(timeout); reject(err); }
+                });
+              });
+              this.peer.on('error', (err) => {
+                if (!settled) { settled = true; clearTimeout(timeout); reject(err); }
+              });
+            });
+          } catch (err) {
+            console.warn('Falha P2P ao entrar, tentando Modo Local (BroadcastChannel):', err);
+            this.startLocalChannel(roomCode);
+            this.sendToHost({ type: 'JOIN', player: { ...myProfile } });
+          }
+        },
+
+        scheduleClientReconnect() {
+          if (isHost || !currentRoomCode || networkMode === 'local') return;
+          if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            if (!this.hostConn || !this.hostConn.open) {
+              this.joinRoom(currentRoomCode, false);
+            }
+          }, 2500);
+        },
+
+        // ---- CANAL LOCAL (BroadcastChannel) ----
+        startLocalChannel(roomCode) {
+          networkMode = 'local';
+          this.updateNetBadge();
+          this.attachLocalMirror(roomCode);
+        },
+
+        attachLocalMirror(roomCode) {
+          if (this.bc) { try { this.bc.close(); } catch (_) {} }
+          if (typeof BroadcastChannel === 'undefined') return;
+          this.bc = new BroadcastChannel('perfil-local-' + roomCode);
+          this.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (isHost) {
+              if (msg._to === 'HOST') HostEngine.handleClientMessage(msg.payload);
+            } else {
+              if (msg._to === myProfile.id || msg._to === 'ALL') {
+                handleServerMessage(msg.payload);
+              }
+            }
+          };
+        },
+
+        sendToHost(payload) {
+          if (isHost) {
+            HostEngine.handleClientMessage(payload);
+            return;
+          }
+          if (networkMode === 'p2p' && this.hostConn && this.hostConn.open) {
+            this.hostConn.send(payload);
+          } else if (this.bc) {
+            this.bc.postMessage({ _to: 'HOST', payload });
+          }
+        },
+
+        sendToClient(playerId, payload) {
+          if (playerId === myProfile.id) {
+            handleServerMessage(payload);
+            return;
+          }
+          const conn = this.clientConns.get(playerId);
+          if (conn && conn.open) {
+            conn.send(payload);
+          }
+          if (this.bc) {
+            this.bc.postMessage({ _to: playerId, payload });
+          }
+        },
+
+        broadcastEvent(payload) {
+          handleServerMessage(payload);
+          for (const conn of this.clientConns.values()) {
+            if (conn.open) conn.send(payload);
+          }
+          if (this.bc) {
+            this.bc.postMessage({ _to: 'ALL', payload });
+          }
+        }
+      };
+
+      // Reconexão automática ao voltar para a aba / recuperar rede
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && currentRoomCode && !isHost) {
+          if (networkMode === 'p2p' && (!Net.hostConn || !Net.hostConn.open)) {
+            Net.joinRoom(currentRoomCode, false);
+          }
+        }
+      });
+      window.addEventListener('online', () => {
+        if (currentRoomCode && !isHost && networkMode === 'p2p') {
+          Net.joinRoom(currentRoomCode, false);
+        }
+      });
+
+      // =====================================================================
+      // 6. ENGINE DO HOST (FONTE ÚNICA DA VERDADE + PRIVACIDADE + BOTS IA)
+      // =====================================================================
+      const BOT_PROFILES = [
+        { name: 'Bot Bia', avatar: '🤖' },
+        { name: 'Bot Leo', avatar: '🦊' },
+        { name: 'Bot Mel', avatar: '🦉' },
+        { name: 'Bot Max', avatar: '🦖' },
+        { name: 'Bot Sol', avatar: '🐝' }
+      ];
+
+      const HostEngine = {
+        state: null,
+        turnInterval: null,
+        botTimeout: null,
+        summaryTimeout: null,
+
+        initRoom(roomCode) {
+          this.clearTimers();
+          this.state = {
+            roomCode,
+            phase: 'LOBBY', // LOBBY | PLAYING | ROUND_SUMMARY | FINISHED
+            config: {
+              goal: 40,
+              turnSeconds: 0, // 0 = sem limite, 30, 45
+              specialActions: true
+            },
+            players: [
+              {
+                id: myProfile.id,
+                name: myProfile.name,
+                avatar: myProfile.avatar,
+                isHost: true,
+                isBot: false,
+                online: true,
+                score: 0,
+                correctCount: 0
+              }
+            ],
+            usedCardIds: [],
+            roundNumber: 0,
+            mediatorIndex: 0,
+            turnPlayerIndex: 0,
+            turnStep: 'CHOOSE_TILE', // CHOOSE_TILE | GUESS_OR_PASS | JUDGE_GUESS
+            currentCard: null, // objeto completo da carta (NUNCA enviado inteiro aos palpiteiros!)
+            specialTiles: { bonus: -1, skip: -1 }, // índices 0..19
+            revealedIndices: [], // ordem de revelação [0..19]
+            latestTileIndex: -1,
+            pendingGuess: null, // { playerId, playerName, text }
+            roundSummary: null,
+            lastWinnerId: null,
+            timerRemaining: 0
+          };
+          this.broadcastState();
+        },
+
+        clearTimers() {
+          if (this.turnInterval) clearInterval(this.turnInterval);
+          if (this.botTimeout) clearTimeout(this.botTimeout);
+          if (this.summaryTimeout) clearTimeout(this.summaryTimeout);
+          this.turnInterval = null;
+          this.botTimeout = null;
+          this.summaryTimeout = null;
+        },
+
+        setPlayerOnline(playerId, online) {
+          if (!this.state) return;
+          const p = this.state.players.find(x => x.id === playerId);
+          if (p) {
+            p.online = online;
+            this.broadcastState();
+          }
+        },
+
+        // ---- CONSTRÓI ESTADO PERSONALIZADO POR JOGADOR (ANTI-CHEAT) ----
+        buildStateFor(playerId) {
+          const s = this.state;
+          const mediator = s.players[s.mediatorIndex];
+          const isMediator = mediator && mediator.id === playerId;
+          const card = s.currentCard;
+
+          let cardView = null;
+          if (card) {
+            const revealedClues = s.revealedIndices.map(idx => ({
+              index: idx,
+              number: idx + 1,
+              text: card.clues[idx],
+              special: s.specialTiles.bonus === idx ? 'BONUS' : (s.specialTiles.skip === idx ? 'SKIP' : null)
+            }));
+
+            cardView = {
+              category: card.category,
+              revealedIndices: [...s.revealedIndices],
+              revealedClues,
+              latestTileIndex: s.latestTileIndex,
+              // PRIVACIDADE REAL: Apenas o Mediador recebe a resposta secreta!
+              secretAnswer: isMediator ? card.answer : null
+            };
+          }
+
+          return {
+            roomCode: s.roomCode,
+            phase: s.phase,
+            config: { ...s.config },
+            players: s.players.map(p => ({ ...p })),
+            roundNumber: s.roundNumber,
+            mediatorId: mediator ? mediator.id : null,
+            turnPlayerId: s.players[s.turnPlayerIndex] ? s.players[s.turnPlayerIndex].id : null,
+            turnStep: s.turnStep,
+            card: cardView,
+            pendingGuess: s.pendingGuess ? { ...s.pendingGuess } : null,
+            roundSummary: s.roundSummary ? { ...s.roundSummary } : null,
+            timerRemaining: s.timerRemaining
+          };
+        },
+
+        broadcastState() {
+          if (!this.state) return;
+          for (const p of this.state.players) {
+            if (!p.isBot) {
+              Net.sendToClient(p.id, { type: 'STATE', state: this.buildStateFor(p.id) });
+            }
+          }
+        },
+
+        // ---- PROCESSA AÇÕES DOS CLIENTES ----
+        handleClientMessage(msg) {
+          if (!this.state || !msg) return;
+          const s = this.state;
+
+          switch (msg.type) {
+            case 'JOIN': {
+              const incoming = msg.player;
+              if (!incoming || !incoming.id) return;
+              const existing = s.players.find(p => p.id === incoming.id);
+              if (existing) {
+                existing.online = true;
+                existing.name = incoming.name || existing.name;
+                existing.avatar = incoming.avatar || existing.avatar;
+                Net.broadcastEvent({ type: 'TOAST', text: `${existing.name} reconectou!`, style: 'info' });
+              } else {
+                if (s.phase !== 'LOBBY') {
+                  Net.sendToClient(incoming.id, { type: 'ERROR', text: 'A partida já começou!' });
+                  return;
+                }
+                if (s.players.length >= 6) {
+                  Net.sendToClient(incoming.id, { type: 'ERROR', text: 'A sala está cheia (máx. 6).' });
+                  return;
+                }
+                s.players.push({
+                  id: incoming.id,
+                  name: incoming.name || 'Jogador',
+                  avatar: incoming.avatar || '🦊',
+                  isHost: false,
+                  isBot: false,
+                  online: true,
+                  score: 0,
+                  correctCount: 0
+                });
+                Net.broadcastEvent({ type: 'TOAST', text: `${incoming.name} entrou na sala!`, style: 'success' });
+              }
+              this.broadcastState();
+              break;
+            }
+
+            case 'ADD_BOT': {
+              if (s.phase !== 'LOBBY' || s.players.length >= 6) return;
+              const usedNames = new Set(s.players.map(p => p.name));
+              const bp = BOT_PROFILES.find(b => !usedNames.has(b.name)) || { name: 'Bot ' + (s.players.length + 1), avatar: '🤖' };
+              s.players.push({
+                id: 'bot_' + Math.random().toString(36).slice(2, 8),
+                name: bp.name,
+                avatar: bp.avatar,
+                isHost: false,
+                isBot: true,
+                online: true,
+                score: 0,
+                correctCount: 0
+              });
+              this.broadcastState();
+              break;
+            }
+
+            case 'REMOVE_PLAYER': {
+              if (s.phase !== 'LOBBY') return;
+              s.players = s.players.filter(p => p.id !== msg.playerId || p.isHost);
+              this.broadcastState();
+              break;
+            }
+
+            case 'UPDATE_CONFIG': {
+              if (s.phase !== 'LOBBY') return;
+              if (msg.goal) s.config.goal = Number(msg.goal);
+              if (msg.turnSeconds !== undefined) s.config.turnSeconds = Number(msg.turnSeconds);
+              if (msg.specialActions !== undefined) s.config.specialActions = Boolean(msg.specialActions);
+              this.broadcastState();
+              break;
+            }
+
+            case 'START_GAME': {
+              if (s.players.length < 2) return;
+              s.players.forEach(p => { p.score = 0; p.correctCount = 0; });
+              s.usedCardIds = [];
+              s.roundNumber = 0;
+              s.mediatorIndex = -1;
+              s.lastWinnerId = null;
+              this.startNextRound();
+              break;
+            }
+
+            case 'CHOOSE_TILE': {
+              this.handleChooseTile(msg.playerId, msg.tileIndex);
+              break;
+            }
+
+            case 'SUBMIT_GUESS': {
+              this.handleSubmitGuess(msg.playerId, msg.text);
+              break;
+            }
+
+            case 'PASS_TURN': {
+              this.handlePassTurn(msg.playerId);
+              break;
+            }
+
+            case 'JUDGE_DECISION': {
+              this.handleJudgeDecision(msg.playerId, Boolean(msg.accept));
+              break;
+            }
+
+            case 'NEXT_ROUND': {
+              if (s.phase === 'ROUND_SUMMARY') {
+                this.startNextRound();
+              }
+              break;
+            }
+
+            case 'REACTION': {
+              const sender = s.players.find(p => p.id === msg.playerId);
+              Net.broadcastEvent({
+                type: 'REACTION',
+                emoji: msg.emoji,
+                senderName: sender ? sender.name : ''
+              });
+              break;
+            }
+          }
+        },
+
+        // ---- FLUXO DE RODADA ----
+        startNextRound() {
+          this.clearTimers();
+          const s = this.state;
+
+          // Verifica vitória antes de começar nova rodada
+          const reached = s.players.filter(p => p.score >= s.config.goal);
+          if (reached.length > 0) {
+            s.phase = 'FINISHED';
+            this.broadcastState();
+            Net.broadcastEvent({ type: 'SFX', name: 'win' });
+            return;
+          }
+
+          // Sorteia carta sem repetição
+          let available = DECK.filter(c => !s.usedCardIds.includes(c.id));
+          if (available.length === 0) {
+            s.usedCardIds = [];
+            available = [...DECK];
+          }
+          const card = available[Math.floor(Math.random() * available.length)];
+          s.usedCardIds.push(card.id);
+
+          s.roundNumber += 1;
+          s.mediatorIndex = (s.mediatorIndex + 1) % s.players.length;
+          s.turnPlayerIndex = (s.mediatorIndex + 1) % s.players.length;
+          s.currentCard = card;
+          s.revealedIndices = [];
+          s.latestTileIndex = -1;
+          s.pendingGuess = null;
+          s.roundSummary = null;
+          s.turnStep = 'CHOOSE_TILE';
+          s.phase = 'PLAYING';
+
+          // Sorteia 2 fichas especiais (se ativado) sem perder nenhuma dica real
+          if (s.config.specialActions) {
+            const b = Math.floor(Math.random() * 20);
+            let sk = Math.floor(Math.random() * 20);
+            while (sk === b) sk = Math.floor(Math.random() * 20);
+            s.specialTiles = { bonus: b, skip: sk };
+          } else {
+            s.specialTiles = { bonus: -1, skip: -1 };
+          }
+
+          this.broadcastState();
+          this.startTurnTimer();
+          this.scheduleBotIfNeeded();
+        },
+
+        advanceTurnToNextGuesser() {
+          const s = this.state;
+          let next = (s.turnPlayerIndex + 1) % s.players.length;
+          if (next === s.mediatorIndex) {
+            next = (next + 1) % s.players.length;
+          }
+          s.turnPlayerIndex = next;
+          s.turnStep = 'CHOOSE_TILE';
+          this.broadcastState();
+          this.startTurnTimer();
+          this.scheduleBotIfNeeded();
+        },
+
+        handleChooseTile(playerId, tileIndex) {
+          const s = this.state;
+          if (s.phase !== 'PLAYING' || s.turnStep !== 'CHOOSE_TILE') return;
+          const active = s.players[s.turnPlayerIndex];
+          if (!active || active.id !== playerId) return;
+          if (tileIndex < 0 || tileIndex > 19 || s.revealedIndices.includes(tileIndex)) return;
+
+          s.revealedIndices.push(tileIndex);
+          s.latestTileIndex = tileIndex;
+          Net.broadcastEvent({ type: 'SFX', name: 'reveal' });
+
+          // Checa Ações Especiais
+          if (s.config.specialActions && tileIndex === s.specialTiles.bonus) {
+            active.score += 1;
+            Net.broadcastEvent({ type: 'TOAST', text: `⚡ ${active.name} ganhou +1 casa e joga de novo!`, style: 'warn' });
+            // Se ainda há fichas, continua escolhendo; se era a última (20ª), vai para palpite
+            if (s.revealedIndices.length < 20) {
+              s.turnStep = 'CHOOSE_TILE';
+            } else {
+              s.turnStep = 'GUESS_OR_PASS';
+            }
+            this.broadcastState();
+            this.startTurnTimer();
+            this.scheduleBotIfNeeded();
+            return;
+          }
+
+          if (s.config.specialActions && tileIndex === s.specialTiles.skip) {
+            Net.broadcastEvent({ type: 'TOAST', text: `🛑 ${active.name} perdeu a vez!`, style: 'error' });
+            if (s.revealedIndices.length >= 20) {
+              this.finishRoundNoWinner();
+            } else {
+              this.advanceTurnToNextGuesser();
+            }
+            return;
+          }
+
+          // Ficha normal -> jogador pode palpitar ou passar
+          s.turnStep = 'GUESS_OR_PASS';
+          this.broadcastState();
+          this.startTurnTimer();
+          this.scheduleBotIfNeeded();
+        },
+
+        handleSubmitGuess(playerId, rawText) {
+          const s = this.state;
+          if (s.phase !== 'PLAYING' || s.turnStep !== 'GUESS_OR_PASS') return;
+          const active = s.players[s.turnPlayerIndex];
+          if (!active || active.id !== playerId) return;
+          const text = String(rawText || '').trim();
+          if (!text) return;
+
+          // 1. Validação automática inteligente (exata / sinônimo / Levenshtein)
+          if (isAutoMatch(text, s.currentCard)) {
+            this.finishRoundWithWinner(active, text);
+            return;
+          }
+
+          // 2. Se não bateu automaticamente:
+          const mediator = s.players[s.mediatorIndex];
+          if (mediator && mediator.isBot) {
+            // Bot Mediador recusa automaticamente se não bateu na normalização
+            this.rejectGuess(active, text);
+            return;
+          }
+
+          // 3. Mediador Humano julga
+          s.pendingGuess = { playerId: active.id, playerName: active.name, text };
+          s.turnStep = 'JUDGE_GUESS';
+          this.clearTimers();
+          this.broadcastState();
+        },
+
+        handleJudgeDecision(playerId, accept) {
+          const s = this.state;
+          if (s.phase !== 'PLAYING' || s.turnStep !== 'JUDGE_GUESS' || !s.pendingGuess) return;
+          const mediator = s.players[s.mediatorIndex];
+          if (!mediator || mediator.id !== playerId) return;
+
+          const guesser = s.players.find(p => p.id === s.pendingGuess.playerId);
+          const guessText = s.pendingGuess.text;
+          s.pendingGuess = null;
+
+          if (accept && guesser) {
+            this.finishRoundWithWinner(guesser, guessText);
+          } else {
+            this.rejectGuess(guesser, guessText);
+          }
+        },
+
+        rejectGuess(guesser, guessText) {
+          const s = this.state;
+          Net.broadcastEvent({ type: 'SFX', name: 'wrong' });
+          Net.broadcastEvent({
+            type: 'TOAST',
+            text: `❌ "${guessText}" — Palpite incorreto de ${guesser ? guesser.name : 'Jogador'}!`,
+            style: 'error'
+          });
+          if (s.revealedIndices.length >= 20) {
+            this.finishRoundNoWinner();
+          } else {
+            this.advanceTurnToNextGuesser();
+          }
+        },
+
+        handlePassTurn(playerId) {
+          const s = this.state;
+          if (s.phase !== 'PLAYING' || s.turnStep !== 'GUESS_OR_PASS') return;
+          const active = s.players[s.turnPlayerIndex];
+          if (!active || active.id !== playerId) return;
+
+          if (s.revealedIndices.length >= 20) {
+            this.finishRoundNoWinner();
+          } else {
+            this.advanceTurnToNextGuesser();
+          }
+        },
+
+        finishRoundWithWinner(winner, guessText) {
+          this.clearTimers();
+          const s = this.state;
+          const D = s.revealedIndices.length;
+          const guesserPts = Math.max(1, 20 - D);
+          const mediatorPts = D;
+          const mediator = s.players[s.mediatorIndex];
+
+          winner.score += guesserPts;
+          winner.correctCount += 1;
+          if (mediator) mediator.score += mediatorPts;
+          s.lastWinnerId = winner.id;
+
+          s.phase = 'ROUND_SUMMARY';
+          s.roundSummary = {
+            won: true,
+            answer: s.currentCard.answer,
+            category: s.currentCard.category,
+            winnerName: winner.name,
+            winnerAvatar: winner.avatar,
+            guessText,
+            guesserPts,
+            mediatorName: mediator ? mediator.name : '',
+            mediatorPts,
+            cluesUsed: D
+          };
+
+          Net.broadcastEvent({ type: 'SFX', name: 'correct' });
+          this.broadcastState();
+          this.scheduleAutoNextRound();
+        },
+
+        finishRoundNoWinner() {
+          this.clearTimers();
+          const s = this.state;
+          const mediator = s.players[s.mediatorIndex];
+          const mediatorPts = 20;
+          if (mediator) mediator.score += mediatorPts;
+
+          s.phase = 'ROUND_SUMMARY';
+          s.roundSummary = {
+            won: false,
+            answer: s.currentCard.answer,
+            category: s.currentCard.category,
+            mediatorName: mediator ? mediator.name : '',
+            mediatorPts,
+            cluesUsed: 20
+          };
+
+          Net.broadcastEvent({ type: 'SFX', name: 'wrong' });
+          this.broadcastState();
+          this.scheduleAutoNextRound();
+        },
+
+        scheduleAutoNextRound() {
+          this.summaryTimeout = setTimeout(() => {
+            if (this.state && this.state.phase === 'ROUND_SUMMARY') {
+              this.startNextRound();
+            }
+          }, 6000);
+        },
+
+        // ---- CRONÔMETRO POR TURNO ----
+        startTurnTimer() {
+          if (this.turnInterval) clearInterval(this.turnInterval);
+          const s = this.state;
+          if (!s.config.turnSeconds || s.phase !== 'PLAYING') {
+            s.timerRemaining = 0;
+            return;
+          }
+          s.timerRemaining = s.config.turnSeconds;
+          this.broadcastState();
+
+          this.turnInterval = setInterval(() => {
+            if (!this.state || this.state.phase !== 'PLAYING' || this.state.turnStep === 'JUDGE_GUESS') {
+              clearInterval(this.turnInterval);
+              return;
+            }
+            this.state.timerRemaining -= 1;
+            if (this.state.timerRemaining <= 0) {
+              clearInterval(this.turnInterval);
+              const active = this.state.players[this.state.turnPlayerIndex];
+              if (this.state.turnStep === 'CHOOSE_TILE') {
+                // Escolhe ficha aleatória disponível
+                const avail = [];
+                for (let i = 0; i < 20; i++) if (!this.state.revealedIndices.includes(i)) avail.push(i);
+                if (avail.length > 0 && active) {
+                  this.handleChooseTile(active.id, avail[Math.floor(Math.random() * avail.length)]);
+                }
+              } else if (this.state.turnStep === 'GUESS_OR_PASS' && active) {
+                Net.broadcastEvent({ type: 'TOAST', text: `⏰ Tempo esgotado para ${active.name}!`, style: 'warn' });
+                this.handlePassTurn(active.id);
+              }
+            } else {
+              this.broadcastState();
+            }
+          }, 1000);
+        },
+
+        // ---- INTELIGÊNCIA DOS BOTS ----
+        scheduleBotIfNeeded() {
+          if (this.botTimeout) clearTimeout(this.botTimeout);
+          const s = this.state;
+          if (!s || s.phase !== 'PLAYING') return;
+          const active = s.players[s.turnPlayerIndex];
+          if (!active || !active.isBot) return;
+
+          if (s.turnStep === 'CHOOSE_TILE') {
+            this.botTimeout = setTimeout(() => {
+              const avail = [];
+              for (let i = 0; i < 20; i++) if (!s.revealedIndices.includes(i)) avail.push(i);
+              if (avail.length > 0) {
+                const pick = avail[Math.floor(Math.random() * avail.length)];
+                this.handleChooseTile(active.id, pick);
+              }
+            }, 1200 + Math.random() * 800);
+          } else if (s.turnStep === 'GUESS_OR_PASS') {
+            this.botTimeout = setTimeout(() => {
+              const D = s.revealedIndices.length;
+              // Chance crescente de acertar conforme mais dicas são reveladas
+              const correctChance = Math.min(0.62, Math.max(0.03, (D - 2) * 0.045));
+              const wrongGuessChance = 0.22;
+              const roll = Math.random();
+              if (roll < correctChance) {
+                this.handleSubmitGuess(active.id, s.currentCard.answer);
+              } else if (roll < correctChance + wrongGuessChance) {
+                // Palpite errado realista da mesma categoria
+                const sameCat = DECK.filter(c => c.category === s.currentCard.category && c.id !== s.currentCard.id);
+                const fake = sameCat[Math.floor(Math.random() * sameCat.length)];
+                this.handleSubmitGuess(active.id, fake ? fake.answer : 'Não sei');
+              } else {
+                this.handlePassTurn(active.id);
+              }
+            }, 1300 + Math.random() * 900);
+          }
+        }
+      };
+
+      // =====================================================================
+      // 7. RECEPÇÃO DE MENSAGENS DO SERVIDOR/HOST E RENDERIZAÇÃO DE UI
+      // =====================================================================
+      function handleServerMessage(msg) {
+        if (!msg || typeof msg !== 'object') return;
+        switch (msg.type) {
+          case 'STATE':
+            clientViewState = msg.state;
+            renderAll();
+            break;
+          case 'TOAST':
+            showToast(msg.text, msg.style || 'info');
+            break;
+          case 'ERROR':
+            showToast(msg.text, 'error');
+            break;
+          case 'REACTION':
+            spawnFloatingEmoji(msg.emoji, msg.senderName);
+            break;
+          case 'SFX':
+            if (msg.name === 'reveal') { SFX.playReveal(); vibrate(20); }
+            if (msg.name === 'correct') { SFX.playCorrect(); vibrate([40, 40, 90]); }
+            if (msg.name === 'wrong') { SFX.playWrong(); vibrate(60); }
+            if (msg.name === 'win') { SFX.playWin(); vibrate([60, 40, 60, 40, 140]); }
+            break;
+        }
+      }
+
+      function showScreen(id) {
+        document.querySelectorAll('.app-screen').forEach(s => s.classList.remove('active'));
+        const el = document.getElementById(id);
+        if (el) el.classList.add('active');
+      }
+
+      function renderAll() {
+        const st = clientViewState;
+        if (!st) return;
+
+        if (st.phase === 'LOBBY') {
+          stopConfetti();
+          document.getElementById('modalRoundSummary').classList.add('hidden');
+          showScreen('screenLobby');
+          renderLobby(st);
+        } else if (st.phase === 'PLAYING' || st.phase === 'ROUND_SUMMARY') {
+          stopConfetti();
+          showScreen('screenGame');
+          renderGame(st);
+          renderRoundSummaryModal(st);
+        } else if (st.phase === 'FINISHED') {
+          document.getElementById('modalRoundSummary').classList.add('hidden');
+          showScreen('screenPodium');
+          renderPodium(st);
+        }
+      }
+
+      // ---- RENDER LOBBY ----
+      function renderLobby(st) {
+        document.getElementById('lobbyRoomCode').textContent = st.roomCode;
+        document.getElementById('lobbyPlayerCount').textContent = st.players.length;
+        Net.updateNetBadge();
+
+        const list = document.getElementById('lobbyPlayerList');
+        list.innerHTML = '';
+        st.players.forEach(p => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-800';
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl">${p.avatar}</span>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-white truncate">
+                  ${p.name} ${p.id === myProfile.id ? '<span class="text-[10px] text-indigo-300">(Você)</span>' : ''}
+                </p>
+                <p class="text-[10px] font-semibold ${p.online ? 'text-emerald-400' : 'text-rose-400'}">
+                  ${p.isHost ? '👑 Host' : (p.isBot ? '🤖 Bot IA' : (p.online ? '● Conectado' : '○ Reconectando...'))}
+                </p>
+              </div>
+            </div>
+            ${isHost && !p.isHost ? `<button data-remove="${p.id}" class="btn-remove-player text-xs px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">✕</button>` : ''}
+          `;
+          list.appendChild(row);
+        });
+
+        list.querySelectorAll('.btn-remove-player').forEach(btn => {
+          btn.onclick = () => Net.sendToHost({ type: 'REMOVE_PLAYER', playerId: btn.dataset.remove });
+        });
+
+        // Controles do Host
+        const btnAddBot = document.getElementById('btnAddBot');
+        const btnStart = document.getElementById('btnStartGame');
+        const waitHost = document.getElementById('waitingHostBanner');
+        const lockHint = document.getElementById('configLockHint');
+
+        if (isHost) {
+          btnAddBot.classList.toggle('hidden', st.players.length >= 6);
+          btnStart.classList.remove('hidden');
+          btnStart.disabled = st.players.length < 2;
+          waitHost.classList.add('hidden');
+          lockHint.textContent = 'Você controla as regras';
+        } else {
+          btnAddBot.classList.add('hidden');
+          btnStart.classList.add('hidden');
+          waitHost.classList.remove('hidden');
+          lockHint.textContent = 'Apenas o Host altera';
+        }
+
+        // Atualiza visual dos botões de config
+        document.querySelectorAll('#cfgGoalGroup .cfg-btn').forEach(b => {
+          const active = Number(b.dataset.goal) === st.config.goal;
+          b.className = `cfg-btn py-2 rounded-xl text-xs font-bold border ${active ? 'border-indigo-400 bg-indigo-500/30 text-white' : 'border-slate-700 bg-slate-800/80 text-slate-300'}`;
+          b.disabled = !isHost;
+        });
+        document.querySelectorAll('#cfgTimerGroup .cfg-btn').forEach(b => {
+          const active = Number(b.dataset.timer) === st.config.turnSeconds;
+          b.className = `cfg-btn py-2 rounded-xl text-xs font-bold border ${active ? 'border-indigo-400 bg-indigo-500/30 text-white' : 'border-slate-700 bg-slate-800/80 text-slate-300'}`;
+          b.disabled = !isHost;
+        });
+        const spToggle = document.getElementById('cfgSpecialActions');
+        spToggle.checked = st.config.specialActions;
+        spToggle.disabled = !isHost;
+      }
+
+      // ---- RENDER PARTIDA ----
+      function renderGame(st) {
+        document.getElementById('gameRoomBadge').textContent = st.roomCode;
+        document.getElementById('gameRoundNum').textContent = st.roundNumber;
+        document.getElementById('gameGoalNum').textContent = st.config.goal;
+        document.getElementById('trackMidLabel').textContent = Math.round(st.config.goal / 2);
+        document.getElementById('trackGoalLabel').textContent = '🏆 ' + st.config.goal;
+
+        const isMediator = st.mediatorId === myProfile.id;
+        const isMyTurn = st.turnPlayerId === myProfile.id && st.phase === 'PLAYING';
+        const turnPlayer = st.players.find(p => p.id === st.turnPlayerId);
+
+        // Notifica som/vibração quando chega a minha vez
+        const turnKey = `${st.roundNumber}-${st.turnPlayerId}-${st.turnStep}-${st.card ? st.card.revealedIndices.length : 0}`;
+        if (isMyTurn && st.turnStep === 'CHOOSE_TILE' && lastNotifiedTurnKey !== turnKey) {
+          lastNotifiedTurnKey = turnKey;
+          SFX.playTurn();
+          vibrate([30, 30, 30]);
+        }
+
+        // 1. Trilha do Tabuleiro
+        const pinsBox = document.getElementById('trackPinsContainer');
+        pinsBox.innerHTML = '';
+        st.players.forEach((p, idx) => {
+          const pct = Math.min(100, Math.max(0, (p.score / st.config.goal) * 100));
+          const isTurn = p.id === st.turnPlayerId;
+          const isMed = p.id === st.mediatorId;
+          const pin = document.createElement('div');
+          pin.className = `track-pin absolute top-1/2 -translate-y-1/2 -translate-x-1/2 flex flex-col items-center ${isTurn ? 'z-30 scale-110' : 'z-10'}`;
+          pin.style.left = `calc(14px + (100% - 28px) * ${pct / 100})`;
+          pin.innerHTML = `
+            <div class="relative w-7 h-7 rounded-full flex items-center justify-center text-sm bg-slate-900 border-2 ${isTurn ? 'border-emerald-400 turn-glow' : (isMed ? 'border-amber-400' : 'border-slate-600')} shadow-md">
+              <span>${p.avatar}</span>
+              ${isMed ? '<span class="absolute -top-2 -right-1.5 text-[10px]">🎙️</span>' : ''}
+            </div>
+            <span class="text-[9px] font-black px-1 rounded bg-slate-950/90 text-white -mt-1">${p.score}</span>
+          `;
+          pinsBox.appendChild(pin);
+        });
+
+        // 2. Banner da Carta & Dica Atual
+        const card = st.card;
+        if (card) {
+          const cat = CATEGORY_META[card.category] || CATEGORY_META.PESSOA;
+          const badge = document.getElementById('cardCategoryBadge');
+          badge.textContent = cat.label;
+          badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider text-white shrink-0 ${cat.bg}`;
+
+          const D = card.revealedIndices.length;
+          const potentialGuesser = Math.max(1, 20 - D);
+          document.getElementById('roundPointsHint').innerHTML =
+            `Acertar: <strong class="text-emerald-400">+${potentialGuesser}</strong> • Med: <strong class="text-amber-300">+${D}</strong>`;
+          document.getElementById('historyCount').textContent = D;
+
+          // Caixa secreta do Mediador
+          const secretBox = document.getElementById('mediatorSecretBox');
+          if (isMediator && card.secretAnswer) {
+            secretBox.classList.remove('hidden');
+            secretBox.classList.add('flex');
+            document.getElementById('mediatorSecretText').textContent = secretVisible ? card.secretAnswer : '••••••••';
+          } else {
+            secretBox.classList.add('hidden');
+            secretBox.classList.remove('flex');
+          }
+
+          // Última dica revelada
+          const latestClueObj = card.revealedClues.find(c => c.index === card.latestTileIndex) || card.revealedClues[card.revealedClues.length - 1];
+          const clueTextEl = document.getElementById('latestClueText');
+          if (latestClueObj) {
+            let prefix = `<span class="text-indigo-300 font-black mr-1">#${latestClueObj.number}</span>`;
+            if (latestClueObj.special === 'BONUS') prefix = `<span class="text-amber-300 font-black mr-1">⚡ #${latestClueObj.number} (+1 casa!)</span>`;
+            if (latestClueObj.special === 'SKIP') prefix = `<span class="text-rose-400 font-black mr-1">🛑 #${latestClueObj.number} (Perca a vez!)</span>`;
+            clueTextEl.innerHTML = `${prefix} ${latestClueObj.text}`;
+          } else {
+            clueTextEl.textContent = isMediator
+              ? 'Você é o Mediador! Aguarde os jogadores escolherem a primeira ficha.'
+              : 'Aguardando a primeira ficha (1–20) ser escolhida...';
+          }
+
+          // 3. Grade 5x4 de Fichas
+          const grid = document.getElementById('tilesGrid');
+          grid.innerHTML = '';
+          const canPick = isMyTurn && st.turnStep === 'CHOOSE_TILE';
+
+          for (let i = 0; i < 20; i++) {
+            const revealedObj = card.revealedClues.find(c => c.index === i);
+            const isLatest = i === card.latestTileIndex;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+
+            if (revealedObj) {
+              const spColor = revealedObj.special === 'BONUS'
+                ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                : (revealedObj.special === 'SKIP'
+                  ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                  : (isLatest ? 'bg-indigo-500/35 border-indigo-300 text-white' : 'bg-slate-800/70 border-slate-700 text-slate-400'));
+              btn.className = `btn-3d rounded-xl border-2 font-black text-sm flex flex-col items-center justify-center min-h-[44px] ${spColor} ${isLatest ? 'tile-revealed-anim' : ''}`;
+              btn.innerHTML = `<span>${i + 1}</span><span class="text-[9px] font-bold leading-none">${revealedObj.special === 'BONUS' ? '⚡' : (revealedObj.special === 'SKIP' ? '🛑' : '✓')}</span>`;
+              btn.onclick = () => {
+                SFX.playClick();
+                document.getElementById('latestClueText').innerHTML = `<span class="text-indigo-300 font-black mr-1">#${revealedObj.number}</span> ${revealedObj.text}`;
+              };
+            } else {
+              btn.className = `btn-3d rounded-xl border-2 font-black text-base flex items-center justify-center min-h-[44px] ${
+                canPick
+                  ? 'bg-gradient-to-b from-indigo-500 to-indigo-600 border-indigo-300 text-white shadow-md shadow-indigo-500/30 hover:brightness-110 cursor-pointer'
+                  : 'bg-slate-900/90 border-slate-700/80 text-slate-300 opacity-75 cursor-default'
+              }`;
+              btn.textContent = String(i + 1);
+              if (canPick) {
+                btn.onclick = () => {
+                  SFX.playClick();
+                  Net.sendToHost({ type: 'CHOOSE_TILE', playerId: myProfile.id, tileIndex: i });
+                };
+              }
+            }
+            grid.appendChild(btn);
+          }
+        }
+
+        // 4. Overlay de Julgamento do Mediador
+        const judgeOverlay = document.getElementById('judgeOverlay');
+        if (st.turnStep === 'JUDGE_GUESS' && st.pendingGuess) {
+          judgeOverlay.classList.remove('hidden');
+          document.getElementById('judgeGuesserLine').innerHTML = `<strong class="text-white">${st.pendingGuess.playerName}</strong> palpitou:`;
+          document.getElementById('judgeGuessText').textContent = st.pendingGuess.text;
+          if (isMediator) {
+            document.getElementById('judgeMediatorControls').classList.remove('hidden');
+            document.getElementById('judgeWaitingText').classList.add('hidden');
+            document.getElementById('judgeOfficialAnswer').textContent = st.card ? st.card.secretAnswer : '';
+          } else {
+            document.getElementById('judgeMediatorControls').classList.add('hidden');
+            document.getElementById('judgeWaitingText').classList.remove('hidden');
+          }
+        } else {
+          judgeOverlay.classList.add('hidden');
+        }
+
+        // 5. Barra de Controles Inferior
+        const cChoose = document.getElementById('ctrlChooseTile');
+        const cGuess = document.getElementById('ctrlGuessOrPass');
+        const cWait = document.getElementById('ctrlWaiting');
+        cChoose.classList.add('hidden');
+        cGuess.classList.add('hidden');
+        cWait.classList.add('hidden');
+
+        if (isMyTurn && st.turnStep === 'CHOOSE_TILE') {
+          cChoose.classList.remove('hidden');
+        } else if (isMyTurn && st.turnStep === 'GUESS_OR_PASS') {
+          cGuess.classList.remove('hidden');
+        } else {
+          cWait.classList.remove('hidden');
+          document.getElementById('waitingTurnAvatar').textContent = turnPlayer ? turnPlayer.avatar : '🎲';
+          if (isMediator) {
+            document.getElementById('waitingTurnTitle').textContent = 'Você é o Mediador desta rodada 🎙️';
+            document.getElementById('waitingTurnSub').textContent = turnPlayer ? `Vez de ${turnPlayer.name}` : '';
+          } else {
+            document.getElementById('waitingTurnTitle').textContent = turnPlayer ? `Vez de ${turnPlayer.name}` : 'Aguardando...';
+            document.getElementById('waitingTurnSub').textContent =
+              st.turnStep === 'CHOOSE_TILE' ? 'Escolhendo uma ficha...' :
+              (st.turnStep === 'GUESS_OR_PASS' ? 'Decidindo se palpita ou passa...' : 'Mediador avaliando palpite...');
+          }
+        }
+
+        // Cronômetro
+        document.querySelectorAll('.timer-pill').forEach(el => {
+          if (st.config.turnSeconds > 0 && st.timerRemaining > 0 && st.phase === 'PLAYING') {
+            el.classList.remove('hidden');
+            el.textContent = st.timerRemaining + 's';
+            el.classList.toggle('text-rose-400', st.timerRemaining <= 7);
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+      }
+
+      // ---- RENDER MODAL RESUMO DA RODADA ----
+      function renderRoundSummaryModal(st) {
+        const modal = document.getElementById('modalRoundSummary');
+        if (st.phase !== 'ROUND_SUMMARY' || !st.roundSummary) {
+          modal.classList.add('hidden');
+          return;
+        }
+        modal.classList.remove('hidden');
+        const sum = st.roundSummary;
+        document.getElementById('summaryIcon').textContent = sum.won ? '🎉' : '😅';
+        document.getElementById('summaryTitle').textContent = sum.won ? `${sum.winnerName} acertou!` : 'Ninguém acertou!';
+        document.getElementById('summaryAnswer').textContent = sum.answer;
+        document.getElementById('summaryCategory').textContent = `${sum.category} • ${sum.cluesUsed} dica(s) usada(s)`;
+
+        const ptsBox = document.getElementById('summaryPointsBox');
+        ptsBox.innerHTML = sum.won
+          ? `<p class="text-emerald-300 font-bold">${sum.winnerAvatar} ${sum.winnerName}: +${sum.guesserPts} casa(s)</p>
+             <p class="text-amber-300 font-bold">🎙️ ${sum.mediatorName} (Mediador): +${sum.mediatorPts} casa(s)</p>`
+          : `<p class="text-amber-300 font-bold">🎙️ ${sum.mediatorName} (Mediador): +${sum.mediatorPts} casas!</p>`;
+
+        const btnNext = document.getElementById('btnNextRound');
+        btnNext.classList.toggle('hidden', !isHost);
+      }
+
+      // ---- RENDER PÓDIO ----
+      function renderPodium(st) {
+        startConfetti();
+        const sorted = [...st.players].sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return b.correctCount - a.correctCount;
+        });
+
+        const topScore = sorted[0] ? sorted[0].score : 0;
+        const winners = sorted.filter(p => p.score === topScore);
+        document.getElementById('podiumSubtitle').textContent =
+          winners.length > 1
+            ? `Empate épico entre ${winners.map(w => w.name).join(' e ')}!`
+            : `${winners[0].avatar} ${winners[0].name} venceu a partida!`;
+
+        const list = document.getElementById('podiumList');
+        list.innerHTML = '';
+        const medals = ['🥇', '🥈', '🥉'];
+        sorted.forEach((p, i) => {
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${
+            i === 0 ? 'bg-amber-500/15 border-amber-400/50' : 'bg-slate-950/75 border-slate-800'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl w-7 text-center">${medals[i] || (i + 1) + 'º'}</span>
+              <span class="text-xl">${p.avatar}</span>
+              <div class="min-w-0">
+                <p class="text-sm font-black text-white truncate">${p.name}</p>
+                <p class="text-[11px] text-slate-400">${p.correctCount} acerto(s)</p>
+              </div>
+            </div>
+            <span class="text-lg font-black ${i === 0 ? 'text-amber-300' : 'text-indigo-300'}">${p.score} pts</span>
+          `;
+          list.appendChild(row);
+        });
+
+        document.getElementById('statTotalRounds').textContent = st.roundNumber;
+        const bestGuesser = [...st.players].sort((a, b) => b.correctCount - a.correctCount)[0];
+        document.getElementById('statBestGuesser').textContent = bestGuesser ? `${bestGuesser.avatar} ${bestGuesser.name}` : '---';
+
+        document.getElementById('btnPlayAgain').classList.toggle('hidden', !isHost);
+        document.getElementById('podiumWaitHost').classList.toggle('hidden', isHost);
+      }
+
+      // =====================================================================
+      // 8. INICIALIZAÇÃO DE EVENTOS DA INTERFACE
+      // =====================================================================
+      function initUI() {
+        SFX.updateButtons();
+
+        // Popula grade de avatares
+        const avatarGrid = document.getElementById('avatarGrid');
+        AVATARS.forEach(emoji => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `btn-3d h-11 rounded-xl text-xl flex items-center justify-center border-2 ${
+            emoji === myProfile.avatar ? 'bg-indigo-500/30 border-indigo-400 scale-105' : 'bg-slate-950/80 border-slate-800'
+          }`;
+          btn.textContent = emoji;
+          btn.onclick = () => {
+            SFX.playClick();
+            myProfile.avatar = emoji;
+            localStorage.setItem('perfil_avatar', emoji);
+            avatarGrid.querySelectorAll('button').forEach(b => {
+              b.className = `btn-3d h-11 rounded-xl text-xl flex items-center justify-center border-2 ${
+                b.textContent === emoji ? 'bg-indigo-500/30 border-indigo-400 scale-105' : 'bg-slate-950/80 border-slate-800'
+              }`;
+            });
+          };
+          avatarGrid.appendChild(btn);
+        });
+
+        // Restaura apelido salvo
+        const nickInput = document.getElementById('inputNickname');
+        nickInput.value = myProfile.name;
+
+        // Lê ?room=XXXX da URL
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        if (roomParam) {
+          document.getElementById('inputRoomCode').value = roomParam;
+        }
+
+        // Banner de reconexão se houver sala salva
+        const lastRoom = localStorage.getItem('perfil_lastRoom');
+        if (lastRoom && !roomParam) {
+          document.getElementById('reconnectRoomLabel').textContent = lastRoom;
+          document.getElementById('reconnectBanner').classList.remove('hidden');
+        }
+
+        document.getElementById('btnReconnectNow').onclick = () => {
+          if (!validateNickname()) return;
+          const wasHost = localStorage.getItem('perfil_wasHost') === 'true';
+          const forceLocal = document.getElementById('toggleLocalMode').checked;
+          if (wasHost) Net.createRoom(lastRoom, forceLocal);
+          else Net.joinRoom(lastRoom, forceLocal);
+        };
+        document.getElementById('btnDismissReconnect').onclick = () => {
+          localStorage.removeItem('perfil_lastRoom');
+          document.getElementById('reconnectBanner').classList.add('hidden');
+        };
+
+        function validateNickname() {
+          const val = nickInput.value.trim();
+          if (!val) {
+            showToast('Digite seu apelido antes de continuar!', 'warn');
+            nickInput.focus();
+            return false;
+          }
+          myProfile.name = val;
+          localStorage.setItem('perfil_nickname', val);
+          return true;
+        }
+
+        // Criar Sala
+        document.getElementById('btnCreateRoom').onclick = () => {
+          SFX.playClick();
+          if (!validateNickname()) return;
+          const code = randomRoomCode();
+          const forceLocal = document.getElementById('toggleLocalMode').checked;
+          Net.createRoom(code, forceLocal);
+        };
+
+        // Entrar na Sala
+        document.getElementById('btnJoinRoom').onclick = () => {
+          SFX.playClick();
+          if (!validateNickname()) return;
+          const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+          if (code.length !== 4) {
+            showToast('Digite o código de 4 letras/números da sala!', 'warn');
+            return;
+          }
+          const forceLocal = document.getElementById('toggleLocalMode').checked;
+          Net.joinRoom(code, forceLocal);
+        };
+
+        // Copiar Link de Convite
+        document.getElementById('btnCopyInvite').onclick = () => {
+          SFX.playClick();
+          const url = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('Link de convite copiado! Envie no WhatsApp.', 'success');
+          } catch (_) {
+            showToast(`Código da sala: ${currentRoomCode}`, 'info');
+          }
+          ta.remove();
+        };
+
+        // Lobby ações
+        document.getElementById('btnAddBot').onclick = () => { SFX.playClick(); Net.sendToHost({ type: 'ADD_BOT' }); };
+        document.getElementById('btnStartGame').onclick = () => { SFX.playClick(); Net.sendToHost({ type: 'START_GAME' }); };
+        document.getElementById('btnLobbyLeave').onclick = leaveRoom;
+        document.getElementById('btnGameLeave').onclick = leaveRoom;
+        document.getElementById('btnPodiumExit').onclick = leaveRoom;
+
+        document.querySelectorAll('#cfgGoalGroup .cfg-btn').forEach(btn => {
+          btn.onclick = () => {
+            if (!isHost) return;
+            SFX.playClick();
+            Net.sendToHost({ type: 'UPDATE_CONFIG', goal: Number(btn.dataset.goal) });
+          };
+        });
+        document.querySelectorAll('#cfgTimerGroup .cfg-btn').forEach(btn => {
+          btn.onclick = () => {
+            if (!isHost) return;
+            SFX.playClick();
+            Net.sendToHost({ type: 'UPDATE_CONFIG', turnSeconds: Number(btn.dataset.timer) });
+          };
+        });
+        document.getElementById('cfgSpecialActions').onchange = (e) => {
+          if (!isHost) return;
+          SFX.playClick();
+          Net.sendToHost({ type: 'UPDATE_CONFIG', specialActions: e.target.checked });
+        };
+
+        // Som
+        document.getElementById('btnLobbySound').onclick = () => SFX.toggleMute();
+        document.getElementById('btnGameSound').onclick = () => SFX.toggleMute();
+
+        // Ocultar/mostrar resposta secreta do Mediador
+        document.getElementById('btnToggleSecret').onclick = () => {
+          secretVisible = !secretVisible;
+          if (clientViewState) renderGame(clientViewState);
+        };
+
+        // Enviar Palpite & Passar
+        const guessInput = document.getElementById('inputGuess');
+        function submitGuessNow() {
+          const txt = guessInput.value.trim();
+          if (!txt) { showToast('Digite seu palpite!', 'warn'); return; }
+          SFX.playClick();
+          guessInput.value = '';
+          Net.sendToHost({ type: 'SUBMIT_GUESS', playerId: myProfile.id, text: txt });
+        }
+        document.getElementById('btnSendGuess').onclick = submitGuessNow;
+        guessInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitGuessNow(); });
+        document.getElementById('btnPassTurn').onclick = () => {
+          SFX.playClick();
+          guessInput.value = '';
+          Net.sendToHost({ type: 'PASS_TURN', playerId: myProfile.id });
+        };
+
+        // Julgamento do Mediador
+        document.getElementById('btnJudgeAccept').onclick = () => {
+          SFX.playClick();
+          Net.sendToHost({ type: 'JUDGE_DECISION', playerId: myProfile.id, accept: true });
+        };
+        document.getElementById('btnJudgeReject').onclick = () => {
+          SFX.playClick();
+          Net.sendToHost({ type: 'JUDGE_DECISION', playerId: myProfile.id, accept: false });
+        };
+
+        // Próxima rodada / Jogar novamente
+        document.getElementById('btnNextRound').onclick = () => { SFX.playClick(); Net.sendToHost({ type: 'NEXT_ROUND' }); };
+        document.getElementById('btnPlayAgain').onclick = () => { SFX.playClick(); Net.sendToHost({ type: 'START_GAME' }); };
+
+        // Histórico de dicas
+        document.getElementById('btnOpenHistory').onclick = () => {
+          SFX.playClick();
+          const list = document.getElementById('historyList');
+          list.innerHTML = '';
+          const clues = clientViewState && clientViewState.card ? clientViewState.card.revealedClues : [];
+          if (clues.length === 0) {
+            list.innerHTML = '<p class="text-center text-xs text-slate-400 py-6">Nenhuma dica revelada ainda.</p>';
+          } else {
+            clues.forEach(c => {
+              const item = document.createElement('div');
+              item.className = 'p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-200';
+              item.innerHTML = `<span class="font-black text-indigo-300 mr-1.5">#${c.number}</span> ${c.text}`;
+              list.appendChild(item);
+            });
+          }
+          document.getElementById('modalHistory').classList.remove('hidden');
+        };
+        document.getElementById('btnCloseHistory').onclick = () => document.getElementById('modalHistory').classList.add('hidden');
+
+        // Regras
+        const openRules = () => { SFX.playClick(); document.getElementById('modalRules').classList.remove('hidden'); };
+        const closeRules = () => document.getElementById('modalRules').classList.add('hidden');
+        document.getElementById('btnHomeRules').onclick = openRules;
+        document.getElementById('btnGameRules').onclick = openRules;
+        document.getElementById('btnCloseRules').onclick = closeRules;
+        document.getElementById('btnRulesOk').onclick = closeRules;
+
+        // Reações rápidas
+        const reactPopup = document.getElementById('reactionsPopup');
+        document.getElementById('btnToggleReactions').onclick = (e) => {
+          e.stopPropagation();
+          reactPopup.classList.toggle('hidden');
+        };
+        document.querySelectorAll('.reaction-btn').forEach(btn => {
+          btn.onclick = () => {
+            Net.sendToHost({ type: 'REACTION', playerId: myProfile.id, emoji: btn.dataset.emoji });
+            reactPopup.classList.add('hidden');
+          };
+        });
+        document.addEventListener('click', () => reactPopup.classList.add('hidden'));
+      }
+
+      function leaveRoom() {
+        SFX.playClick();
+        stopConfetti();
+        Net.cleanup();
+        HostEngine.clearTimers();
+        HostEngine.state = null;
+        clientViewState = null;
+        currentRoomCode = '';
+        isHost = false;
+        localStorage.removeItem('perfil_lastRoom');
+        document.getElementById('modalRoundSummary').classList.add('hidden');
+        showScreen('screenHome');
+      }
+
+      window.addEventListener('DOMContentLoaded', initUI);
+    })();
+  </script>
+</body>
+</html>

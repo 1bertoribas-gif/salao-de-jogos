@@ -1,0 +1,3295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04131c" />
+  <title>Kelp: Tubarão vs Polvo — Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --abyss-deep: #04131c;
+      --abyss-mid: #082433;
+      --kelp-glow: #14b8a6;
+      --bio-cyan: #22d3ee;
+      --shark-red: #f43f5e;
+      --amber-search: #f59e0b;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--abyss-deep);
+      color: #e6f6f8;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Fundo animado da floresta de kelp */
+    .ocean-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.16) 0%, transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(34, 211, 238, 0.10) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(244, 63, 94, 0.08) 0%, transparent 45%),
+        linear-gradient(180deg, #04131c 0%, #071e2b 55%, #030e15 100%);
+      overflow: hidden;
+    }
+
+    .kelp-frond {
+      position: absolute;
+      bottom: -20px;
+      width: 44px;
+      height: 62vh;
+      border-radius: 50% 50% 0 0;
+      background: linear-gradient(180deg, rgba(20, 184, 166, 0.14) 0%, rgba(13, 148, 136, 0.03) 80%, transparent 100%);
+      filter: blur(2px);
+      transform-origin: bottom center;
+      animation: kelpSway 9s ease-in-out infinite;
+    }
+
+    @keyframes kelpSway {
+      0%, 100% { transform: skewX(-4deg) scaleY(1); }
+      50% { transform: skewX(5deg) scaleY(1.04); }
+    }
+
+    /* Cartas e Blocos 3D estilo Mahjong */
+    .tile-perspective {
+      perspective: 750px;
+    }
+
+    .tile-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tile-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .tile-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+    }
+
+    .tile-face-back {
+      transform: rotateY(0deg);
+    }
+
+    .tile-face-front {
+      transform: rotateY(180deg);
+    }
+
+    /* Animações de feedback */
+    @keyframes shakeAgitation {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-4px, 2px) rotate(-3deg); }
+      40% { transform: translate(4px, -2px) rotate(3deg); }
+      60% { transform: translate(-3px, -2px) rotate(-2deg); }
+      80% { transform: translate(3px, 2px) rotate(2deg); }
+    }
+
+    .anim-agitate {
+      animation: shakeAgitation 0.65s ease-in-out 2;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.65), inset 0 0 14px rgba(34, 211, 238, 0.25); }
+      50% { box-shadow: 0 0 0 5px rgba(34, 211, 238, 0), inset 0 0 22px rgba(34, 211, 238, 0.45); }
+    }
+
+    .target-highlight {
+      animation: pulseRing 1.3s ease-in-out infinite;
+      border-color: #22d3ee !important;
+    }
+
+    @keyframes pulseRedRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7), inset 0 0 14px rgba(244, 63, 94, 0.3); }
+      50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, 0), inset 0 0 22px rgba(244, 63, 94, 0.5); }
+    }
+
+    .target-highlight-red {
+      animation: pulseRedRing 1.2s ease-in-out infinite;
+      border-color: #fb7185 !important;
+    }
+
+    @keyframes floatReaction {
+      0% { opacity: 0; transform: translateY(20px) scale(0.6); }
+      15% { opacity: 1; transform: translateY(0px) scale(1.15); }
+      75% { opacity: 1; transform: translateY(-55px) scale(1); }
+      100% { opacity: 0; transform: translateY(-95px) scale(0.85); }
+    }
+
+    .reaction-bubble {
+      animation: floatReaction 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes dicePop {
+      0% { transform: scale(0.7) rotate(-18deg); opacity: 0.4; }
+      60% { transform: scale(1.12) rotate(8deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .anim-dice {
+      animation: dicePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Dados D6 com Pips */
+    .die-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 5px;
+      gap: 2px;
+    }
+
+    .pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      align-self: center;
+      justify-self: center;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Barra de rolagem fina apenas dentro de modais/listas */
+    .thin-scroll {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(45, 212, 191, 0.35); border-radius: 4px; }
+
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+
+    .touch-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  </style>
+</head>
+<body class="relative flex flex-col">
+  <!-- Fundo oceânico bioluminescente -->
+  <div class="ocean-bg" aria-hidden="true">
+    <div class="kelp-frond" style="left: 4%; animation-delay: 0s; height: 68vh;"></div>
+    <div class="kelp-frond" style="left: 14%; animation-delay: -2.4s; height: 52vh; width: 32px;"></div>
+    <div class="kelp-frond" style="right: 12%; animation-delay: -4.1s; height: 60vh; width: 38px;"></div>
+    <div class="kelp-frond" style="right: 3%; animation-delay: -1.5s; height: 72vh;"></div>
+  </div>
+
+  <!-- Camada de Reações Flutuantes & Toast -->
+  <div id="floating-reactions" class="fixed inset-x-0 bottom-44 z-50 pointer-events-none flex justify-center"></div>
+  <div id="toast-container" class="fixed top-3 inset-x-0 z-[70] pointer-events-none flex flex-col items-center gap-1.5 px-4"></div>
+
+  <!-- ================= TELA 1: INICIAL (HOME) ================= -->
+  <main id="screen-home" class="relative z-10 flex flex-col h-[100dvh] w-full max-w-md mx-auto px-4 py-4 justify-between">
+    <header class="flex items-center justify-between pt-1">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-300 shadow-lg shadow-teal-950/50">
+          🌿
+        </span>
+        <div>
+          <p class="text-[10px] uppercase tracking-[0.2em] text-teal-300/80 font-bold">Floresta Submersa</p>
+          <p class="text-xs text-slate-300/80">Duelo Assimétrico 1v1</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-home-rules" type="button" class="touch-btn px-3 rounded-xl bg-slate-800/80 border border-teal-500/30 text-xs font-semibold text-teal-200 active:scale-95 transition">
+          Regras
+        </button>
+        <button id="btn-mute-home" type="button" aria-label="Alternar som" class="touch-btn w-11 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-lg active:scale-95 transition">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <section class="flex-1 min-h-0 flex flex-col justify-center gap-3.5 my-2 thin-scroll no-scrollbar">
+      <!-- Logo & Título -->
+      <div class="text-center space-y-1.5">
+        <div class="inline-flex items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-teal-950/70 border border-teal-400/30 shadow-inner">
+          <span class="text-2xl">🦈</span>
+          <span class="text-xs font-black tracking-widest text-teal-300 uppercase">VS</span>
+          <span class="text-2xl">🐙</span>
+        </div>
+        <h1 class="text-3xl font-black tracking-tight bg-gradient-to-r from-cyan-200 via-teal-300 to-rose-300 bg-clip-text text-transparent">
+          KELP
+        </h1>
+        <p class="text-xs font-semibold tracking-wide text-teal-200/80 uppercase">
+          Tubarão vs Polvo • Multiplayer P2P
+        </p>
+      </div>
+
+      <!-- Card Perfil -->
+      <div class="rounded-2xl bg-slate-900/80 backdrop-blur-md border border-teal-500/25 p-3.5 shadow-xl space-y-3">
+        <div>
+          <label for="input-nickname" class="block text-[11px] font-bold uppercase tracking-wider text-teal-300/90 mb-1">
+            Seu Apelido
+          </label>
+          <input id="input-nickname" type="text" maxlength="16" placeholder="Ex: Capitão Nemo"
+            class="w-full h-11 px-3.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-teal-400 focus:outline-none text-sm font-semibold text-white placeholder-slate-500" />
+        </div>
+
+        <div>
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-teal-300/90 mb-1.5">
+            Avatar Marinho
+          </span>
+          <div id="avatar-picker" class="grid grid-cols-8 gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Ações de Sala -->
+      <div class="rounded-2xl bg-slate-900/80 backdrop-blur-md border border-cyan-500/25 p-3.5 shadow-xl space-y-3">
+        <button id="btn-create-room" type="button"
+          class="touch-btn w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-cyan-950/60 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span>🌊</span>
+          <span>Criar Nova Sala</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <div class="h-px flex-1 bg-slate-700/70"></div>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">ou entre com código</span>
+          <div class="h-px flex-1 bg-slate-700/70"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters"
+            class="w-28 h-12 px-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-center font-black tracking-[0.25em] text-base uppercase text-cyan-200 placeholder-slate-600" />
+          <button id="btn-join-room" type="button"
+            class="touch-btn flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-400/40 text-cyan-200 font-extrabold text-sm active:scale-[0.98] transition">
+            Entrar na Sala
+          </button>
+        </div>
+
+        <p id="home-status" class="text-center text-[11px] text-teal-300/80 min-h-[16px]"></p>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-400 pb-1">
+      WebRTC P2P direto entre celulares • Reconexão automática
+    </footer>
+  </main>
+
+  <!-- ================= TELA 2: SALA DE ESPERA (LOBBY) ================= -->
+  <section id="screen-lobby" class="hidden relative z-10 flex flex-col h-[100dvh] w-full max-w-md mx-auto px-4 py-4 justify-between">
+    <header class="flex items-center justify-between">
+      <button id="btn-leave-lobby" type="button" class="touch-btn px-3 rounded-xl bg-slate-800/85 border border-slate-700 text-xs font-bold text-slate-200 active:scale-95 transition">
+        ← Sair
+      </button>
+      <span id="lobby-role-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-teal-500/20 border border-teal-400/40 text-teal-200">
+        Conectado
+      </span>
+      <button id="btn-mute-lobby" type="button" aria-label="Alternar som" class="touch-btn w-11 rounded-xl bg-slate-800/85 border border-slate-700 flex items-center justify-center text-lg active:scale-95 transition">
+        🔊
+      </button>
+    </header>
+
+    <div class="flex-1 min-h-0 flex flex-col gap-3 my-3 thin-scroll no-scrollbar">
+      <!-- Card Código da Sala -->
+      <div class="rounded-2xl bg-gradient-to-br from-slate-900/95 to-teal-950/60 border border-teal-400/35 p-4 text-center shadow-xl">
+        <p class="text-[11px] uppercase tracking-[0.2em] text-teal-300/80 font-bold">Código da Sala</p>
+        <p id="lobby-room-code" class="text-4xl font-black tracking-[0.3em] text-white my-1 font-mono">----</p>
+        <button id="btn-copy-invite" type="button"
+          class="touch-btn mt-2 w-full py-2.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/50 text-teal-200 font-bold text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition">
+          <span>🔗</span>
+          <span>Copiar Link de Convite</span>
+        </button>
+      </div>
+
+      <!-- Jogadores Conectados -->
+      <div class="rounded-2xl bg-slate-900/85 border border-slate-700/80 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Jogadores na Sala</h2>
+          <span id="lobby-player-count" class="text-xs font-bold text-teal-300">1/2</span>
+        </div>
+        <div id="lobby-players-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Configurações do Host -->
+      <div id="lobby-host-controls" class="rounded-2xl bg-slate-900/85 border border-slate-700/80 p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-300">Papéis (1v1 Assimétrico)</span>
+          <div class="flex gap-1.5">
+            <button id="btn-swap-roles" type="button" class="touch-btn px-3 rounded-lg bg-slate-800 border border-cyan-500/40 text-[11px] font-bold text-cyan-200 active:scale-95 transition">
+              ⇄ Trocar
+            </button>
+            <button id="btn-random-roles" type="button" class="touch-btn px-3 rounded-lg bg-slate-800 border border-teal-500/40 text-[11px] font-bold text-teal-200 active:scale-95 transition">
+              🎲 Sortear
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-300">Cronômetro por Turno</span>
+          <div id="timer-options" class="flex gap-1">
+            <button type="button" data-timer="0" class="timer-opt touch-btn px-2.5 rounded-lg text-[11px] font-bold border">Livre</button>
+            <button type="button" data-timer="60" class="timer-opt touch-btn px-2.5 rounded-lg text-[11px] font-bold border">60s</button>
+            <button type="button" data-timer="90" class="timer-opt touch-btn px-2.5 rounded-lg text-[11px] font-bold border">90s</button>
+          </div>
+        </div>
+      </div>
+
+      <p id="lobby-guest-wait" class="hidden text-center text-xs text-cyan-200/80 py-2">
+        Aguardando o anfitrião iniciar a partida...
+      </p>
+    </div>
+
+    <div class="pb-1">
+      <button id="btn-start-game" type="button"
+        class="touch-btn w-full py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-400 text-slate-950 font-black text-sm tracking-wide shadow-lg active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none">
+        Iniciar Partida
+      </button>
+    </div>
+  </section>
+
+  <!-- ================= TELA 3: PARTIDA (GAME - 100dvh SEM SCROLL) ================= -->
+  <section id="screen-game" class="hidden relative z-10 flex flex-col h-[100dvh] w-full max-w-md mx-auto overflow-hidden">
+    <!-- 1. TOP HUD (~52px) -->
+    <header class="shrink-0 px-2.5 pt-2 pb-1 flex items-center justify-between gap-1.5 bg-slate-950/65 backdrop-blur-md border-b border-teal-500/20">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="hud-my-role-icon" class="w-9 h-9 rounded-xl flex items-center justify-center text-xl bg-slate-800 border border-slate-700 shrink-0">🐙</span>
+        <div class="min-w-0 leading-tight">
+          <div class="flex items-center gap-1">
+            <span id="hud-turn-badge" class="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md truncate">
+              Sua Vez
+            </span>
+            <span id="hud-timer" class="hidden text-[11px] font-mono font-black px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">60s</span>
+          </div>
+          <p id="hud-opponent-status" class="text-[10px] text-slate-300/85 truncate mt-0.5">
+            Ronda 1 • Conectado
+          </p>
+        </div>
+      </div>
+
+      <!-- Contadores de Vitória Rápidos -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div title="Comida do Polvo" class="px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-center leading-none">
+          <span class="block text-[9px] text-emerald-300 font-bold">POLVO</span>
+          <span id="hud-food-count" class="text-xs font-black text-white">🍤0/4</span>
+        </div>
+        <div title="Fome / Exaustão do Tubarão" class="px-2 py-1 rounded-lg bg-rose-950/80 border border-rose-500/40 text-center leading-none">
+          <span class="block text-[9px] text-rose-300 font-bold">FOME</span>
+          <span id="hud-hunger-count" class="text-xs font-black text-white">🩸0/7</span>
+        </div>
+      </div>
+
+      <!-- Botões HUD -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-open-reactions" type="button" aria-label="Reações" class="touch-btn w-11 h-11 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-base active:scale-95">
+          😊
+        </button>
+        <button id="btn-game-rules" type="button" aria-label="Regras" class="touch-btn w-11 h-11 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-sm font-black text-teal-200 active:scale-95">
+          ?
+        </button>
+        <button id="btn-mute-game" type="button" aria-label="Som" class="touch-btn w-11 h-11 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-base active:scale-95">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. FAIXA SECUNDÁRIA DE STATUS (~42px) -->
+    <div id="game-subhud" class="shrink-0 px-2.5 py-1.5 bg-slate-900/75 border-b border-slate-800/90 flex items-center justify-between gap-2 text-xs">
+      <!-- Preenchido dinamicamente conforme o papel -->
+    </div>
+
+    <!-- Banner curto de evento recente -->
+    <div id="game-event-banner" class="shrink-0 px-3 py-0.5 bg-teal-950/50 text-center text-[11px] font-semibold text-teal-200/90 truncate border-b border-teal-900/40">
+      Partida iniciada! O Polvo começa escondido na floresta.
+    </div>
+
+    <!-- 3. TABULEIRO CENTRAL 3x3 (FLEXÍVEL, SEMPRE QUADRADO E SEM CORTES) -->
+    <div class="flex-1 min-h-0 flex items-center justify-center p-2 relative">
+      <div id="board-grid" class="w-full h-full max-w-[min(92vw,52dvh)] max-h-[min(92vw,52dvh)] aspect-square grid grid-cols-3 grid-rows-3 gap-2">
+        <!-- 9 zonas geradas via JS -->
+      </div>
+    </div>
+
+    <!-- 4. DOCK INFERIOR DE AÇÕES (ZONA DO POLEGAR) -->
+    <footer id="game-dock" class="shrink-0 bg-slate-950/90 backdrop-blur-md border-t border-teal-500/30 px-2.5 pt-1.5 pb-2 space-y-1.5">
+      <div class="flex items-center justify-between gap-2 min-h-[20px]">
+        <p id="dock-prompt" class="text-[11px] font-bold text-cyan-200 truncate flex-1">
+          Aguardando...
+        </p>
+        <button id="btn-cancel-action" type="button" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/50 text-[11px] font-bold text-rose-200 active:scale-95">
+          Cancelar
+        </button>
+      </div>
+      <div id="dock-controls" class="min-h-[112px] flex flex-col justify-between gap-1.5">
+        <!-- Cartas do Polvo ou Dados/Controles do Tubarão -->
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= TELA 4: FIM DE JOGO ================= -->
+  <section id="screen-gameover" class="hidden relative z-10 flex flex-col h-[100dvh] w-full max-w-md mx-auto px-4 py-4 justify-between">
+    <div class="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 thin-scroll no-scrollbar">
+      <div class="text-center space-y-1">
+        <div id="go-winner-icon" class="text-5xl animate-bounce">🏆</div>
+        <h2 id="go-winner-title" class="text-2xl font-black text-white">Vitória!</h2>
+        <p id="go-winner-reason" class="text-xs font-semibold text-teal-200/90 max-w-xs mx-auto"></p>
+      </div>
+
+      <!-- Tabuleiro Final Revelado -->
+      <div class="w-full max-w-[230px] aspect-square rounded-2xl bg-slate-900/90 border border-teal-500/30 p-2">
+        <div id="go-final-board" class="grid grid-cols-3 grid-rows-3 gap-1.5 w-full h-full"></div>
+      </div>
+
+      <!-- Estatísticas -->
+      <div id="go-stats" class="w-full rounded-2xl bg-slate-900/85 border border-slate-700/80 p-3 grid grid-cols-3 gap-2 text-center text-xs">
+      </div>
+    </div>
+
+    <div id="go-host-actions" class="space-y-2 pt-2">
+      <button id="btn-play-again" type="button" class="touch-btn w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-400 text-slate-950 font-black text-sm active:scale-[0.98] transition">
+        🔄 Jogar Novamente
+      </button>
+      <button id="btn-play-again-swap" type="button" class="touch-btn w-full py-2.5 rounded-xl bg-slate-800 border border-cyan-500/40 text-cyan-200 font-bold text-xs active:scale-[0.98] transition">
+        ⇄ Trocar Papéis e Jogar Novamente
+      </button>
+    </div>
+    <p id="go-guest-wait" class="hidden text-center text-xs text-slate-400 py-3">
+      Aguardando o anfitrião reiniciar a partida...
+    </p>
+  </section>
+
+  <!-- ================= MODAIS ================= -->
+  <!-- Modal Mercado (Polvo ou Tubarão) -->
+  <div id="modal-market" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-md max-h-[82dvh] rounded-2xl bg-slate-900 border border-teal-400/40 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="market-title" class="text-sm font-black text-white">Mercado</h3>
+          <p id="market-subtitle" class="text-[11px] text-teal-300/85"></p>
+        </div>
+        <button id="btn-close-market" type="button" class="touch-btn px-3 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">
+          Fechar
+        </button>
+      </div>
+      <div id="market-body" class="p-3 space-y-2 thin-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Modal Confronto -->
+  <div id="modal-confrontation" class="hidden fixed inset-0 z-[55] bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-slate-900 to-rose-950/50 border-2 border-rose-500/60 p-4 shadow-2xl space-y-3.5 text-center">
+      <div class="space-y-1">
+        <span class="inline-block px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-black uppercase tracking-widest text-rose-300">
+          ⚔️ Confronto Final!
+        </span>
+        <h3 class="text-lg font-black text-white">O Tubarão atacou o Polvo!</h3>
+        <p id="confront-desc" class="text-xs text-slate-300 leading-snug"></p>
+      </div>
+
+      <div id="confront-cards" class="grid grid-cols-3 gap-2"></div>
+
+      <div id="confront-status" class="rounded-xl bg-slate-950/75 border border-slate-800 p-2.5 text-xs font-semibold text-amber-200"></div>
+
+      <button id="btn-confront-continue" type="button" class="hidden touch-btn w-full py-2.5 rounded-xl bg-teal-500 text-slate-950 font-black text-xs">
+        Continuar Partida
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Trilha de Crescimento / Fome (Tubarão) -->
+  <div id="modal-growth" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md max-h-[82dvh] rounded-2xl bg-slate-900 border border-cyan-400/40 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-black text-white">🦈 Evolução & Fome do Tubarão</h3>
+        <button id="btn-close-growth" type="button" class="touch-btn px-3 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">Fechar</button>
+      </div>
+      <div id="growth-body" class="p-3.5 space-y-3 thin-scroll text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal Regras Oficiais -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[85dvh] rounded-2xl bg-slate-900 border border-teal-400/40 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-black text-teal-200">📖 Regras Oficiais — Kelp</h3>
+        <button id="btn-close-rules" type="button" class="touch-btn px-3 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">Fechar</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs text-slate-200 leading-relaxed thin-scroll">
+        <div class="rounded-xl bg-emerald-950/50 border border-emerald-500/30 p-3 space-y-1">
+          <p class="font-black text-emerald-300">🐙 Objetivo do Polvo (Começa jogando)</p>
+          <p>Vence imediatamente ao <strong>comer 4 Comidas</strong> OU se o Tubarão preencher os <strong>7 espaços da Trilha de Fome</strong> (Exaustão).</p>
+          <ul class="list-disc pl-4 space-y-0.5 text-slate-300">
+            <li>No seu turno, jogue até <strong>2 cartas</strong> (ou descarte 1 carta como ação para ocultar 1 bloco revelado).</li>
+            <li><strong>Aprender:</strong> compra 1 carta do mercado. Aprender <em>Comer</em> (máx 1/turno) também transforma 1 Concha oculta em Comida secreta!</li>
+            <li><strong>Comer:</strong> exige estar adjacente a uma Comida; revela o Polvo e a Concha vazia.</li>
+          </ul>
+        </div>
+        <div class="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 space-y-1">
+          <p class="font-black text-rose-300">🦈 Objetivo do Tubarão</p>
+          <p>Vence ao localizar e <strong>atacar o Polvo</strong> com um Dado Vermelho e vencer o <strong>Confronto</strong>.</p>
+          <ul class="list-disc pl-4 space-y-0.5 text-slate-300">
+            <li>Todo turno compra e rola <strong>2 dados</strong> da bolsa (3 com Crescimento #2).</li>
+            <li><strong>🔵 Azul (Corrente):</strong> coloca no tabuleiro para formar rotas de nado. A 1ª Corrente atravessada vai para o Crescimento!</li>
+            <li><strong>🟡 Amarelo (Busca):</strong> revela o bloco na sua zona (ou adjacente com Crescimento #3) se o valor ≥ visibilidade da zona (Centro <strong>2+</strong>, Kelp <strong>4+</strong>, Rocha <strong>5+</strong>).</li>
+            <li><strong>🔴 Vermelho (Ataque):</strong> ataca a sua zona se valor ≥ visibilidade. Se for o Polvo, inicia o Confronto!</li>
+            <li><strong>⚡ Energia & Fome:</strong> guarde qualquer dado para ganhar Energia e comprar cartas no Mercado (toda compra, ataque errado ou Armadilha coloca 1 dado na Trilha de Fome).</li>
+          </ul>
+        </div>
+        <div class="rounded-xl bg-amber-950/40 border border-amber-500/30 p-3 space-y-1">
+          <p class="font-black text-amber-300">⚔️ O Confronto</p>
+          <p>Ambos escolhem em segredo 1 das 3 cartas de Confronto (Investida, Correnteza, Nuvem de Tinta). Se escolherem a <strong>mesma carta</strong>, o Tubarão vence! Se forem <strong>diferentes</strong>, o Polvo escapa trocando com um bloco oculto e a carta do Polvo é removida do confronto para ambos.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popover de Reações -->
+  <div id="modal-reactions" class="hidden fixed inset-0 z-50 bg-slate-950/40 flex items-end justify-center pb-20 px-4">
+    <div class="w-full max-w-xs rounded-2xl bg-slate-900/95 border border-teal-400/40 p-3 shadow-2xl space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-teal-200">Enviar Reação Rápida</span>
+        <button id="btn-close-reactions" type="button" class="text-xs font-bold text-slate-400 px-2 py-1">✕</button>
+      </div>
+      <div id="reactions-grid" class="grid grid-cols-6 gap-1.5"></div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ==================== CONSTANTES & CATÁLOGOS OFICIAIS ====================
+    const AVATARS = ['🐙', '🦈', '🐡', '🦀', '🐢', '🦑', '🐠', '🧜'];
+    const REACTIONS = ['🐙', '🦈', '😱', '😏', '🔥', '👏'];
+    const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const PEER_PREFIX = 'kelp-tvp-room-';
+
+    const ICE_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+      ]
+    };
+
+    const ZONES = [
+      { id: 0, name: 'Toca Norte-Oeste', kind: 'rocky', label: 'Rocha', threshold: 5 },
+      { id: 1, name: 'Kelp Norte', kind: 'kelp', label: 'Kelp', threshold: 4 },
+      { id: 2, name: 'Toca Norte-Leste', kind: 'rocky', label: 'Rocha', threshold: 5 },
+      { id: 3, name: 'Kelp Oeste', kind: 'kelp', label: 'Kelp', threshold: 4 },
+      { id: 4, name: 'Fenda Exposta', kind: 'exposed', label: 'Exposta', threshold: 2 },
+      { id: 5, name: 'Kelp Leste', kind: 'kelp', label: 'Kelp', threshold: 4 },
+      { id: 6, name: 'Toca Sul-Oeste', kind: 'rocky', label: 'Rocha', threshold: 5 },
+      { id: 7, name: 'Kelp Sul', kind: 'kelp', label: 'Kelp', threshold: 4 },
+      { id: 8, name: 'Toca Sul-Leste', kind: 'rocky', label: 'Rocha', threshold: 5 }
+    ];
+
+    const ORTHO_ADJ = {
+      0: [1, 3],
+      1: [0, 2, 4],
+      2: [1, 5],
+      3: [0, 4, 6],
+      4: [1, 3, 5, 7],
+      5: [2, 4, 8],
+      6: [3, 7],
+      7: [4, 6, 8],
+      8: [5, 7]
+    };
+
+    const GROWTH_DEFS = [
+      { id: 0, name: 'Instinto', icon: '🎯', desc: '1 re-rolagem gratuita de dado por turno.' },
+      { id: 1, name: 'Impulso', icon: '💨', desc: 'Compre 3 dados por turno em vez de 2.' },
+      { id: 2, name: 'Olfato Aguçado', icon: '👃', desc: 'Dados Amarelos de Busca alcançam zonas adjacentes.' },
+      { id: 3, name: 'Fúria Predatória', icon: '⚡', desc: '+1 no valor de todos os dados Amarelos e Vermelhos.' }
+    ];
+
+    const CONFRONTATION_CARDS = {
+      ambush: { id: 'ambush', name: 'Investida', icon: '⚔️', color: 'rose' },
+      current: { id: 'current', name: 'Correnteza', icon: '🌊', color: 'cyan' },
+      ink: { id: 'ink', name: 'Nuvem de Tinta', icon: '💨', color: 'purple' }
+    };
+
+    const OCTOPUS_CARDS = {
+      swap: { id: 'swap', name: 'Trocar', icon: '⇄', kind: 'base', desc: 'Troca 2 blocos adjacentes mantendo o estado.' },
+      shuffle: { id: 'shuffle', name: 'Misturar', icon: '🌀', kind: 'base', desc: 'Embaralha em segredo 2 blocos ocultos.' },
+      hide: { id: 'hide', name: 'Esconder', icon: '🫥', kind: 'base', desc: 'Oculta até 2 blocos revelados no tabuleiro.' },
+      learn: { id: 'learn', name: 'Aprender', icon: '📘', kind: 'base', desc: 'Compra 1 carta do Mercado para o descarte.' },
+      eat: { id: 'eat', name: 'Comer', icon: '🍤', kind: 'eat', desc: 'Devora 1 Comida adjacente ao Polvo (revela ambos).' },
+      camouflage: { id: 'camouflage', name: 'Camuflagem', icon: '🌿', kind: 'skill', desc: 'Oculta TODOS os blocos revelados e compra 1 carta.' },
+      ink_jet: { id: 'ink_jet', name: 'Jato de Tinta', icon: '💨', kind: 'skill', desc: 'Troca o Polvo com bloco a até 2 passos e oculta o Polvo.' },
+      whirlpool: { id: 'whirlpool', name: 'Redemoinho', icon: '🌪️', kind: 'skill', desc: 'Embaralha em segredo 3 blocos ocultos.' },
+      decoy: { id: 'decoy', name: 'Isca Falsa', icon: '🪤', kind: 'skill', desc: 'Troca a Armadilha com qualquer bloco oculto.' },
+      agile: { id: 'agile', name: 'Tentáculo Ágil', icon: '🐙', kind: 'skill', desc: 'Faz 2 trocas adjacentes seguidas nesta ação.' },
+      brilliant: { id: 'brilliant', name: 'Mente Brilhante', icon: '🧠', kind: 'skill', desc: 'Limite de mão passa para 4 e compra 1 carta.' }
+    };
+
+    const SHARK_CARD_DEFS = [
+      { id: 'red_frenzy', name: 'Frenesi Sangrento', cost: 4, icon: '🔴', desc: 'Adiciona +1 Dado Vermelho à sua bolsa.' },
+      { id: 'amber_eye', name: 'Olho de Predador', cost: 3, icon: '🟡', desc: 'Adiciona +1 Dado Amarelo à sua bolsa.' },
+      { id: 'twin_stream', name: 'Corrente Dupla', cost: 3, icon: '🔵', desc: 'Adiciona +2 Dados Azuis à sua bolsa.' },
+      { id: 'sonar_sweep', name: 'Varredura Sonar', cost: 4, icon: '📡', desc: 'Revela 1 bloco adjacente à sua posição.' },
+      { id: 'surge_swim', name: 'Arrancada Letal', cost: 3, icon: '🦈', desc: 'Permite nadar novamente neste turno.' },
+      { id: 'blood_reroll', name: 'Faro Implacável', cost: 2, icon: '🎲', desc: 'Re-rola todos os dados ainda não gastos na bandeja.' },
+      { id: 'deep_charge', name: 'Carga Profunda', cost: 5, icon: '💥', desc: 'Adiciona +1 Dado Vermelho e compra +1 dado agora.' },
+      { id: 'kelp_scan', name: 'Rastreio de Kelp', cost: 4, icon: '🔎', desc: 'Adiciona +1 Dado Amarelo e +1 Dado Azul à bolsa.' },
+      { id: 'tide_rush', name: 'Maré Veloz', cost: 2, icon: '🌊', desc: 'Adiciona +1 Dado Azul e permite nadar de novo.' },
+      { id: 'apex_instinct', name: 'Instinto Alfa', cost: 5, icon: '⚡', desc: 'Ganha +1 Dado Vermelho e re-rola dados não gastos.' },
+      { id: 'abyss_dive', name: 'Mergulho Abissal', cost: 3, icon: '🧭', desc: 'Revela a zona onde o Tubarão está agora.' },
+      { id: 'predator_focus', name: 'Foco do Caçador', cost: 3, icon: '✨', desc: 'Compra +1 dado da sua bolsa imediatamente.' }
+    ];
+
+    // ==================== ÁUDIO WEB AUDIO API & HAPTICS ====================
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = localStorage.getItem('kelp_muted') === '1';
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, duration, type = 'sine', vol = 0.08, delay = 0, slideTo = null) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        isMuted: () => muted,
+        toggleMute() {
+          muted = !muted;
+          localStorage.setItem('kelp_muted', muted ? '1' : '0');
+          if (!muted) this.click();
+          return muted;
+        },
+        click() { tone(540, 0.06, 'triangle', 0.05, 0, 420); },
+        diceRoll() {
+          tone(280, 0.07, 'square', 0.04, 0, 390);
+          tone(360, 0.07, 'square', 0.04, 0.06, 510);
+          tone(470, 0.09, 'triangle', 0.05, 0.12, 620);
+        },
+        swim() { tone(240, 0.18, 'sine', 0.08, 0, 140); },
+        swap() { tone(390, 0.10, 'sine', 0.06, 0, 560); },
+        search() { tone(620, 0.14, 'triangle', 0.07, 0, 880); },
+        eat() {
+          tone(440, 0.10, 'sine', 0.08, 0);
+          tone(660, 0.15, 'sine', 0.09, 0.09);
+        },
+        trap() {
+          tone(180, 0.22, 'sawtooth', 0.08, 0, 95);
+          tone(130, 0.26, 'sawtooth', 0.07, 0.12, 70);
+        },
+        confrontation() {
+          tone(220, 0.20, 'sawtooth', 0.07, 0, 260);
+          tone(330, 0.28, 'sawtooth', 0.08, 0.14, 440);
+        },
+        turnStart() {
+          tone(480, 0.09, 'sine', 0.06, 0);
+          tone(640, 0.14, 'sine', 0.07, 0.08);
+        },
+        victory() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.22, 'triangle', 0.08, i * 0.1));
+        },
+        defeat() {
+          [392, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.22, 'sine', 0.07, i * 0.11));
+        },
+        reaction() { tone(720, 0.11, 'sine', 0.05, 0, 920); }
+      };
+    })();
+
+    function haptic(pattern) {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+    }
+
+    // ==================== UTILITÁRIOS ====================
+    function uid() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'c-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+
+    function shuffleArr(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function genRoomCode() {
+      let s = '';
+      for (let i = 0; i < 4; i++) s += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+      return s;
+    }
+
+    function manhattanDist(a, b) {
+      const ax = a % 3, ay = Math.floor(a / 3);
+      const bx = b % 3, by = Math.floor(b / 3);
+      return Math.abs(ax - bx) + Math.abs(ay - by);
+    }
+
+    function dieColorBadge(color) {
+      if (color === 'blue') return { bg: 'bg-sky-500', text: 'text-white', border: 'border-sky-300', label: 'Azul (Corrente)' };
+      if (color === 'yellow') return { bg: 'bg-amber-400', text: 'text-slate-950', border: 'border-amber-200', label: 'Amarelo (Busca)' };
+      return { bg: 'bg-rose-500', text: 'text-white', border: 'border-rose-300', label: 'Vermelho (Ataque)' };
+    }
+
+    function renderDiePipsHTML(value) {
+      const map = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
+      };
+      const active = map[value] || [4];
+      let html = '<div class="die-grid w-full h-full">';
+      for (let i = 0; i < 9; i++) {
+        html += active.includes(i) ? '<span class="pip"></span>' : '<span></span>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    // ==================== IDENTIDADE LOCAL PERSISTENTE ====================
+    const LocalProfile = {
+      clientId: localStorage.getItem('kelp_client_id') || (() => {
+        const id = uid();
+        localStorage.setItem('kelp_client_id', id);
+        return id;
+      })(),
+      nickname: localStorage.getItem('kelp_nickname') || '',
+      avatar: localStorage.getItem('kelp_avatar') || AVATARS[0],
+      save(nick, avatar) {
+        this.nickname = (nick || 'Mergulhador').trim().slice(0, 16) || 'Mergulhador';
+        this.avatar = avatar || AVATARS[0];
+        localStorage.setItem('kelp_nickname', this.nickname);
+        localStorage.setItem('kelp_avatar', this.avatar);
+      }
+    };
+
+    // ==================== MOTOR DO JOGO (HOST AUTORITATIVO) ====================
+    let hostState = null;
+    let hostTimerInterval = null;
+    let uidCounter = 1;
+    const nextEntityId = (prefix) => `${prefix}_${uidCounter++}`;
+
+    function createInitialLobbyState(roomCode, hostPlayer) {
+      return {
+        roomCode,
+        phase: 'lobby', // lobby | playing | confrontation | gameover
+        timerSetting: 0, // 0, 60, 90
+        turnDeadline: null,
+        players: [
+          {
+            clientId: hostPlayer.clientId,
+            nickname: hostPlayer.nickname,
+            avatar: hostPlayer.avatar,
+            role: 'octopus',
+            isHost: true,
+            connected: true
+          }
+        ],
+        game: null,
+        winner: null,
+        winReason: null,
+        lastEvent: 'Sala criada. Convide um amigo!',
+        lastAgitatedZones: [],
+        agitationId: 0
+      };
+    }
+
+    function createFreshGameData() {
+      // 9 blocos: 1 polvo, 1 armadilha, 7 conchas
+      const rawBlocks = shuffleArr([
+        'octopus', 'trap',
+        'shell', 'shell', 'shell', 'shell', 'shell', 'shell', 'shell'
+      ]);
+      const blocks = rawBlocks.map((type, idx) => ({
+        zone: idx,
+        type, // octopus | trap | shell | food
+        revealed: false
+      }));
+
+      // Baralho inicial do Polvo (8 cartas)
+      const startDeck = shuffleArr([
+        'swap', 'swap', 'swap',
+        'shuffle', 'shuffle',
+        'hide',
+        'learn', 'learn'
+      ]).map(cardId => ({ uid: nextEntityId('oc'), cardId }));
+
+      const hand = startDeck.splice(0, 3);
+
+      // Mercado do Polvo
+      const octoMarket = {
+        eatCount: 4,
+        skills: ['camouflage', 'ink_jet', 'whirlpool', 'decoy', 'agile', 'brilliant']
+      };
+
+      // Bolsa de dados do Tubarão (7 azuis, 3 amarelos, 1 vermelho)
+      const sharkBag = [];
+      for (let i = 0; i < 7; i++) sharkBag.push({ uid: nextEntityId('d'), color: 'blue' });
+      for (let i = 0; i < 3; i++) sharkBag.push({ uid: nextEntityId('d'), color: 'yellow' });
+      sharkBag.push({ uid: nextEntityId('d'), color: 'red' });
+
+      // Mercado do Tubarão
+      const sharkDeck = shuffleArr(SHARK_CARD_DEFS.map(c => ({ ...c })));
+      const sharkMarket = sharkDeck.splice(0, 4);
+
+      return {
+        round: 1,
+        turn: 'octopus', // Polvo sempre começa
+        stats: { rounds: 1, searches: 0, strikes: 0, cardsPlayed: 0 },
+        blocks,
+        currents: Array(9).fill(null), // null ou { uid, color: 'blue', value }
+        octopus: {
+          hand,
+          deck: startDeck,
+          discard: [],
+          handLimit: 3,
+          actionsLeft: 2,
+          learnedEatThisTurn: false,
+          foodEaten: 0,
+          market: octoMarket
+        },
+        shark: {
+          pos: 0, // Toca Norte-Oeste
+          bag: shuffleArr(sharkBag),
+          supply: { blue: 8, yellow: 7, red: 9 },
+          rolled: [], // { uid, color, value }
+          energy: 0,
+          hungerTrack: [], // máx 7 dados
+          growthTiles: [
+            { id: 0, dice: [], unlocked: false },
+            { id: 1, dice: [], unlocked: false },
+            { id: 2, dice: [], unlocked: false },
+            { id: 3, dice: [], unlocked: false }
+          ],
+          hasMoved: false,
+          rerollUsed: false,
+          trappedThisTurn: false,
+          market: sharkMarket,
+          marketDeck: sharkDeck
+        },
+        confrontation: {
+          availableCards: ['ambush', 'current', 'ink'],
+          octopusChoice: null,
+          sharkChoice: null,
+          revealed: false,
+          outcome: null, // 'shark_win' | 'octopus_escape'
+          pendingStrikeDie: null
+        }
+      };
+    }
+
+    function resetTurnTimerHost() {
+      if (!hostState) return;
+      if (hostState.timerSetting > 0 && (hostState.phase === 'playing' || hostState.phase === 'confrontation')) {
+        const secs = hostState.phase === 'confrontation' ? 30 : hostState.timerSetting;
+        hostState.turnDeadline = Date.now() + secs * 1000;
+      } else {
+        hostState.turnDeadline = null;
+      }
+    }
+
+    function drawOctopusCards(octo, count) {
+      for (let i = 0; i < count; i++) {
+        if (octo.deck.length === 0) {
+          if (octo.discard.length === 0) break;
+          octo.deck = shuffleArr(octo.discard);
+          octo.discard = [];
+        }
+        octo.hand.push(octo.deck.shift());
+      }
+    }
+
+    function drawSharkDice(shark, count) {
+      const drawn = [];
+      for (let i = 0; i < count; i++) {
+        if (shark.bag.length === 0) break;
+        const idx = Math.floor(Math.random() * shark.bag.length);
+        const die = shark.bag.splice(idx, 1)[0];
+        die.value = Math.floor(Math.random() * 6) + 1;
+        drawn.push(die);
+      }
+      shark.rolled.push(...drawn);
+      return drawn;
+    }
+
+    function sendDieToGrowth(shark, die) {
+      const targetTile = shark.growthTiles.find(t => !t.unlocked);
+      if (!targetTile) {
+        shark.bag.push({ uid: die.uid, color: die.color });
+        return null;
+      }
+      targetTile.dice.push({ uid: die.uid, color: die.color });
+      if (targetTile.dice.length >= 2) {
+        targetTile.unlocked = true;
+        while (targetTile.dice.length > 0) {
+          shark.bag.push(targetTile.dice.pop());
+        }
+        return targetTile.id;
+      }
+      return null;
+    }
+
+    function pullOneDieForHunger(shark, preferredDie = null) {
+      if (preferredDie) return preferredDie;
+      if (shark.bag.length > 0) {
+        return shark.bag.splice(Math.floor(Math.random() * shark.bag.length), 1)[0];
+      }
+      for (const c of ['blue', 'yellow', 'red']) {
+        if (shark.supply[c] > 0) {
+          shark.supply[c]--;
+          return { uid: nextEntityId('d'), color: c };
+        }
+      }
+      return { uid: nextEntityId('d'), color: 'blue' };
+    }
+
+    function addHungerDie(state, die) {
+      const g = state.game;
+      g.shark.hungerTrack.push(die);
+      if (g.shark.hungerTrack.length >= 7) {
+        revealAllBlocks(g);
+        state.phase = 'gameover';
+        state.winner = 'octopus';
+        state.winReason = 'O Tubarão ficou exausto (7/7 dados na Trilha de Fome)! O Polvo venceu por sobrevivência.';
+        state.turnDeadline = null;
+        return true;
+      }
+      return false;
+    }
+
+    function revealAllBlocks(g) {
+      g.blocks.forEach(b => { b.revealed = true; });
+    }
+
+    function getSharkReachableZones(g) {
+      const start = g.shark.pos;
+      const visited = new Set([start]);
+      const reachable = new Set();
+
+      // 1 passo ortogonal direto
+      for (const nb of ORTHO_ADJ[start]) {
+        reachable.add(nb);
+        if (g.currents[nb] !== null) visited.add(nb);
+      }
+
+      // Encadeamento por zonas com Corrente Azul
+      const queue = [];
+      for (const nb of ORTHO_ADJ[start]) {
+        if (g.currents[nb] !== null) queue.push({ zone: nb, firstCurrent: nb });
+      }
+      // Também se a zona inicial tiver corrente, ela permite continuar pelos vizinhos? A regra oficial é nadar ao longo de correntes colocadas
+      const seenQueue = new Set(queue.map(q => q.zone));
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const nb of ORTHO_ADJ[curr.zone]) {
+          if (nb !== start) reachable.add(nb);
+          if (g.currents[nb] !== null && !seenQueue.has(nb)) {
+            seenQueue.add(nb);
+            queue.push({ zone: nb, firstCurrent: curr.firstCurrent });
+          }
+        }
+      }
+
+      reachable.delete(start);
+      return Array.from(reachable);
+    }
+
+    function findFirstCurrentUsedInPath(g, start, target) {
+      if (start === target) return null;
+      // BFS priorizando caminhos mais curtos e retornando a primeira zona com corrente usada no trajeto
+      const queue = [[start]];
+      const visited = new Set([start]);
+      while (queue.length > 0) {
+        const path = queue.shift();
+        const curr = path[path.length - 1];
+        for (const nb of ORTHO_ADJ[curr]) {
+          const nextPath = [...path, nb];
+          if (nb === target) {
+            // Verifica se usou corrente no caminho (qualquer zona intermediária ou destino se caminho > 1)
+            for (let i = 1; i < nextPath.length; i++) {
+              const z = nextPath[i];
+              if (g.currents[z] !== null) return z;
+            }
+            return null;
+          }
+          if (!visited.has(nb) && g.currents[nb] !== null) {
+            visited.add(nb);
+            queue.push(nextPath);
+          }
+        }
+      }
+      return null;
+    }
+
+    function startSharkTurn(state) {
+      const g = state.game;
+      g.turn = 'shark';
+      g.shark.hasMoved = false;
+      g.shark.rerollUsed = false;
+      g.shark.trappedThisTurn = false;
+      const drawCount = g.shark.growthTiles[1].unlocked ? 3 : 2;
+      drawSharkDice(g.shark, drawCount);
+      state.lastEvent = `Turno do Tubarão: rolou ${g.shark.rolled.length} dado(s).`;
+      resetTurnTimerHost();
+      broadcastFX('diceRoll', {});
+      broadcastFX('turnStart', { turn: 'shark' });
+    }
+
+    function startOctopusTurn(state) {
+      const g = state.game;
+      g.round += 1;
+      g.stats.rounds = g.round;
+      g.turn = 'octopus';
+      g.octopus.actionsLeft = 2;
+      g.octopus.learnedEatThisTurn = false;
+      state.lastEvent = `Ronda ${g.round}: vez do Polvo (2 ações).`;
+      resetTurnTimerHost();
+      broadcastFX('turnStart', { turn: 'octopus' });
+    }
+
+    function endOctopusTurn(state) {
+      const g = state.game;
+      const needed = Math.max(0, g.octopus.handLimit - g.octopus.hand.length);
+      if (needed > 0) drawOctopusCards(g.octopus, needed);
+      startSharkTurn(state);
+    }
+
+    function endSharkTurn(state) {
+      const g = state.game;
+      while (g.shark.rolled.length > 0) {
+        const d = g.shark.rolled.pop();
+        g.shark.bag.push({ uid: d.uid, color: d.color });
+      }
+      startOctopusTurn(state);
+    }
+
+    function resolveConfrontationIfReady(state) {
+      const g = state.game;
+      const cf = g.confrontation;
+      if (!cf.octopusChoice || !cf.sharkChoice || cf.revealed) return;
+      cf.revealed = true;
+      state.turnDeadline = null;
+
+      if (cf.octopusChoice === cf.sharkChoice) {
+        cf.outcome = 'shark_win';
+        revealAllBlocks(g);
+        state.phase = 'gameover';
+        state.winner = 'shark';
+        state.winReason = `O Tubarão acertou a carta (${CONFRONTATION_CARDS[cf.sharkChoice].name}) no Confronto e capturou o Polvo!`;
+        state.lastEvent = 'O Tubarão capturou o Polvo no Confronto!';
+        broadcastFX('victory', { winner: 'shark' });
+      } else {
+        cf.outcome = 'octopus_escape';
+        // Remove a carta jogada pelo Polvo do conjunto de confronto
+        cf.availableCards = cf.availableCards.filter(id => id !== cf.octopusChoice);
+        state.lastEvent = 'Confronto! Cartas diferentes — o Polvo escapou para outro esconderijo!';
+        broadcastFX('swap', {});
+      }
+    }
+
+    function finishConfrontationEscape(state) {
+      const g = state.game;
+      const cf = g.confrontation;
+      if (!cf.revealed || cf.outcome !== 'octopus_escape') return;
+
+      // Polvo escapa: troca secretamente com 1 bloco oculto (adjacente preferido, senão qualquer oculto) e volta a ficar oculto
+      const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+      if (octIdx !== -1) {
+        const adjHidden = ORTHO_ADJ[octIdx].filter(z => !g.blocks[z].revealed);
+        const anyHidden = g.blocks.filter(b => b.zone !== octIdx && !b.revealed).map(b => b.zone);
+        const candidates = adjHidden.length > 0 ? adjHidden : anyHidden;
+        g.blocks[octIdx].revealed = false;
+        if (candidates.length > 0) {
+          const targetZ = candidates[Math.floor(Math.random() * candidates.length)];
+          const tmp = g.blocks[octIdx].type;
+          g.blocks[octIdx].type = g.blocks[targetZ].type;
+          g.blocks[targetZ].type = tmp;
+        }
+      }
+
+      // Dado vermelho do ataque vai para a Trilha de Fome
+      const strikeDie = cf.pendingStrikeDie || { uid: nextEntityId('d'), color: 'red' };
+      cf.octopusChoice = null;
+      cf.sharkChoice = null;
+      cf.revealed = false;
+      cf.outcome = null;
+      cf.pendingStrikeDie = null;
+
+      state.phase = 'playing';
+      if (!addHungerDie(state, strikeDie)) {
+        resetTurnTimerHost();
+      } else {
+        broadcastFX('victory', { winner: 'octopus' });
+      }
+    }
+
+    // ==================== PROCESSAMENTO DE AÇÕES NO HOST ====================
+    function processHostAction(clientId, action) {
+      if (!hostState) return { ok: false, error: 'Sala inexistente.' };
+      const player = hostState.players.find(p => p.clientId === clientId);
+      if (!player) return { ok: false, error: 'Jogador não registrado.' };
+
+      // Ações de Lobby e Fim de Jogo (apenas Host)
+      if (action.type === 'SWAP_ROLES') {
+        if (!player.isHost || hostState.phase !== 'lobby') return { ok: false, error: 'Apenas o anfitrião no lobby.' };
+        const p1 = hostState.players.find(p => p.role === 'octopus');
+        const p2 = hostState.players.find(p => p.role === 'shark');
+        if (p1 && p2) { p1.role = 'shark'; p2.role = 'octopus'; }
+        else if (p1) { p1.role = 'shark'; }
+        else if (p2) { p2.role = 'octopus'; }
+        return { ok: true };
+      }
+
+      if (action.type === 'RANDOM_ROLES') {
+        if (!player.isHost || hostState.phase !== 'lobby') return { ok: false, error: 'Apenas o anfitrião no lobby.' };
+        const active = hostState.players.filter(p => p.role === 'octopus' || p.role === 'shark');
+        if (active.length === 2) {
+          const flip = Math.random() < 0.5;
+          active[0].role = flip ? 'octopus' : 'shark';
+          active[1].role = flip ? 'shark' : 'octopus';
+        }
+        return { ok: true };
+      }
+
+      if (action.type === 'SET_TIMER') {
+        if (!player.isHost || hostState.phase !== 'lobby') return { ok: false, error: 'Apenas o anfitrião.' };
+        if ([0, 60, 90].includes(action.seconds)) hostState.timerSetting = action.seconds;
+        return { ok: true };
+      }
+
+      if (action.type === 'START_GAME' || action.type === 'PLAY_AGAIN') {
+        if (!player.isHost) return { ok: false, error: 'Apenas o anfitrião pode iniciar.' };
+        const active = hostState.players.filter(p => p.role === 'octopus' || p.role === 'shark');
+        if (active.length < 2) return { ok: false, error: 'Aguardando 2 jogadores (Polvo e Tubarão).' };
+        if (action.swapRoles) {
+          active.forEach(p => { p.role = p.role === 'octopus' ? 'shark' : 'octopus'; });
+        }
+        hostState.game = createFreshGameData();
+        hostState.phase = 'playing';
+        hostState.winner = null;
+        hostState.winReason = null;
+        hostState.lastEvent = 'Partida iniciada! O Polvo joga primeiro.';
+        resetTurnTimerHost();
+        broadcastFX('turnStart', { turn: 'octopus' });
+        return { ok: true };
+      }
+
+      // Ações de Confronto
+      if (hostState.phase === 'confrontation') {
+        const cf = hostState.game.confrontation;
+        if (action.type === 'CONFRONT_PICK') {
+          if (player.role !== 'octopus' && player.role !== 'shark') return { ok: false, error: 'Espectadores não votam.' };
+          if (!cf.availableCards.includes(action.cardId)) return { ok: false, error: 'Carta indisponível.' };
+          if (cf.revealed) return { ok: false, error: 'Confronto já revelado.' };
+          if (player.role === 'octopus' && !cf.octopusChoice) cf.octopusChoice = action.cardId;
+          if (player.role === 'shark' && !cf.sharkChoice) cf.sharkChoice = action.cardId;
+          resolveConfrontationIfReady(hostState);
+          return { ok: true };
+        }
+        if (action.type === 'CONFRONT_CONTINUE') {
+          if (cf.revealed && cf.outcome === 'octopus_escape') {
+            finishConfrontationEscape(hostState);
+            return { ok: true };
+          }
+        }
+        return { ok: false, error: 'Aguardando resolução do Confronto.' };
+      }
+
+      // Ações durante a partida
+      if (hostState.phase !== 'playing' || !hostState.game) {
+        return { ok: false, error: 'A partida não está ativa.' };
+      }
+
+      const g = hostState.game;
+      if (player.role !== g.turn) {
+        return { ok: false, error: 'Não é o seu turno.' };
+      }
+
+      // -------- TURNO DO POLVO --------
+      if (g.turn === 'octopus') {
+        const octo = g.octopus;
+
+        if (action.type === 'OCTO_END_TURN') {
+          endOctopusTurn(hostState);
+          return { ok: true };
+        }
+
+        if (octo.actionsLeft <= 0) {
+          return { ok: false, error: 'Sem ações restantes neste turno.' };
+        }
+
+        if (action.type === 'OCTO_DISCARD_HIDE') {
+          const cardIdx = octo.hand.findIndex(c => c.uid === action.cardUid);
+          const z = action.zone;
+          if (cardIdx === -1) return { ok: false, error: 'Carta não encontrada.' };
+          if (!g.blocks[z] || !g.blocks[z].revealed) return { ok: false, error: 'Escolha um bloco revelado para ocultar.' };
+          const [discarded] = octo.hand.splice(cardIdx, 1);
+          octo.discard.push(discarded);
+          g.blocks[z].revealed = false;
+          octo.actionsLeft--;
+          g.stats.cardsPlayed++;
+          hostState.lastEvent = `O Polvo descartou uma carta e ocultou a zona ${ZONES[z].label}.`;
+          broadcastFX('swap', {});
+          if (octo.actionsLeft <= 0) endOctopusTurn(hostState);
+          return { ok: true };
+        }
+
+        if (action.type === 'OCTO_PLAY_CARD') {
+          const cardIdx = octo.hand.findIndex(c => c.uid === action.cardUid);
+          if (cardIdx === -1) return { ok: false, error: 'Carta inválida.' };
+          const card = octo.hand[cardIdx];
+
+          if (card.cardId === 'swap') {
+            const [a, b] = action.targets || [];
+            if (a === undefined || b === undefined || !ORTHO_ADJ[a]?.includes(b)) {
+              return { ok: false, error: 'Selecione 2 blocos ortogonalmente adjacentes.' };
+            }
+            [g.blocks[a].type, g.blocks[b].type] = [g.blocks[b].type, g.blocks[a].type];
+            [g.blocks[a].revealed, g.blocks[b].revealed] = [g.blocks[b].revealed, g.blocks[a].revealed];
+            hostState.lastEvent = 'O Polvo trocou 2 blocos adjacentes de posição.';
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'agile') {
+            const pairs = action.pairs || [];
+            if (pairs.length !== 2) return { ok: false, error: 'Selecione 2 pares de trocas adjacentes.' };
+            for (const [a, b] of pairs) {
+              if (!ORTHO_ADJ[a]?.includes(b)) return { ok: false, error: 'Cada troca deve ser adjacente.' };
+              [g.blocks[a].type, g.blocks[b].type] = [g.blocks[b].type, g.blocks[a].type];
+              [g.blocks[a].revealed, g.blocks[b].revealed] = [g.blocks[b].revealed, g.blocks[a].revealed];
+            }
+            hostState.lastEvent = 'O Polvo usou Tentáculo Ágil (2 trocas rápidas)!';
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'shuffle' || card.cardId === 'whirlpool') {
+            const needed = card.cardId === 'shuffle' ? 2 : 3;
+            const zones = [...new Set(action.targets || [])];
+            if (zones.length !== needed || zones.some(z => !g.blocks[z] || g.blocks[z].revealed)) {
+              return { ok: false, error: `Selecione ${needed} blocos ocultos.` };
+            }
+            const types = shuffleArr(zones.map(z => g.blocks[z].type));
+            zones.forEach((z, idx) => { g.blocks[z].type = types[idx]; });
+            hostState.lastAgitatedZones = zones;
+            hostState.agitationId++;
+            hostState.lastEvent = `O Polvo misturou ${needed} blocos ocultos em segredo!`;
+            broadcastFX('swap', { agitate: zones });
+          }
+          else if (card.cardId === 'hide') {
+            const zones = [...new Set(action.targets || [])];
+            const revealedCount = g.blocks.filter(b => b.revealed).length;
+            if (revealedCount === 0) return { ok: false, error: 'Não há blocos revelados para ocultar.' };
+            if (zones.length < 1 || zones.length > 2 || zones.some(z => !g.blocks[z]?.revealed)) {
+              return { ok: false, error: 'Selecione 1 ou 2 blocos revelados.' };
+            }
+            zones.forEach(z => { g.blocks[z].revealed = false; });
+            hostState.lastEvent = `O Polvo ocultou ${zones.length} bloco(s).`;
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'camouflage') {
+            g.blocks.forEach(b => { b.revealed = false; });
+            drawOctopusCards(octo, 1);
+            hostState.lastEvent = 'O Polvo usou Camuflagem Total e ocultou todo o tabuleiro!';
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'ink_jet') {
+            const target = action.target;
+            const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+            if (target === undefined || target === octIdx || manhattanDist(octIdx, target) > 2) {
+              return { ok: false, error: 'Escolha uma zona a até 2 passos do Polvo.' };
+            }
+            [g.blocks[octIdx].type, g.blocks[target].type] = [g.blocks[target].type, g.blocks[octIdx].type];
+            [g.blocks[octIdx].revealed, g.blocks[target].revealed] = [g.blocks[target].revealed, false];
+            hostState.lastEvent = 'O Polvo disparou Jato de Tinta e desapareceu!';
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'decoy') {
+            const target = action.target;
+            const trapIdx = g.blocks.findIndex(b => b.type === 'trap');
+            if (trapIdx === -1 || target === undefined || target === trapIdx || g.blocks[target].revealed) {
+              return { ok: false, error: 'Escolha outro bloco oculto para trocar com a Armadilha.' };
+            }
+            [g.blocks[trapIdx].type, g.blocks[target].type] = [g.blocks[target].type, g.blocks[trapIdx].type];
+            g.blocks[trapIdx].revealed = false;
+            g.blocks[target].revealed = false;
+            hostState.lastEvent = 'O Polvo reposicionou uma isca secreta.';
+            broadcastFX('swap', {});
+          }
+          else if (card.cardId === 'brilliant') {
+            octo.handLimit = 4;
+            drawOctopusCards(octo, 1);
+            hostState.lastEvent = 'Mente Brilhante! Limite de mão do Polvo subiu para 4.';
+            broadcastFX('eat', {});
+          }
+          else if (card.cardId === 'learn') {
+            const buyId = action.buyCardId;
+            if (buyId === 'eat') {
+              if (octo.learnedEatThisTurn) return { ok: false, error: 'Só é permitido aprender 1 carta Comer por turno.' };
+              if (octo.market.eatCount <= 0) return { ok: false, error: 'Não há mais cartas Comer no mercado.' };
+              octo.market.eatCount--;
+              octo.learnedEatThisTurn = true;
+              octo.discard.push({ uid: nextEntityId('oc'), cardId: 'eat' });
+              // Converte 1 Concha oculta (ou qualquer Concha se todas estiverem reveladas) em Comida oculta
+              const hiddenShell = g.blocks.find(b => b.type === 'shell' && !b.revealed) || g.blocks.find(b => b.type === 'shell');
+              if (hiddenShell) {
+                hiddenShell.type = 'food';
+                hiddenShell.revealed = false;
+              }
+              hostState.lastEvent = 'O Polvo aprendeu Comer e uma nova Comida surgiu na floresta!';
+              broadcastFX('eat', {});
+            } else {
+              const sIdx = octo.market.skills.indexOf(buyId);
+              if (sIdx === -1) return { ok: false, error: 'Carta indisponível no mercado.' };
+              octo.market.skills.splice(sIdx, 1);
+              octo.discard.push({ uid: nextEntityId('oc'), cardId: buyId });
+              hostState.lastEvent = `O Polvo aprendeu ${OCTOPUS_CARDS[buyId].name}!`;
+              broadcastFX('swap', {});
+            }
+          }
+          else if (card.cardId === 'eat') {
+            const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+            const adjFoods = ORTHO_ADJ[octIdx].filter(z => g.blocks[z].type === 'food');
+            if (adjFoods.length === 0) return { ok: false, error: 'O Polvo precisa estar adjacente a uma Comida!' };
+            const foodZone = action.target !== undefined && adjFoods.includes(action.target) ? action.target : adjFoods[0];
+            g.blocks[foodZone].type = 'shell';
+            g.blocks[foodZone].revealed = true;
+            g.blocks[octIdx].revealed = true;
+            octo.foodEaten += 1;
+
+            // Remove carta Comer do jogo permanentemente
+            octo.hand.splice(cardIdx, 1);
+            octo.actionsLeft--;
+            g.stats.cardsPlayed++;
+            hostState.lastEvent = `O Polvo devorou uma Comida (${octo.foodEaten}/4) e se revelou!`;
+            broadcastFX('eat', {});
+
+            if (octo.foodEaten >= 4) {
+              revealAllBlocks(g);
+              hostState.phase = 'gameover';
+              hostState.winner = 'octopus';
+              hostState.winReason = 'O Polvo devorou todas as 4 Comidas da floresta de kelp!';
+              hostState.turnDeadline = null;
+              broadcastFX('victory', { winner: 'octopus' });
+              return { ok: true };
+            }
+            if (octo.actionsLeft <= 0) endOctopusTurn(hostState);
+            return { ok: true };
+          }
+
+          // Move carta jogada para o descarte
+          const [played] = octo.hand.splice(cardIdx, 1);
+          octo.discard.push(played);
+          octo.actionsLeft--;
+          g.stats.cardsPlayed++;
+          if (octo.actionsLeft <= 0) endOctopusTurn(hostState);
+          return { ok: true };
+        }
+      }
+
+      // -------- TURNO DO TUBARÃO --------
+      if (g.turn === 'shark') {
+        const shark = g.shark;
+
+        if (action.type === 'SHARK_END_TURN') {
+          endSharkTurn(hostState);
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_REROLL') {
+          if (!shark.growthTiles[0].unlocked || shark.rerollUsed) {
+            return { ok: false, error: 'Re-rolagem indisponível neste turno.' };
+          }
+          const die = shark.rolled.find(d => d.uid === action.dieUid);
+          if (!die) return { ok: false, error: 'Dado inválido.' };
+          die.value = Math.floor(Math.random() * 6) + 1;
+          shark.rerollUsed = true;
+          hostState.lastEvent = `Tubarão usou Instinto e re-rolou para ${die.value}!`;
+          broadcastFX('diceRoll', {});
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_PLACE_CURRENT') {
+          const dieIdx = shark.rolled.findIndex(d => d.uid === action.dieUid && d.color === 'blue');
+          const z = action.zone;
+          if (dieIdx === -1) return { ok: false, error: 'Selecione um dado Azul.' };
+          if (z < 0 || z > 8 || g.currents[z] !== null) return { ok: false, error: 'Zona já possui corrente.' };
+          const [die] = shark.rolled.splice(dieIdx, 1);
+          g.currents[z] = die;
+          hostState.lastEvent = `Tubarão posicionou uma Corrente Azul em ${ZONES[z].label}.`;
+          broadcastFX('swim', {});
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_MOVE') {
+          if (shark.hasMoved) return { ok: false, error: 'O Tubarão já nadou neste turno.' };
+          const target = action.zone;
+          const reachable = getSharkReachableZones(g);
+          if (!reachable.includes(target)) return { ok: false, error: 'Zona fora do alcance de nado.' };
+          const usedCurrentZone = findFirstCurrentUsedInPath(g, shark.pos, target);
+          shark.pos = target;
+          shark.hasMoved = true;
+
+          let extraMsg = '';
+          if (usedCurrentZone !== null && g.currents[usedCurrentZone]) {
+            const cDie = g.currents[usedCurrentZone];
+            g.currents[usedCurrentZone] = null;
+            const unlocked = sendDieToGrowth(shark, cDie);
+            extraMsg = unlocked !== null ? ` Desbloqueou ${GROWTH_DEFS[unlocked].name}!` : ' Corrente enviada ao Crescimento.';
+          }
+          hostState.lastEvent = `Tubarão nadou para ${ZONES[target].name}.${extraMsg}`;
+          broadcastFX('swim', {});
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_STORE_ENERGY') {
+          const dieIdx = shark.rolled.findIndex(d => d.uid === action.dieUid);
+          if (dieIdx === -1) return { ok: false, error: 'Dado não encontrado.' };
+          const [die] = shark.rolled.splice(dieIdx, 1);
+          shark.energy += die.value;
+          shark.bag.push({ uid: die.uid, color: die.color });
+          hostState.lastEvent = `Tubarão armazenou +${die.value} de Energia (Total: ${shark.energy}).`;
+          broadcastFX('swap', {});
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_SEARCH') {
+          if (shark.trappedThisTurn) return { ok: false, error: 'Preso na armadilha: não pode buscar ou atacar neste turno.' };
+          const dieIdx = shark.rolled.findIndex(d => d.uid === action.dieUid && d.color === 'yellow');
+          const z = action.zone;
+          if (dieIdx === -1) return { ok: false, error: 'Selecione um dado Amarelo.' };
+          const canAdj = shark.growthTiles[2].unlocked && ORTHO_ADJ[shark.pos].includes(z);
+          if (z !== shark.pos && !canAdj) return { ok: false, error: 'Zona fora do alcance de busca.' };
+
+          const die = shark.rolled[dieIdx];
+          const eff = die.value + (shark.growthTiles[3].unlocked ? 1 : 0);
+          if (eff < ZONES[z].threshold) return { ok: false, error: `Valor ${eff} menor que visibilidade ${ZONES[z].threshold}+.` };
+
+          shark.rolled.splice(dieIdx, 1);
+          g.stats.searches++;
+          const unlocked = sendDieToGrowth(shark, die);
+          const block = g.blocks[z];
+          block.revealed = true;
+
+          if (block.type === 'trap') {
+            shark.trappedThisTurn = true;
+            const hungerDie = pullOneDieForHunger(shark, null);
+            hostState.lastEvent = '🪤 ARMADILHA! O Tubarão caiu na armadilha e perdeu 1 dado para a Fome!';
+            broadcastFX('trap', {});
+            if (addHungerDie(hostState, hungerDie)) {
+              broadcastFX('victory', { winner: 'octopus' });
+            }
+            return { ok: true };
+          }
+
+          const typeLabel = block.type === 'octopus' ? 'POLVO ENCONTRADO!' : block.type === 'food' ? 'Comida' : 'Concha';
+          const gMsg = unlocked !== null ? ` Crescimento desbloqueado: ${GROWTH_DEFS[unlocked].name}!` : '';
+          hostState.lastEvent = `Busca revelou ${typeLabel} em ${ZONES[z].name}.${gMsg}`;
+          broadcastFX('search', {});
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_STRIKE') {
+          if (shark.trappedThisTurn) return { ok: false, error: 'Preso na armadilha neste turno!' };
+          const dieIdx = shark.rolled.findIndex(d => d.uid === action.dieUid && d.color === 'red');
+          const z = shark.pos;
+          if (dieIdx === -1) return { ok: false, error: 'Selecione um dado Vermelho.' };
+          const die = shark.rolled[dieIdx];
+          const eff = die.value + (shark.growthTiles[3].unlocked ? 1 : 0);
+          if (eff < ZONES[z].threshold) return { ok: false, error: `Valor ${eff} menor que visibilidade ${ZONES[z].threshold}+.` };
+
+          shark.rolled.splice(dieIdx, 1);
+          g.stats.strikes++;
+          const block = g.blocks[z];
+
+          if (block.type === 'octopus') {
+            block.revealed = true;
+            g.confrontation.octopusChoice = null;
+            g.confrontation.sharkChoice = null;
+            g.confrontation.revealed = false;
+            g.confrontation.outcome = null;
+            g.confrontation.pendingStrikeDie = { uid: die.uid, color: 'red' };
+            hostState.phase = 'confrontation';
+            hostState.lastEvent = '⚔️ ATAQUE CERTEIRO! O Tubarão encontrou o Polvo — Confronto iniciado!';
+            resetTurnTimerHost();
+            broadcastFX('confrontation', {});
+            return { ok: true };
+          }
+
+          block.revealed = true;
+          if (block.type === 'trap') {
+            shark.trappedThisTurn = true;
+            hostState.lastEvent = '🪤 Ataque acertou uma Armadilha! Dado Vermelho foi para a Fome.';
+            broadcastFX('trap', {});
+          } else {
+            hostState.lastEvent = `Ataque em vão! Era apenas ${block.type === 'food' ? 'Comida' : 'Concha'}. Dado foi para a Fome.`;
+            broadcastFX('search', {});
+          }
+          if (addHungerDie(hostState, { uid: die.uid, color: 'red' })) {
+            broadcastFX('victory', { winner: 'octopus' });
+          }
+          return { ok: true };
+        }
+
+        if (action.type === 'SHARK_BUY_CARD') {
+          const mIdx = shark.market.findIndex(c => c.id === action.cardId);
+          if (mIdx === -1) return { ok: false, error: 'Carta não está no mercado.' };
+          const card = shark.market[mIdx];
+          if (shark.energy < card.cost) return { ok: false, error: 'Energia insuficiente.' };
+
+          shark.energy -= card.cost;
+          shark.market.splice(mIdx, 1);
+          if (shark.marketDeck.length > 0) shark.market.push(shark.marketDeck.shift());
+
+          const addSupplyDie = (color, qty) => {
+            for (let i = 0; i < qty; i++) {
+              if (shark.supply[color] > 0) {
+                shark.supply[color]--;
+                shark.bag.push({ uid: nextEntityId('d'), color });
+              }
+            }
+          };
+
+          if (card.id === 'red_frenzy') addSupplyDie('red', 1);
+          else if (card.id === 'amber_eye') addSupplyDie('yellow', 1);
+          else if (card.id === 'twin_stream') addSupplyDie('blue', 2);
+          else if (card.id === 'deep_charge') { addSupplyDie('red', 1); drawSharkDice(shark, 1); }
+          else if (card.id === 'kelp_scan') { addSupplyDie('yellow', 1); addSupplyDie('blue', 1); }
+          else if (card.id === 'tide_rush') { addSupplyDie('blue', 1); shark.hasMoved = false; }
+          else if (card.id === 'surge_swim') { shark.hasMoved = false; }
+          else if (card.id === 'blood_reroll') {
+            shark.rolled.forEach(d => { d.value = Math.floor(Math.random() * 6) + 1; });
+          }
+          else if (card.id === 'apex_instinct') {
+            addSupplyDie('red', 1);
+            shark.rolled.forEach(d => { d.value = Math.floor(Math.random() * 6) + 1; });
+          }
+          else if (card.id === 'predator_focus') { drawSharkDice(shark, 1); }
+          else if (card.id === 'abyss_dive') { g.blocks[shark.pos].revealed = true; }
+          else if (card.id === 'sonar_sweep') {
+            const tgt = action.zone !== undefined && ORTHO_ADJ[shark.pos].includes(action.zone)
+              ? action.zone
+              : (ORTHO_ADJ[shark.pos].find(z => !g.blocks[z].revealed) ?? ORTHO_ADJ[shark.pos][0]);
+            if (tgt !== undefined) g.blocks[tgt].revealed = true;
+          }
+
+          // Regra oficial: gastar energia no mercado move 1 dado para a Trilha de Fome
+          const hungerDie = pullOneDieForHunger(shark, null);
+          hostState.lastEvent = `Tubarão comprou "${card.name}" e 1 dado foi para a Trilha de Fome.`;
+          broadcastFX('diceRoll', {});
+          if (addHungerDie(hostState, hungerDie)) {
+            broadcastFX('victory', { winner: 'octopus' });
+          }
+          return { ok: true };
+        }
+      }
+
+      return { ok: false, error: 'Ação não reconhecida.' };
+    }
+
+    // ==================== SANITIZAÇÃO DE ESTADO (PRIVACIDADE) ====================
+    function sanitizeStateForRole(state, viewerRole, viewerClientId) {
+      const base = {
+        roomCode: state.roomCode,
+        phase: state.phase,
+        timerSetting: state.timerSetting,
+        turnDeadline: state.turnDeadline,
+        serverNow: Date.now(),
+        players: state.players.map(p => ({
+          clientId: p.clientId,
+          nickname: p.nickname,
+          avatar: p.avatar,
+          role: p.role,
+          isHost: p.isHost,
+          connected: p.connected
+        })),
+        winner: state.winner,
+        winReason: state.winReason,
+        lastEvent: state.lastEvent,
+        lastAgitatedZones: state.lastAgitatedZones,
+        agitationId: state.agitationId,
+        viewerRole,
+        viewerClientId
+      };
+
+      if (!state.game) {
+        base.game = null;
+        return base;
+      }
+
+      const g = state.game;
+      const showAllBlocks = viewerRole === 'octopus' || state.phase === 'gameover';
+
+      base.game = {
+        round: g.round,
+        turn: g.turn,
+        stats: g.stats,
+        blocks: g.blocks.map(b => ({
+          zone: b.zone,
+          revealed: b.revealed,
+          type: (b.revealed || showAllBlocks) ? b.type : 'hidden'
+        })),
+        currents: g.currents.map(c => c ? { uid: c.uid, color: c.color, value: c.value } : null),
+        octopus: {
+          handCount: g.octopus.hand.length,
+          deckCount: g.octopus.deck.length,
+          discardCount: g.octopus.discard.length,
+          handLimit: g.octopus.handLimit,
+          actionsLeft: g.octopus.actionsLeft,
+          learnedEatThisTurn: g.octopus.learnedEatThisTurn,
+          foodEaten: g.octopus.foodEaten,
+          foodOnBoardCount: g.blocks.filter(b => b.type === 'food').length,
+          market: g.octopus.market,
+          hand: viewerRole === 'octopus' ? g.octopus.hand : null
+        },
+        shark: {
+          pos: g.shark.pos,
+          bagCounts: {
+            blue: g.shark.bag.filter(d => d.color === 'blue').length,
+            yellow: g.shark.bag.filter(d => d.color === 'yellow').length,
+            red: g.shark.bag.filter(d => d.color === 'red').length,
+            total: g.shark.bag.length
+          },
+          supply: g.shark.supply,
+          rolled: g.shark.rolled,
+          energy: g.shark.energy,
+          hungerTrack: g.shark.hungerTrack,
+          growthTiles: g.shark.growthTiles,
+          hasMoved: g.shark.hasMoved,
+          rerollUsed: g.shark.rerollUsed,
+          trappedThisTurn: g.shark.trappedThisTurn,
+          market: g.shark.market,
+          marketDeckCount: g.shark.marketDeck.length
+        },
+        confrontation: {
+          availableCards: g.confrontation.availableCards,
+          revealed: g.confrontation.revealed,
+          outcome: g.confrontation.outcome,
+          octopusPicked: !!g.confrontation.octopusChoice,
+          sharkPicked: !!g.confrontation.sharkChoice,
+          octopusChoice: g.confrontation.revealed
+            ? g.confrontation.octopusChoice
+            : (viewerRole === 'octopus' ? g.confrontation.octopusChoice : null),
+          sharkChoice: g.confrontation.revealed
+            ? g.confrontation.sharkChoice
+            : (viewerRole === 'shark' ? g.confrontation.sharkChoice : null)
+        }
+      };
+
+      return base;
+    }
+
+    // ==================== REDE PEERJS (HOST & CLIENTE + RECONEXÃO) ====================
+    const Net = {
+      mode: null, // 'host' | 'client'
+      peer: null,
+      roomCode: '',
+      hostConn: null,
+      clientConns: new Map(), // peerId -> { conn, clientId }
+      reconnectAttempts: 0,
+      reconnectTimer: null,
+      pingInterval: null,
+      clockOffset: 0
+    };
+
+    function broadcastState() {
+      if (Net.mode !== 'host' || !hostState) return;
+      // Atualiza visão local do Host
+      const hostPlayer = hostState.players.find(p => p.isHost);
+      if (hostPlayer) {
+        applySyncedState(sanitizeStateForRole(hostState, hostPlayer.role, hostPlayer.clientId));
+      }
+      // Envia visão sanitizada para cada cliente conectado
+      for (const [, entry] of Net.clientConns.entries()) {
+        if (entry.conn && entry.conn.open && entry.clientId) {
+          const p = hostState.players.find(pl => pl.clientId === entry.clientId);
+          const role = p ? p.role : 'spectator';
+          entry.conn.send({
+            type: 'STATE_SYNC',
+            state: sanitizeStateForRole(hostState, role, entry.clientId)
+          });
+        }
+      }
+    }
+
+    function broadcastFX(fx, payload = {}) {
+      if (Net.mode !== 'host') return;
+      handleFXEvent(fx, payload);
+      for (const [, entry] of Net.clientConns.entries()) {
+        if (entry.conn && entry.conn.open) {
+          entry.conn.send({ type: 'EVENT_FX', fx, payload });
+        }
+      }
+    }
+
+    function startHostTimerLoop() {
+      if (hostTimerInterval) clearInterval(hostTimerInterval);
+      hostTimerInterval = setInterval(() => {
+        if (Net.mode !== 'host' || !hostState || !hostState.turnDeadline) return;
+        if (Date.now() < hostState.turnDeadline) return;
+
+        if (hostState.phase === 'playing' && hostState.game) {
+          if (hostState.game.turn === 'octopus') {
+            hostState.lastEvent = '⏱️ Tempo esgotado! Turno do Polvo encerrado.';
+            endOctopusTurn(hostState);
+          } else {
+            hostState.lastEvent = '⏱️ Tempo esgotado! Turno do Tubarão encerrado.';
+            endSharkTurn(hostState);
+          }
+          broadcastState();
+        } else if (hostState.phase === 'confrontation' && hostState.game) {
+          const cf = hostState.game.confrontation;
+          const rnd = () => cf.availableCards[Math.floor(Math.random() * cf.availableCards.length)];
+          if (!cf.octopusChoice) cf.octopusChoice = rnd();
+          if (!cf.sharkChoice) cf.sharkChoice = rnd();
+          resolveConfrontationIfReady(hostState);
+          broadcastState();
+        }
+      }, 1000);
+    }
+
+    function createRoomAsHost() {
+      cleanupNetwork();
+      const code = genRoomCode();
+      Net.mode = 'host';
+      Net.roomCode = code;
+      localStorage.setItem('kelp_last_room', code);
+      setHomeStatus('Abrindo sala P2P...');
+
+      const peer = new Peer(PEER_PREFIX + code, { config: ICE_CONFIG });
+      Net.peer = peer;
+
+      peer.on('open', () => {
+        hostState = createInitialLobbyState(code, {
+          clientId: LocalProfile.clientId,
+          nickname: LocalProfile.nickname,
+          avatar: LocalProfile.avatar
+        });
+        startHostTimerLoop();
+        broadcastState();
+        showScreen('lobby');
+        setHomeStatus('');
+        SoundFX.turnStart();
+      });
+
+      peer.on('connection', (conn) => {
+        Net.clientConns.set(conn.peer, { conn, clientId: null });
+
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'PING') {
+            conn.send({ type: 'PONG', serverNow: Date.now() });
+            return;
+          }
+          if (msg.type === 'HELLO') {
+            const cid = msg.clientId;
+            Net.clientConns.set(conn.peer, { conn, clientId: cid });
+            let existing = hostState.players.find(p => p.clientId === cid);
+            if (existing) {
+              existing.connected = true;
+              existing.nickname = (msg.nickname || existing.nickname).slice(0, 16);
+              existing.avatar = msg.avatar || existing.avatar;
+            } else {
+              const hasOcto = hostState.players.some(p => p.role === 'octopus');
+              const hasShark = hostState.players.some(p => p.role === 'shark');
+              let role = 'spectator';
+              if (!hasOcto) role = 'octopus';
+              else if (!hasShark) role = 'shark';
+              hostState.players.push({
+                clientId: cid,
+                nickname: (msg.nickname || 'Visitante').slice(0, 16),
+                avatar: msg.avatar || AVATARS[1],
+                role,
+                isHost: false,
+                connected: true
+              });
+            }
+            broadcastState();
+            return;
+          }
+          if (msg.type === 'REACTION') {
+            const p = hostState.players.find(pl => pl.clientId === msg.clientId);
+            if (p && REACTIONS.includes(msg.emoji)) {
+              broadcastFX('reaction', { emoji: msg.emoji, sender: p.nickname });
+            }
+            return;
+          }
+          if (msg.type === 'ACTION') {
+            const entry = Net.clientConns.get(conn.peer);
+            const res = processHostAction(entry?.clientId || msg.clientId, msg.action);
+            if (!res.ok) {
+              conn.send({ type: 'ERROR_TOAST', message: res.error });
+            } else {
+              broadcastState();
+            }
+          }
+        });
+
+        conn.on('close', () => {
+          const entry = Net.clientConns.get(conn.peer);
+          if (entry && entry.clientId && hostState) {
+            const p = hostState.players.find(pl => pl.clientId === entry.clientId);
+            if (p) {
+              p.connected = false;
+              broadcastState();
+            }
+          }
+          Net.clientConns.delete(conn.peer);
+        });
+      });
+
+      peer.on('disconnected', () => {
+        if (Net.peer && !Net.peer.destroyed) {
+          try { Net.peer.reconnect(); } catch (_) {}
+        }
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          createRoomAsHost();
+        } else {
+          showToast('Erro de conexão: ' + (err.message || err.type), 'error');
+          setHomeStatus('Falha ao criar sala. Tente novamente.');
+        }
+      });
+    }
+
+    function joinRoomAsClient(code, isReconnect = false) {
+      const cleanCode = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      if (cleanCode.length !== 4) {
+        showToast('Digite um código de 4 caracteres.', 'error');
+        return;
+      }
+
+      if (!isReconnect) cleanupNetwork();
+      Net.mode = 'client';
+      Net.roomCode = cleanCode;
+      localStorage.setItem('kelp_last_room', cleanCode);
+      setHomeStatus(isReconnect ? 'Reconectando à sala...' : `Conectando na sala ${cleanCode}...`);
+
+      if (!Net.peer || Net.peer.destroyed) {
+        Net.peer = new Peer(undefined, { config: ICE_CONFIG });
+        Net.peer.on('open', () => connectToHost(cleanCode));
+        Net.peer.on('disconnected', () => {
+          if (Net.peer && !Net.peer.destroyed) {
+            try { Net.peer.reconnect(); } catch (_) {}
+          }
+        });
+        Net.peer.on('error', (err) => {
+          if (err.type === 'peer-unavailable') {
+            setHomeStatus('Sala não encontrada ou encerrada.');
+            showToast('Sala não encontrada.', 'error');
+            scheduleReconnect();
+          } else {
+            showToast('Oscilação na rede. Tentando reconectar...', 'warn');
+            scheduleReconnect();
+          }
+        });
+      } else {
+        connectToHost(cleanCode);
+      }
+    }
+
+    function connectToHost(code) {
+      if (!Net.peer || Net.peer.destroyed) return;
+      if (Net.hostConn) {
+        try { Net.hostConn.close(); } catch (_) {}
+      }
+      const conn = Net.peer.connect(PEER_PREFIX + code, { reliable: true });
+      Net.hostConn = conn;
+
+      conn.on('open', () => {
+        Net.reconnectAttempts = 0;
+        clearTimeout(Net.reconnectTimer);
+        conn.send({
+          type: 'HELLO',
+          clientId: LocalProfile.clientId,
+          nickname: LocalProfile.nickname,
+          avatar: LocalProfile.avatar
+        });
+        if (Net.pingInterval) clearInterval(Net.pingInterval);
+        Net.pingInterval = setInterval(() => {
+          if (conn.open) conn.send({ type: 'PING' });
+        }, 5000);
+        setHomeStatus('');
+      });
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'PONG' && msg.serverNow) {
+          Net.clockOffset = msg.serverNow - Date.now();
+        } else if (msg.type === 'STATE_SYNC') {
+          applySyncedState(msg.state);
+        } else if (msg.type === 'EVENT_FX') {
+          handleFXEvent(msg.fx, msg.payload || {});
+        } else if (msg.type === 'ERROR_TOAST') {
+          showToast(msg.message, 'error');
+        }
+      });
+
+      conn.on('close', () => {
+        showToast('Conexão perdida. Reconectando automaticamente...', 'warn');
+        scheduleReconnect();
+      });
+    }
+
+    function scheduleReconnect() {
+      if (Net.mode !== 'client' || !Net.roomCode) return;
+      clearTimeout(Net.reconnectTimer);
+      const delays = [1500, 3000, 5000];
+      const wait = delays[Math.min(Net.reconnectAttempts, delays.length - 1)];
+      Net.reconnectAttempts++;
+      Net.reconnectTimer = setTimeout(() => {
+        if (Net.mode === 'client' && Net.roomCode) {
+          joinRoomAsClient(Net.roomCode, true);
+        }
+      }, wait);
+    }
+
+    function cleanupNetwork() {
+      clearTimeout(Net.reconnectTimer);
+      clearInterval(Net.pingInterval);
+      clearInterval(hostTimerInterval);
+      Net.clientConns.clear();
+      if (Net.hostConn) { try { Net.hostConn.close(); } catch (_) {} Net.hostConn = null; }
+      if (Net.peer) { try { Net.peer.destroy(); } catch (_) {} Net.peer = null; }
+      Net.mode = null;
+      hostState = null;
+      viewState = null;
+    }
+
+    function sendAction(action) {
+      if (Net.mode === 'host') {
+        const res = processHostAction(LocalProfile.clientId, action);
+        if (!res.ok) showToast(res.error, 'error');
+        else broadcastState();
+      } else if (Net.mode === 'client' && Net.hostConn && Net.hostConn.open) {
+        Net.hostConn.send({ type: 'ACTION', clientId: LocalProfile.clientId, action });
+      } else {
+        showToast('Reconectando ao anfitrião...', 'warn');
+      }
+    }
+
+    function sendReaction(emoji) {
+      if (Net.mode === 'host') {
+        broadcastFX('reaction', { emoji, sender: LocalProfile.nickname });
+      } else if (Net.mode === 'client' && Net.hostConn && Net.hostConn.open) {
+        Net.hostConn.send({ type: 'REACTION', clientId: LocalProfile.clientId, emoji });
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (Net.mode === 'client' && (!Net.hostConn || !Net.hostConn.open)) {
+          joinRoomAsClient(Net.roomCode, true);
+        } else if (Net.mode === 'host' && Net.peer && Net.peer.disconnected) {
+          try { Net.peer.reconnect(); } catch (_) {}
+        }
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (Net.mode === 'client' && (!Net.hostConn || !Net.hostConn.open)) {
+        joinRoomAsClient(Net.roomCode, true);
+      }
+    });
+
+    // ==================== ESTADO DE UI & INTERAÇÃO LOCAL ====================
+    let viewState = null;
+    let currentScreen = 'home';
+    let lastPlayedAgitationId = 0;
+
+    // Estado de seleção local (cartas/dados/modos)
+    const UI = {
+      selectedCardUid: null,
+      discardHideMode: false,
+      selectedTargets: [],
+      agilePairs: [],
+      selectedDieUid: null,
+      swimMode: false,
+      sonarPendingCardId: null,
+      marketOpen: false
+    };
+
+    function clearSelection() {
+      UI.selectedCardUid = null;
+      UI.discardHideMode = false;
+      UI.selectedTargets = [];
+      UI.agilePairs = [];
+      UI.selectedDieUid = null;
+      UI.swimMode = false;
+      UI.sonarPendingCardId = null;
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    function showScreen(name) {
+      currentScreen = name;
+      ['home', 'lobby', 'game', 'gameover'].forEach(s => {
+        const el = $('screen-' + s);
+        if (el) el.classList.toggle('hidden', s !== name);
+      });
+    }
+
+    function setHomeStatus(text) {
+      const el = $('home-status');
+      if (el) el.textContent = text || '';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = $('toast-container');
+      const div = document.createElement('div');
+      const styles = type === 'error'
+        ? 'bg-rose-950/95 border-rose-400/70 text-rose-100'
+        : type === 'warn'
+          ? 'bg-amber-950/95 border-amber-400/70 text-amber-100'
+          : 'bg-teal-950/95 border-teal-400/70 text-teal-100';
+      div.className = `px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 ${styles}`;
+      div.textContent = message;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(-6px)';
+        setTimeout(() => div.remove(), 300);
+      }, 2600);
+    }
+
+    function spawnFloatingReaction(emoji, sender) {
+      const layer = $('floating-reactions');
+      const el = document.createElement('div');
+      const offset = (Math.random() * 140) - 70;
+      el.className = 'reaction-bubble flex flex-col items-center drop-shadow-lg';
+      el.style.transform = `translateX(${offset}px)`;
+      el.innerHTML = `<span class="text-3xl">${emoji}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-950/80 text-teal-200 border border-teal-500/30">${escapeHtml(sender || '')}</span>`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 2350);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function updateMuteIcons() {
+      const icon = SoundFX.isMuted() ? '🔇' : '🔊';
+      ['btn-mute-home', 'btn-mute-lobby', 'btn-mute-game'].forEach(id => {
+        const el = $(id);
+        if (el) el.textContent = icon;
+      });
+    }
+
+    function handleFXEvent(fx, payload) {
+      if (fx === 'diceRoll') { SoundFX.diceRoll(); haptic(25); }
+      else if (fx === 'swim') { SoundFX.swim(); haptic(18); }
+      else if (fx === 'swap') { SoundFX.swap(); haptic(15); }
+      else if (fx === 'search') { SoundFX.search(); haptic(22); }
+      else if (fx === 'eat') { SoundFX.eat(); haptic([30, 30, 45]); }
+      else if (fx === 'trap') { SoundFX.trap(); haptic([60, 40, 80]); }
+      else if (fx === 'confrontation') { SoundFX.confrontation(); haptic([50, 30, 70]); }
+      else if (fx === 'turnStart') {
+        SoundFX.turnStart();
+        if (viewState && payload.turn === viewState.viewerRole) haptic([35, 30, 35]);
+      }
+      else if (fx === 'victory') {
+        if (viewState && payload.winner === viewState.viewerRole) {
+          SoundFX.victory();
+          haptic([50, 40, 50, 40, 90]);
+        } else {
+          SoundFX.defeat();
+          haptic(80);
+        }
+      }
+      else if (fx === 'reaction') {
+        SoundFX.reaction();
+        spawnFloatingReaction(payload.emoji, payload.sender);
+      }
+    }
+
+    function applySyncedState(state) {
+      const prevTurn = viewState?.game?.turn;
+      const prevPhase = viewState?.phase;
+      viewState = state;
+      if (state.serverNow) Net.clockOffset = state.serverNow - Date.now();
+
+      // Limpa seleções se o turno ou fase mudou
+      if (prevTurn !== state.game?.turn || prevPhase !== state.phase) {
+        clearSelection();
+        UI.marketOpen = false;
+        $('modal-market').classList.add('hidden');
+      }
+
+      if (state.phase === 'lobby') {
+        showScreen('lobby');
+        renderLobby();
+      } else if (state.phase === 'playing' || state.phase === 'confrontation') {
+        showScreen('game');
+        renderGame();
+      } else if (state.phase === 'gameover') {
+        $('modal-confrontation').classList.add('hidden');
+        $('modal-market').classList.add('hidden');
+        showScreen('gameover');
+        renderGameOver();
+      }
+    }
+
+    // ==================== RENDER: LOBBY ====================
+    function renderLobby() {
+      if (!viewState) return;
+      const isHost = viewState.players.find(p => p.clientId === viewState.viewerClientId)?.isHost;
+      $('lobby-room-code').textContent = viewState.roomCode;
+      const activeCount = viewState.players.filter(p => p.role === 'octopus' || p.role === 'shark').length;
+      $('lobby-player-count').textContent = `${activeCount}/2 jogadores`;
+
+      const roleText = viewState.viewerRole === 'octopus' ? '🐙 Você é o Polvo'
+        : viewState.viewerRole === 'shark' ? '🦈 Você é o Tubarão' : '👁️ Espectador';
+      $('lobby-role-badge').textContent = roleText;
+
+      const list = $('lobby-players-list');
+      list.innerHTML = viewState.players.map(p => {
+        const rBadge = p.role === 'octopus'
+          ? '<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">🐙 Polvo</span>'
+          : p.role === 'shark'
+            ? '<span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[11px] font-black">🦈 Tubarão</span>'
+            : '<span class="px-2 py-0.5 rounded-md bg-slate-700 text-slate-300 text-[11px] font-bold">👁️ Espectador</span>';
+        const connBadge = p.connected
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>'
+          : '<span class="text-[10px] text-amber-300 font-bold">Reconectando...</span>';
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/75 border border-slate-800">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl">${escapeHtml(p.avatar)}</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white truncate">${escapeHtml(p.nickname)} ${p.isHost ? '<span class="text-amber-300 text-[10px]">★ Anfitrião</span>' : ''}</p>
+                <div class="flex items-center gap-1.5 mt-0.5">${connBadge}</div>
+              </div>
+            </div>
+            ${rBadge}
+          </div>
+        `;
+      }).join('');
+
+      $('lobby-host-controls').classList.toggle('hidden', !isHost);
+      $('lobby-guest-wait').classList.toggle('hidden', isHost);
+      $('btn-start-game').classList.toggle('hidden', !isHost);
+      $('btn-start-game').disabled = activeCount < 2;
+      $('btn-start-game').textContent = activeCount < 2
+        ? 'Aguardando o 2º Jogador...'
+        : '🚀 Iniciar Partida';
+
+      document.querySelectorAll('.timer-opt').forEach(btn => {
+        const val = Number(btn.dataset.timer);
+        const active = viewState.timerSetting === val;
+        btn.className = `timer-opt touch-btn px-2.5 rounded-lg text-[11px] font-bold border transition ${
+          active ? 'bg-teal-500 border-teal-300 text-slate-950' : 'bg-slate-800 border-slate-700 text-slate-300'
+        }`;
+      });
+    }
+
+    // ==================== RENDER: PARTIDA ====================
+    function renderGame() {
+      if (!viewState || !viewState.game) return;
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const isMyTurn = viewState.phase === 'playing' && g.turn === role;
+
+      // Top HUD
+      $('hud-my-role-icon').textContent = role === 'octopus' ? '🐙' : role === 'shark' ? '🦈' : '👁️';
+      const turnBadge = $('hud-turn-badge');
+      if (viewState.phase === 'confrontation') {
+        turnBadge.textContent = '⚔️ CONFRONTO!';
+        turnBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-500 text-white animate-pulse';
+      } else if (isMyTurn) {
+        turnBadge.textContent = 'Sua Vez!';
+        turnBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-400 text-slate-950 animate-pulse';
+      } else {
+        turnBadge.textContent = g.turn === 'octopus' ? 'Vez do Polvo 🐙' : 'Vez do Tubarão 🦈';
+        turnBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-800 text-slate-300';
+      }
+
+      const oppRole = role === 'octopus' ? 'shark' : 'octopus';
+      const opp = viewState.players.find(p => p.role === oppRole);
+      const oppConn = opp ? (opp.connected ? 'Online' : 'Reconectando...') : 'Sem adversário';
+      $('hud-opponent-status').textContent = `Ronda ${g.round} • ${opp ? opp.nickname : 'Rival'}: ${oppConn}`;
+
+      $('hud-food-count').textContent = `🍤${g.octopus.foodEaten}/4`;
+      $('hud-hunger-count').textContent = `🩸${g.shark.hungerTrack.length}/7`;
+
+      $('game-event-banner').textContent = viewState.lastEvent || '';
+
+      renderSubHud();
+      renderBoard();
+      renderDock();
+
+      if (viewState.phase === 'confrontation') {
+        renderConfrontationModal();
+      } else {
+        $('modal-confrontation').classList.add('hidden');
+      }
+
+      if (UI.marketOpen) renderMarketModal();
+    }
+
+    function renderSubHud() {
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const el = $('game-subhud');
+
+      if (role === 'shark') {
+        const growthDots = g.shark.growthTiles.map(t => {
+          const cls = t.unlocked
+            ? 'bg-cyan-400 border-cyan-200 text-slate-950'
+            : t.dice.length === 1
+              ? 'bg-cyan-900/80 border-cyan-400/70 text-cyan-200'
+              : 'bg-slate-800 border-slate-700 text-slate-400';
+          return `<span class="w-5 h-5 rounded-md border flex items-center justify-center text-[10px] font-black ${cls}">${t.unlocked ? '✓' : t.dice.length}</span>`;
+        }).join('');
+
+        el.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 font-black text-amber-200">⚡ ${g.shark.energy}</span>
+            <button id="btn-sub-growth" type="button" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 border border-cyan-500/30 active:scale-95">
+              <span class="text-[10px] font-bold text-cyan-200 mr-0.5">Evolução</span>
+              ${growthDots}
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-bold text-slate-300">Bolsa: 🔵${g.shark.bagCounts.blue} 🟡${g.shark.bagCounts.yellow} 🔴${g.shark.bagCounts.red}</span>
+            <button id="btn-sub-market" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-[11px] font-black text-cyan-200 active:scale-95">
+              🛒 Mercado
+            </button>
+          </div>
+        `;
+      } else {
+        const activeFoods = g.octopus.foodOnBoardCount;
+        el.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-1 rounded-lg bg-teal-500/20 border border-teal-400/40 font-black text-teal-200">🃏 Mão ${g.octopus.handCount}/${g.octopus.handLimit}</span>
+            <span class="text-[10px] font-bold text-slate-300">Deck ${g.octopus.deckCount} • Desc ${g.octopus.discardCount}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-1 rounded-lg bg-emerald-900/60 border border-emerald-500/30 text-[10px] font-bold text-emerald-200">🍤 Mesa: ${activeFoods}</span>
+            <button id="btn-sub-market" type="button" class="px-2.5 py-1 rounded-lg bg-teal-500/20 border border-teal-400/50 text-[11px] font-black text-teal-200 active:scale-95">
+              📘 Mercado
+            </button>
+          </div>
+        `;
+      }
+
+      const marketBtn = $('btn-sub-market');
+      if (marketBtn) marketBtn.onclick = () => { SoundFX.click(); openMarketModal(false); };
+      const growthBtn = $('btn-sub-growth');
+      if (growthBtn) growthBtn.onclick = () => { SoundFX.click(); openGrowthModal(); };
+    }
+
+    function getValidTargetsSet() {
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const set = new Set();
+      let isRedHighlight = false;
+
+      if (viewState.phase !== 'playing' || g.turn !== role) return { set, isRedHighlight };
+
+      if (role === 'octopus') {
+        if (UI.discardHideMode) {
+          if (UI.selectedCardUid) {
+            g.blocks.forEach(b => { if (b.revealed) set.add(b.zone); });
+          }
+          return { set, isRedHighlight };
+        }
+        const card = g.octopus.hand?.find(c => c.uid === UI.selectedCardUid);
+        if (!card) return { set, isRedHighlight };
+        const cid = card.cardId;
+
+        if (cid === 'swap' || cid === 'agile') {
+          if (UI.selectedTargets.length === 0) {
+            for (let i = 0; i < 9; i++) set.add(i);
+          } else {
+            ORTHO_ADJ[UI.selectedTargets[0]].forEach(z => set.add(z));
+          }
+        } else if (cid === 'shuffle' || cid === 'whirlpool') {
+          g.blocks.forEach(b => {
+            if (!b.revealed && !UI.selectedTargets.includes(b.zone)) set.add(b.zone);
+          });
+        } else if (cid === 'hide') {
+          g.blocks.forEach(b => {
+            if (b.revealed && !UI.selectedTargets.includes(b.zone)) set.add(b.zone);
+          });
+        } else if (cid === 'ink_jet') {
+          const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+          for (let i = 0; i < 9; i++) {
+            if (i !== octIdx && manhattanDist(octIdx, i) <= 2) set.add(i);
+          }
+        } else if (cid === 'decoy') {
+          const trapIdx = g.blocks.findIndex(b => b.type === 'trap');
+          g.blocks.forEach(b => {
+            if (!b.revealed && b.zone !== trapIdx) set.add(b.zone);
+          });
+        } else if (cid === 'eat') {
+          const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+          if (octIdx !== -1) {
+            ORTHO_ADJ[octIdx].forEach(z => { if (g.blocks[z].type === 'food') set.add(z); });
+          }
+        }
+      }
+
+      if (role === 'shark') {
+        if (UI.sonarPendingCardId) {
+          ORTHO_ADJ[g.shark.pos].forEach(z => set.add(z));
+          return { set, isRedHighlight };
+        }
+        if (UI.swimMode && !g.shark.hasMoved) {
+          getSharkReachableZonesClient(g).forEach(z => set.add(z));
+          return { set, isRedHighlight };
+        }
+        const die = g.shark.rolled.find(d => d.uid === UI.selectedDieUid);
+        if (die) {
+          const eff = die.value + (g.shark.growthTiles[3].unlocked ? 1 : 0);
+          if (die.color === 'blue') {
+            g.currents.forEach((c, z) => { if (c === null) set.add(z); });
+          } else if (die.color === 'yellow' && !g.shark.trappedThisTurn) {
+            if (eff >= ZONES[g.shark.pos].threshold) set.add(g.shark.pos);
+            if (g.shark.growthTiles[2].unlocked) {
+              ORTHO_ADJ[g.shark.pos].forEach(z => {
+                if (eff >= ZONES[z].threshold) set.add(z);
+              });
+            }
+          } else if (die.color === 'red' && !g.shark.trappedThisTurn) {
+            if (eff >= ZONES[g.shark.pos].threshold) {
+              set.add(g.shark.pos);
+              isRedHighlight = true;
+            }
+          }
+        }
+      }
+
+      return { set, isRedHighlight };
+    }
+
+    function getSharkReachableZonesClient(g) {
+      const start = g.shark.pos;
+      const reachable = new Set(ORTHO_ADJ[start]);
+      const queue = ORTHO_ADJ[start].filter(nb => g.currents[nb] !== null);
+      const seen = new Set(queue);
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const nb of ORTHO_ADJ[curr]) {
+          if (nb !== start) reachable.add(nb);
+          if (g.currents[nb] !== null && !seen.has(nb)) {
+            seen.add(nb);
+            queue.push(nb);
+          }
+        }
+      }
+      reachable.delete(start);
+      return Array.from(reachable);
+    }
+
+    function blockVisualInfo(type) {
+      if (type === 'octopus') return { emoji: '🐙', label: 'Polvo', bg: 'from-emerald-800/90 to-teal-950/95 border-emerald-400/70 text-emerald-100' };
+      if (type === 'trap') return { emoji: '🪤', label: 'Armadilha', bg: 'from-purple-900/90 to-slate-950/95 border-purple-400/70 text-purple-100' };
+      if (type === 'food') return { emoji: '🍤', label: 'Comida', bg: 'from-amber-700/85 to-orange-950/95 border-amber-400/70 text-amber-100' };
+      if (type === 'shell') return { emoji: '🐚', label: 'Concha', bg: 'from-slate-700/85 to-slate-900/95 border-slate-400/60 text-slate-200' };
+      return { emoji: '❓', label: 'Oculto', bg: 'from-teal-950 to-slate-950 border-teal-500/40 text-teal-200' };
+    }
+
+    function renderBoard() {
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const grid = $('board-grid');
+      const { set: validTargets, isRedHighlight } = getValidTargetsSet();
+      const shouldAgitate = viewState.agitationId > lastPlayedAgitationId;
+      if (shouldAgitate) lastPlayedAgitationId = viewState.agitationId;
+
+      grid.innerHTML = g.blocks.map(b => {
+        const z = ZONES[b.zone];
+        const hasShark = g.shark.pos === b.zone;
+        const currentDie = g.currents[b.zone];
+        const isTarget = validTargets.has(b.zone);
+        const isPicked = UI.selectedTargets.includes(b.zone);
+        const agitateCls = shouldAgitate && viewState.lastAgitatedZones.includes(b.zone) ? 'anim-agitate' : '';
+
+        const zoneBadgeStyle = z.kind === 'exposed'
+          ? 'bg-cyan-400/20 text-cyan-200 border-cyan-400/40'
+          : z.kind === 'kelp'
+            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+            : 'bg-slate-700/60 text-slate-200 border-slate-500/50';
+
+        // Bloco estilo Mahjong com flip 3D
+        const vis = blockVisualInfo(b.type);
+        const showSecretPeek = role === 'octopus' && !b.revealed;
+        const isFlipped = b.revealed;
+
+        const highlightCls = isPicked
+          ? 'ring-2 ring-amber-300 border-amber-300'
+          : isTarget
+            ? (isRedHighlight ? 'target-highlight-red' : 'target-highlight')
+            : (hasShark ? 'border-rose-400/80' : 'border-teal-500/30');
+
+        return `
+          <button type="button" data-zone="${b.zone}"
+            class="board-zone relative w-full h-full rounded-2xl border-2 bg-slate-900/65 p-1 flex flex-col justify-between transition active:scale-[0.97] ${highlightCls} ${agitateCls}">
+            <!-- Topo da Zona: Visibilidade + Corrente -->
+            <div class="w-full flex items-center justify-between gap-1 z-10 pointer-events-none">
+              <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-black leading-none ${zoneBadgeStyle}">
+                ${z.label} ${z.threshold}+
+              </span>
+              ${currentDie ? `<span class="px-1.5 py-0.5 rounded-md bg-sky-500 text-white text-[9px] font-black leading-none shadow">🌊${currentDie.value}</span>` : ''}
+            </div>
+
+            <!-- Bloco Central 3D -->
+            <div class="tile-perspective flex-1 w-full my-0.5 pointer-events-none">
+              <div class="tile-inner ${isFlipped ? 'is-flipped' : ''}">
+                <!-- Face Oculta (para cima quando não revelado) -->
+                <div class="tile-face tile-face-back border bg-gradient-to-br from-teal-950 via-slate-900 to-cyan-950 border-teal-400/35 flex flex-col items-center justify-center shadow-inner">
+                  ${showSecretPeek
+                    ? `<span class="text-xl sm:text-2xl opacity-90">${vis.emoji}</span>
+                       <span class="text-[8px] font-bold uppercase tracking-wider text-teal-300/90 mt-0.5">${vis.label} (oculto)</span>`
+                    : `<span class="text-lg text-teal-400/70">🌿</span>
+                       <span class="text-[9px] font-extrabold uppercase tracking-wider text-teal-300/70">Oculto</span>`
+                  }
+                </div>
+                <!-- Face Revelada -->
+                <div class="tile-face tile-face-front border bg-gradient-to-br ${vis.bg} flex flex-col items-center justify-center shadow-md">
+                  <span class="text-xl sm:text-2xl">${vis.emoji}</span>
+                  <span class="text-[9px] font-black uppercase tracking-wider mt-0.5">${vis.label}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Marcador do Tubarão -->
+            ${hasShark ? `
+              <div class="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-full bg-rose-600 border-2 border-white shadow-lg flex items-center justify-center text-base z-20 pointer-events-none">
+                🦈
+              </div>
+            ` : ''}
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.board-zone').forEach(btn => {
+        btn.onclick = () => onZoneTap(Number(btn.dataset.zone));
+      });
+    }
+
+    // ==================== RENDER: DOCK INFERIOR ====================
+    function renderDock() {
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const isMyTurn = viewState.phase === 'playing' && g.turn === role;
+      const prompt = $('dock-prompt');
+      const controls = $('dock-controls');
+      const cancelBtn = $('btn-cancel-action');
+
+      const hasPending = !!(UI.selectedCardUid || UI.discardHideMode || UI.selectedDieUid || UI.swimMode || UI.sonarPendingCardId);
+      cancelBtn.classList.toggle('hidden', !hasPending);
+
+      if (role === 'spectator') {
+        prompt.textContent = 'Modo Espectador — assistindo ao duelo em tempo real.';
+        controls.innerHTML = `<div class="flex-1 flex items-center justify-center text-xs text-slate-400">Turno atual: ${g.turn === 'octopus' ? '🐙 Polvo' : '🦈 Tubarão'}</div>`;
+        return;
+      }
+
+      if (!isMyTurn) {
+        prompt.textContent = role === 'octopus'
+          ? 'Aguarde o Tubarão caçar pelos recifes...'
+          : 'Aguarde o Polvo mover suas peças em segredo...';
+        controls.innerHTML = `
+          <div class="flex-1 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-center gap-2 text-xs font-bold text-slate-300">
+            <span class="animate-pulse text-lg">${g.turn === 'octopus' ? '🐙' : '🦈'}</span>
+            <span>Turno do adversário em andamento</span>
+          </div>
+        `;
+        return;
+      }
+
+      // ---- DOCK DO POLVO ----
+      if (role === 'octopus') {
+        const octo = g.octopus;
+        const anyRevealed = g.blocks.some(b => b.revealed);
+
+        if (UI.discardHideMode) {
+          prompt.textContent = UI.selectedCardUid
+            ? 'Toque em 1 bloco REVELADO no tabuleiro para escondê-lo.'
+            : 'Toque na carta que deseja descartar para esconder 1 bloco.';
+        } else if (UI.selectedCardUid) {
+          const c = octo.hand.find(x => x.uid === UI.selectedCardUid);
+          if (c) {
+            if (c.cardId === 'swap') prompt.textContent = UI.selectedTargets.length ? 'Toque no 2º bloco adjacente.' : 'Toque no 1º bloco para trocar.';
+            else if (c.cardId === 'agile') prompt.textContent = `Troca ${UI.agilePairs.length + 1}/2: toque em 2 blocos adjacentes.`;
+            else if (c.cardId === 'shuffle') prompt.textContent = `Selecione 2 blocos ocultos (${UI.selectedTargets.length}/2).`;
+            else if (c.cardId === 'whirlpool') prompt.textContent = `Selecione 3 blocos ocultos (${UI.selectedTargets.length}/3).`;
+            else if (c.cardId === 'hide') prompt.textContent = `Selecione 1 ou 2 blocos revelados (${UI.selectedTargets.length}/2) e confirme.`;
+            else if (c.cardId === 'ink_jet') prompt.textContent = 'Toque em uma zona a até 2 passos do Polvo.';
+            else if (c.cardId === 'decoy') prompt.textContent = 'Toque em um bloco oculto para trocar com a Armadilha.';
+            else if (c.cardId === 'eat') prompt.textContent = 'Toque na Comida adjacente ao Polvo para devorá-la!';
+          }
+        } else {
+          prompt.textContent = `Sua vez! Ações restantes: ${octo.actionsLeft}/2 • Escolha uma carta.`;
+        }
+
+        const cardsHtml = octo.hand.map(c => {
+          const def = OCTOPUS_CARDS[c.cardId];
+          const selected = UI.selectedCardUid === c.uid;
+          const borderCls = selected
+            ? 'border-cyan-300 bg-teal-900/90 ring-2 ring-cyan-400/60 -translate-y-1'
+            : c.cardId === 'eat'
+              ? 'border-amber-400/70 bg-amber-950/60'
+              : 'border-teal-500/35 bg-slate-900/90';
+
+          return `
+            <button type="button" data-card-uid="${c.uid}"
+              class="octo-card shrink-0 w-[86px] h-[74px] rounded-xl border p-1.5 flex flex-col justify-between text-left transition active:scale-95 ${borderCls}">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-base leading-none">${def.icon}</span>
+                <span class="text-[9px] font-black uppercase text-teal-300/80">${def.kind === 'eat' ? 'WIN' : ''}</span>
+              </div>
+              <div>
+                <p class="text-[11px] font-black text-white leading-tight truncate">${def.name}</p>
+                <p class="text-[9px] text-slate-300/80 leading-tight line-clamp-2">${def.desc}</p>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        const selectedCard = octo.hand.find(x => x.uid === UI.selectedCardUid);
+        const showConfirmMulti = selectedCard && !UI.discardHideMode &&
+          ((selectedCard.cardId === 'hide' && UI.selectedTargets.length >= 1) ||
+           (selectedCard.cardId === 'shuffle' && UI.selectedTargets.length === 2) ||
+           (selectedCard.cardId === 'whirlpool' && UI.selectedTargets.length === 3));
+
+        controls.innerHTML = `
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">${cardsHtml}</div>
+          <div class="flex items-center gap-1.5">
+            ${showConfirmMulti ? `
+              <button id="btn-confirm-octo-multi" type="button" class="touch-btn flex-1 py-2 rounded-xl bg-teal-400 text-slate-950 font-black text-xs active:scale-95">
+                ✓ Confirmar (${UI.selectedTargets.length})
+              </button>
+            ` : `
+              <button id="btn-discard-hide" type="button" ${(!anyRevealed || octo.hand.length === 0) ? 'disabled' : ''}
+                class="touch-btn flex-1 py-2 rounded-xl bg-slate-800 border border-teal-500/40 text-teal-200 font-bold text-[11px] disabled:opacity-40 active:scale-95">
+                ${UI.discardHideMode ? 'Modo Descarte Ativo' : '🫥 Descartar p/ Esconder'}
+              </button>
+            `}
+            <button id="btn-octo-end" type="button" class="touch-btn px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-extrabold text-xs active:scale-95">
+              Passar Vez
+            </button>
+          </div>
+        `;
+
+        controls.querySelectorAll('.octo-card').forEach(btn => {
+          btn.onclick = () => onOctoCardTap(btn.dataset.cardUid);
+        });
+        const btnConfirm = $('btn-confirm-octo-multi');
+        if (btnConfirm) btnConfirm.onclick = submitOctoMultiAction;
+        const btnDH = $('btn-discard-hide');
+        if (btnDH) btnDH.onclick = () => {
+          SoundFX.click();
+          UI.selectedCardUid = null;
+          UI.selectedTargets = [];
+          UI.discardHideMode = !UI.discardHideMode;
+          renderGame();
+        };
+        $('btn-octo-end').onclick = () => { SoundFX.click(); sendAction({ type: 'OCTO_END_TURN' }); };
+        return;
+      }
+
+      // ---- DOCK DO TUBARÃO ----
+      if (role === 'shark') {
+        const shark = g.shark;
+        const selectedDie = shark.rolled.find(d => d.uid === UI.selectedDieUid);
+        const canReroll = shark.growthTiles[0].unlocked && !shark.rerollUsed && !!selectedDie;
+        const canSwim = !shark.hasMoved;
+
+        if (UI.sonarPendingCardId) {
+          prompt.textContent = 'Varredura Sonar: toque em uma zona adjacente para revelar!';
+        } else if (UI.swimMode) {
+          prompt.textContent = 'Toque em uma zona destacada para nadar até lá.';
+        } else if (selectedDie) {
+          if (selectedDie.color === 'blue') prompt.textContent = 'Dado Azul: toque em uma zona vazia para colocar Corrente, ou guarde Energia.';
+          else if (selectedDie.color === 'yellow') prompt.textContent = shark.trappedThisTurn ? 'Preso na armadilha! Guarde o dado como Energia.' : 'Dado Amarelo: toque na zona destacada para Buscar, ou guarde Energia.';
+          else prompt.textContent = shark.trappedThisTurn ? 'Preso na armadilha! Guarde o dado como Energia.' : 'Dado Vermelho: toque na sua zona para ATACAR, ou guarde Energia.';
+        } else {
+          prompt.textContent = shark.trappedThisTurn
+            ? '🪤 Preso na armadilha! Só pode nadar/guardar energia ou encerrar turno.'
+            : 'Selecione um dado rolado ou toque em Nadar para caçar.';
+        }
+
+        const diceHtml = shark.rolled.length > 0
+          ? shark.rolled.map(d => {
+              const badge = dieColorBadge(d.color);
+              const isSel = UI.selectedDieUid === d.uid;
+              const bonus = (d.color !== 'blue' && shark.growthTiles[3].unlocked) ? '+1' : '';
+              return `
+                <button type="button" data-die-uid="${d.uid}"
+                  class="shark-die anim-dice relative w-12 h-12 rounded-xl border-2 ${badge.bg} ${badge.text} ${isSel ? 'ring-2 ring-white border-white scale-105' : badge.border} shadow-md active:scale-95 transition">
+                  ${renderDiePipsHTML(d.value)}
+                  ${bonus ? `<span class="absolute -top-1.5 -right-1.5 px-1 rounded bg-amber-300 text-slate-950 text-[9px] font-black">${bonus}</span>` : ''}
+                </button>
+              `;
+            }).join('')
+          : '<span class="text-xs text-slate-400 font-semibold py-2">Todos os dados desta rodada foram usados.</span>';
+
+        controls.innerHTML = `
+          <div class="flex items-center justify-center gap-2.5 min-h-[52px]">${diceHtml}</div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-shark-swim" type="button" ${!canSwim ? 'disabled' : ''}
+              class="touch-btn flex-1 py-2 rounded-xl font-black text-xs border transition active:scale-95 disabled:opacity-40 ${
+                UI.swimMode ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-sky-900/70 text-sky-100 border-sky-400/50'
+              }">
+              🌊 ${canSwim ? 'Nadar' : 'Já Nadou'}
+            </button>
+            ${selectedDie ? `
+              <button id="btn-shark-energy" type="button" class="touch-btn flex-1 py-2 rounded-xl bg-amber-500/25 border border-amber-400/60 text-amber-200 font-black text-xs active:scale-95">
+                ⚡ Guardar (+${selectedDie.value})
+              </button>
+            ` : ''}
+            ${canReroll ? `
+              <button id="btn-shark-reroll" type="button" class="touch-btn px-2.5 py-2 rounded-xl bg-purple-500/25 border border-purple-400/60 text-purple-200 font-black text-xs active:scale-95">
+                🎲 Re-rolar
+              </button>
+            ` : ''}
+            <button id="btn-shark-end" type="button" class="touch-btn px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-extrabold text-xs active:scale-95">
+              Fim Turno
+            </button>
+          </div>
+        `;
+
+        controls.querySelectorAll('.shark-die').forEach(btn => {
+          btn.onclick = () => {
+            SoundFX.click();
+            UI.swimMode = false;
+            UI.selectedDieUid = UI.selectedDieUid === btn.dataset.dieUid ? null : btn.dataset.dieUid;
+            renderGame();
+          };
+        });
+        $('btn-shark-swim').onclick = () => {
+          SoundFX.click();
+          UI.selectedDieUid = null;
+          UI.swimMode = !UI.swimMode;
+          renderGame();
+        };
+        const energyBtn = $('btn-shark-energy');
+        if (energyBtn && selectedDie) {
+          energyBtn.onclick = () => {
+            SoundFX.click();
+            sendAction({ type: 'SHARK_STORE_ENERGY', dieUid: selectedDie.uid });
+            UI.selectedDieUid = null;
+          };
+        }
+        const rerollBtn = $('btn-shark-reroll');
+        if (rerollBtn && selectedDie) {
+          rerollBtn.onclick = () => {
+            sendAction({ type: 'SHARK_REROLL', dieUid: selectedDie.uid });
+          };
+        }
+        $('btn-shark-end').onclick = () => { SoundFX.click(); sendAction({ type: 'SHARK_END_TURN' }); };
+      }
+    }
+
+    // ==================== INTERAÇÃO COM CARTAS E ZONAS ====================
+    function onOctoCardTap(cardUid) {
+      SoundFX.click();
+      const g = viewState.game;
+      const card = g.octopus.hand.find(c => c.uid === cardUid);
+      if (!card) return;
+
+      if (UI.discardHideMode) {
+        UI.selectedCardUid = cardUid;
+        renderGame();
+        return;
+      }
+
+      if (UI.selectedCardUid === cardUid) {
+        clearSelection();
+        renderGame();
+        return;
+      }
+
+      UI.selectedCardUid = cardUid;
+      UI.selectedTargets = [];
+      UI.agilePairs = [];
+
+      // Cartas imediatas ou que abrem mercado
+      if (card.cardId === 'camouflage' || card.cardId === 'brilliant') {
+        sendAction({ type: 'OCTO_PLAY_CARD', cardUid });
+        clearSelection();
+        return;
+      }
+      if (card.cardId === 'learn') {
+        openMarketModal(true);
+        return;
+      }
+      if (card.cardId === 'eat') {
+        const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+        const adjFoods = ORTHO_ADJ[octIdx].filter(z => g.blocks[z].type === 'food');
+        if (adjFoods.length === 0) {
+          showToast('Posicione o Polvo ao lado de uma Comida primeiro!', 'warn');
+          clearSelection();
+          renderGame();
+          return;
+        }
+        if (adjFoods.length === 1) {
+          sendAction({ type: 'OCTO_PLAY_CARD', cardUid, target: adjFoods[0] });
+          clearSelection();
+          return;
+        }
+      }
+      if (card.cardId === 'hide' && !g.blocks.some(b => b.revealed)) {
+        showToast('Nenhum bloco está revelado no momento.', 'warn');
+        clearSelection();
+        renderGame();
+        return;
+      }
+
+      renderGame();
+    }
+
+    function submitOctoMultiAction() {
+      const cardUid = UI.selectedCardUid;
+      const targets = UI.selectedTargets.slice();
+      clearSelection();
+      sendAction({ type: 'OCTO_PLAY_CARD', cardUid, targets });
+    }
+
+    function onZoneTap(zone) {
+      if (!viewState || viewState.phase !== 'playing') return;
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      if (g.turn !== role) return;
+
+      if (role === 'octopus') {
+        if (UI.discardHideMode && UI.selectedCardUid) {
+          if (!g.blocks[zone].revealed) { showToast('Toque em um bloco revelado.', 'warn'); return; }
+          const uid = UI.selectedCardUid;
+          clearSelection();
+          sendAction({ type: 'OCTO_DISCARD_HIDE', cardUid: uid, zone });
+          return;
+        }
+
+        const card = g.octopus.hand?.find(c => c.uid === UI.selectedCardUid);
+        if (!card) return;
+        const cid = card.cardId;
+
+        if (cid === 'swap') {
+          if (UI.selectedTargets.length === 0) {
+            SoundFX.click();
+            UI.selectedTargets.push(zone);
+            renderGame();
+          } else {
+            const first = UI.selectedTargets[0];
+            if (first === zone) { UI.selectedTargets = []; renderGame(); return; }
+            if (!ORTHO_ADJ[first].includes(zone)) { showToast('Escolha um bloco adjacente!', 'warn'); return; }
+            const uid = card.uid;
+            clearSelection();
+            sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, targets: [first, zone] });
+          }
+        } else if (cid === 'agile') {
+          if (UI.selectedTargets.length === 0) {
+            SoundFX.click();
+            UI.selectedTargets.push(zone);
+            renderGame();
+          } else {
+            const first = UI.selectedTargets[0];
+            if (!ORTHO_ADJ[first].includes(zone)) { showToast('Escolha um bloco adjacente!', 'warn'); return; }
+            UI.agilePairs.push([first, zone]);
+            UI.selectedTargets = [];
+            if (UI.agilePairs.length === 2) {
+              const pairs = UI.agilePairs.slice();
+              const uid = card.uid;
+              clearSelection();
+              sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, pairs });
+            } else {
+              SoundFX.swap();
+              renderGame();
+            }
+          }
+        } else if (cid === 'shuffle' || cid === 'whirlpool') {
+          const max = cid === 'shuffle' ? 2 : 3;
+          if (g.blocks[zone].revealed) { showToast('Escolha apenas blocos ocultos!', 'warn'); return; }
+          if (UI.selectedTargets.includes(zone)) {
+            UI.selectedTargets = UI.selectedTargets.filter(z => z !== zone);
+          } else if (UI.selectedTargets.length < max) {
+            SoundFX.click();
+            UI.selectedTargets.push(zone);
+          }
+          renderGame();
+        } else if (cid === 'hide') {
+          if (!g.blocks[zone].revealed) { showToast('Escolha apenas blocos revelados!', 'warn'); return; }
+          if (UI.selectedTargets.includes(zone)) {
+            UI.selectedTargets = UI.selectedTargets.filter(z => z !== zone);
+          } else if (UI.selectedTargets.length < 2) {
+            SoundFX.click();
+            UI.selectedTargets.push(zone);
+          }
+          renderGame();
+        } else if (cid === 'ink_jet') {
+          const octIdx = g.blocks.findIndex(b => b.type === 'octopus');
+          if (zone === octIdx || manhattanDist(octIdx, zone) > 2) { showToast('Máximo de 2 passos do Polvo!', 'warn'); return; }
+          const uid = card.uid;
+          clearSelection();
+          sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, target: zone });
+        } else if (cid === 'decoy') {
+          const trapIdx = g.blocks.findIndex(b => b.type === 'trap');
+          if (g.blocks[zone].revealed || zone === trapIdx) { showToast('Escolha outro bloco oculto!', 'warn'); return; }
+          const uid = card.uid;
+          clearSelection();
+          sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, target: zone });
+        } else if (cid === 'eat') {
+          const uid = card.uid;
+          clearSelection();
+          sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, target: zone });
+        }
+        return;
+      }
+
+      if (role === 'shark') {
+        if (UI.sonarPendingCardId) {
+          if (!ORTHO_ADJ[g.shark.pos].includes(zone)) { showToast('Escolha uma zona adjacente.', 'warn'); return; }
+          const cId = UI.sonarPendingCardId;
+          clearSelection();
+          sendAction({ type: 'SHARK_BUY_CARD', cardId: cId, zone });
+          return;
+        }
+        if (UI.swimMode) {
+          if (!getSharkReachableZonesClient(g).includes(zone)) { showToast('Zona fora do alcance.', 'warn'); return; }
+          clearSelection();
+          sendAction({ type: 'SHARK_MOVE', zone });
+          return;
+        }
+        const die = g.shark.rolled.find(d => d.uid === UI.selectedDieUid);
+        if (!die) return;
+        if (die.color === 'blue') {
+          if (g.currents[zone] !== null) { showToast('Já existe uma corrente nesta zona.', 'warn'); return; }
+          UI.selectedDieUid = null;
+          sendAction({ type: 'SHARK_PLACE_CURRENT', dieUid: die.uid, zone });
+        } else if (die.color === 'yellow') {
+          UI.selectedDieUid = null;
+          sendAction({ type: 'SHARK_SEARCH', dieUid: die.uid, zone });
+        } else if (die.color === 'red') {
+          if (zone !== g.shark.pos) { showToast('Ataque apenas a zona onde o Tubarão está!', 'warn'); return; }
+          UI.selectedDieUid = null;
+          sendAction({ type: 'SHARK_STRIKE', dieUid: die.uid });
+        }
+      }
+    }
+
+    // ==================== MODAIS: MERCADO, CONFRONTO, CRESCIMENTO ====================
+    function openMarketModal(learnMode = false) {
+      UI.marketOpen = true;
+      UI.learnMode = learnMode;
+      $('modal-market').classList.remove('hidden');
+      renderMarketModal();
+    }
+
+    function renderMarketModal() {
+      if (!viewState || !viewState.game) return;
+      const g = viewState.game;
+      const role = viewState.viewerRole;
+      const body = $('market-body');
+
+      if (role === 'octopus' || (role === 'spectator' && g.turn === 'octopus')) {
+        const m = g.octopus.market;
+        const canBuy = UI.learnMode && role === 'octopus' && g.turn === 'octopus' && UI.selectedCardUid;
+        $('market-title').textContent = '📘 Mercado do Polvo';
+        $('market-subtitle').textContent = canBuy
+          ? 'Escolha 1 carta para adicionar ao seu descarte!'
+          : 'Jogue a carta "Aprender" para adquirir cartas daqui.';
+
+        const eatDisabled = !canBuy || m.eatCount <= 0 || g.octopus.learnedEatThisTurn;
+        const eatHtml = `
+          <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-400/50 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-black text-amber-200">🍤 Comer (${m.eatCount} restantes)</p>
+              <p class="text-[11px] text-slate-300">Adiciona Comer ao descarte e cria 1 Comida oculta na mesa (máx 1/turno).</p>
+            </div>
+            <button type="button" data-buy-octo="eat" ${eatDisabled ? 'disabled' : ''}
+              class="touch-btn px-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs disabled:opacity-35 active:scale-95">
+              ${g.octopus.learnedEatThisTurn ? 'Limite' : 'Pegar'}
+            </button>
+          </div>
+        `;
+
+        const skillsHtml = m.skills.map(id => {
+          const def = OCTOPUS_CARDS[id];
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-950/80 border border-teal-500/30 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-black text-white">${def.icon} ${def.name}</p>
+                <p class="text-[11px] text-slate-300">${def.desc}</p>
+              </div>
+              <button type="button" data-buy-octo="${id}" ${!canBuy ? 'disabled' : ''}
+                class="touch-btn px-3 rounded-xl bg-teal-400 text-slate-950 font-black text-xs disabled:opacity-35 active:scale-95">
+                Pegar
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        body.innerHTML = eatHtml + (skillsHtml || '<p class="text-center text-xs text-slate-400 py-2">Todas as habilidades já foram aprendidas!</p>');
+        body.querySelectorAll('[data-buy-octo]').forEach(btn => {
+          btn.onclick = () => {
+            const buyCardId = btn.dataset.buyOcto;
+            const uid = UI.selectedCardUid;
+            UI.marketOpen = false;
+            UI.learnMode = false;
+            $('modal-market').classList.add('hidden');
+            clearSelection();
+            sendAction({ type: 'OCTO_PLAY_CARD', cardUid: uid, buyCardId });
+          };
+        });
+      } else {
+        const s = g.shark;
+        const canBuy = role === 'shark' && g.turn === 'shark' && viewState.phase === 'playing';
+        $('market-title').textContent = '🦈 Mercado do Tubarão';
+        $('market-subtitle').textContent = `Energia disponível: ⚡ ${s.energy} • Comprar envia 1 dado para a Fome!`;
+
+        body.innerHTML = s.market.map(c => {
+          const affordable = canBuy && s.energy >= c.cost;
+          return `
+            <div class="p-3 rounded-xl bg-slate-950/85 border border-cyan-500/35 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-black text-white">${c.icon} ${c.name} <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300">⚡${c.cost}</span></p>
+                <p class="text-[11px] text-slate-300 mt-0.5">${c.desc}</p>
+              </div>
+              <button type="button" data-buy-shark="${c.id}" ${!affordable ? 'disabled' : ''}
+                class="touch-btn px-3 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs disabled:opacity-35 active:scale-95">
+                Comprar
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        body.querySelectorAll('[data-buy-shark]').forEach(btn => {
+          btn.onclick = () => {
+            const cid = btn.dataset.buyShark;
+            UI.marketOpen = false;
+            $('modal-market').classList.add('hidden');
+            if (cid === 'sonar_sweep') {
+              UI.sonarPendingCardId = cid;
+              renderGame();
+            } else {
+              sendAction({ type: 'SHARK_BUY_CARD', cardId: cid });
+            }
+          };
+        });
+      }
+    }
+
+    function openGrowthModal() {
+      if (!viewState || !viewState.game) return;
+      const s = viewState.game.shark;
+      const body = $('growth-body');
+      const tilesHtml = s.growthTiles.map((t, idx) => {
+        const def = GROWTH_DEFS[idx];
+        return `
+          <div class="p-2.5 rounded-xl border ${t.unlocked ? 'bg-cyan-950/50 border-cyan-400/60' : 'bg-slate-950/80 border-slate-800'} flex items-center justify-between gap-2">
+            <div>
+              <p class="font-black text-white">${def.icon} ${def.name}</p>
+              <p class="text-slate-300 text-[11px]">${def.desc}</p>
+            </div>
+            <span class="px-2 py-1 rounded-lg text-[11px] font-black ${t.unlocked ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-cyan-300'}">
+              ${t.unlocked ? 'ATIVO' : `${t.dice.length}/2`}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const hungerSlots = Array.from({ length: 7 }, (_, i) => {
+        const d = s.hungerTrack[i];
+        if (!d) return `<div class="w-8 h-8 rounded-lg border border-dashed border-rose-500/40 bg-slate-950/60 flex items-center justify-center text-[10px] text-rose-400/60">${i + 1}</div>`;
+        const b = dieColorBadge(d.color);
+        return `<div class="w-8 h-8 rounded-lg border ${b.bg} ${b.border} flex items-center justify-center text-xs font-black">🎲</div>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="space-y-2">
+          <p class="font-extrabold text-cyan-200 uppercase tracking-wider text-[11px]">Trilha de Crescimento (2 dados desbloqueiam)</p>
+          ${tilesHtml}
+        </div>
+        <div class="space-y-2 pt-2 border-t border-slate-800">
+          <p class="font-extrabold text-rose-300 uppercase tracking-wider text-[11px]">Trilha de Fome (${s.hungerTrack.length}/7 — 7 = Exaustão)</p>
+          <div class="flex items-center justify-between gap-1">${hungerSlots}</div>
+        </div>
+      `;
+      $('modal-growth').classList.remove('hidden');
+    }
+
+    function renderConfrontationModal() {
+      const cf = viewState.game.confrontation;
+      const role = viewState.viewerRole;
+      const modal = $('modal-confrontation');
+      modal.classList.remove('hidden');
+
+      const myChoice = role === 'octopus' ? cf.octopusChoice : role === 'shark' ? cf.sharkChoice : null;
+      const desc = $('confront-desc');
+      const cardsEl = $('confront-cards');
+      const statusEl = $('confront-status');
+      const contBtn = $('btn-confront-continue');
+
+      if (!cf.revealed) {
+        contBtn.classList.add('hidden');
+        desc.textContent = role === 'shark'
+          ? 'Escolha a mesma carta que o Polvo para vencer o jogo!'
+          : role === 'octopus'
+            ? 'Escolha uma carta DIFERENTE da do Tubarão para escapar!'
+            : 'Os jogadores estão escolhendo suas cartas de Confronto...';
+
+        cardsEl.innerHTML = cf.availableCards.map(id => {
+          const def = CONFRONTATION_CARDS[id];
+          const picked = myChoice === id;
+          const disabled = role === 'spectator' || !!myChoice;
+          return `
+            <button type="button" data-cf-card="${id}" ${disabled ? 'disabled' : ''}
+              class="cf-pick touch-btn p-2.5 rounded-xl border-2 flex flex-col items-center gap-1 transition active:scale-95 ${
+                picked ? 'bg-amber-500/30 border-amber-300 ring-2 ring-amber-300' : 'bg-slate-900/90 border-slate-700 hover:border-rose-400'
+              }">
+              <span class="text-2xl">${def.icon}</span>
+              <span class="text-[11px] font-black text-white leading-tight">${def.name}</span>
+            </button>
+          `;
+        }).join('');
+
+        cardsEl.querySelectorAll('.cf-pick').forEach(btn => {
+          btn.onclick = () => {
+            SoundFX.click();
+            sendAction({ type: 'CONFRONT_PICK', cardId: btn.dataset.cfCard });
+          };
+        });
+
+        const oReady = cf.octopusPicked ? '🐙 Pronto' : '🐙 Pensando...';
+        const sReady = cf.sharkPicked ? '🦈 Pronto' : '🦈 Pensando...';
+        statusEl.textContent = `${oReady}  •  ${sReady}`;
+      } else {
+        desc.textContent = 'Cartas reveladas!';
+        const oCard = CONFRONTATION_CARDS[cf.octopusChoice];
+        const sCard = CONFRONTATION_CARDS[cf.sharkChoice];
+        cardsEl.innerHTML = `
+          <div class="col-span-3 grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-emerald-950/70 border border-emerald-400/60">
+              <p class="text-[10px] font-bold text-emerald-300">🐙 Polvo jogou</p>
+              <p class="text-2xl my-1">${oCard.icon}</p>
+              <p class="text-xs font-black text-white">${oCard.name}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-950/70 border border-rose-400/60">
+              <p class="text-[10px] font-bold text-rose-300">🦈 Tubarão jogou</p>
+              <p class="text-2xl my-1">${sCard.icon}</p>
+              <p class="text-xs font-black text-white">${sCard.name}</p>
+            </div>
+          </div>
+        `;
+        statusEl.textContent = 'O Polvo escapou! Sua carta foi removida e ele trocou de esconderijo.';
+        contBtn.classList.toggle('hidden', role === 'spectator');
+      }
+    }
+
+    // ==================== RENDER: FIM DE JOGO ====================
+    function renderGameOver() {
+      if (!viewState) return;
+      const g = viewState.game;
+      const isHost = viewState.players.find(p => p.clientId === viewState.viewerClientId)?.isHost;
+      const winPlayer = viewState.players.find(p => p.role === viewState.winner);
+      const isOctoWin = viewState.winner === 'octopus';
+
+      $('go-winner-icon').textContent = isOctoWin ? '🐙' : '🦈';
+      $('go-winner-title').textContent = winPlayer
+        ? `Vitória de ${winPlayer.nickname}!`
+        : (isOctoWin ? 'Vitória do Polvo!' : 'Vitória do Tubarão!');
+      $('go-winner-reason').textContent = viewState.winReason || '';
+
+      $('go-final-board').innerHTML = g.blocks.map(b => {
+        const vis = blockVisualInfo(b.type);
+        return `
+          <div class="rounded-xl border bg-gradient-to-br ${vis.bg} flex flex-col items-center justify-center">
+            <span class="text-xl">${vis.emoji}</span>
+            <span class="text-[8px] font-black uppercase">${vis.label}</span>
+          </div>
+        `;
+      }).join('');
+
+      $('go-stats').innerHTML = `
+        <div><p class="text-[10px] text-slate-400 font-bold">RONDAS</p><p class="text-base font-black text-white">${g.stats.rounds}</p></div>
+        <div><p class="text-[10px] text-slate-400 font-bold">COMIDAS</p><p class="text-base font-black text-emerald-300">${g.octopus.foodEaten}/4</p></div>
+        <div><p class="text-[10px] text-slate-400 font-bold">BUSCAS/ATAQ</p><p class="text-base font-black text-rose-300">${g.stats.searches}/${g.stats.strikes}</p></div>
+      `;
+
+      $('go-host-actions').classList.toggle('hidden', !isHost);
+      $('go-guest-wait').classList.toggle('hidden', isHost);
+    }
+
+    // ==================== CRONÔMETRO SINCRONIZADO UI ====================
+    setInterval(() => {
+      const timerEl = $('hud-timer');
+      if (!timerEl || !viewState || !viewState.turnDeadline || (viewState.phase !== 'playing' && viewState.phase !== 'confrontation')) {
+        if (timerEl) timerEl.classList.add('hidden');
+        return;
+      }
+      const secs = Math.max(0, Math.ceil((viewState.turnDeadline - (Date.now() + Net.clockOffset)) / 1000));
+      timerEl.classList.remove('hidden');
+      timerEl.textContent = `${secs}s`;
+      timerEl.className = `text-[11px] font-mono font-black px-1.5 py-0.5 rounded ${secs <= 10 ? 'bg-rose-600 text-white animate-pulse' : 'bg-slate-800 text-amber-300'}`;
+    }, 250);
+
+    // ==================== INICIALIZAÇÃO & BINDINGS ====================
+    function initApp() {
+      updateMuteIcons();
+
+      // Preenche perfil salvo
+      const nickInput = $('input-nickname');
+      nickInput.value = LocalProfile.nickname || '';
+
+      const picker = $('avatar-picker');
+      picker.innerHTML = AVATARS.map(av => `
+        <button type="button" data-avatar="${av}"
+          class="av-opt h-10 rounded-xl border text-lg flex items-center justify-center transition active:scale-90 ${
+            av === LocalProfile.avatar ? 'bg-teal-500/30 border-teal-300 scale-105' : 'bg-slate-950/80 border-slate-700'
+          }">${av}</button>
+      `).join('');
+
+      picker.querySelectorAll('.av-opt').forEach(btn => {
+        btn.onclick = () => {
+          SoundFX.click();
+          LocalProfile.avatar = btn.dataset.avatar;
+          picker.querySelectorAll('.av-opt').forEach(b => {
+            const act = b.dataset.avatar === LocalProfile.avatar;
+            b.className = `av-opt h-10 rounded-xl border text-lg flex items-center justify-center transition active:scale-90 ${
+              act ? 'bg-teal-500/30 border-teal-300 scale-105' : 'bg-slate-950/80 border-slate-700'
+            }`;
+          });
+        };
+      });
+
+      // Reações
+      const rGrid = $('reactions-grid');
+      rGrid.innerHTML = REACTIONS.map(em => `
+        <button type="button" data-emoji="${em}" class="react-btn touch-btn rounded-xl bg-slate-800 border border-slate-700 text-2xl flex items-center justify-center active:scale-90">${em}</button>
+      `).join('');
+      rGrid.querySelectorAll('.react-btn').forEach(btn => {
+        btn.onclick = () => {
+          $('modal-reactions').classList.add('hidden');
+          sendReaction(btn.dataset.emoji);
+        };
+      });
+
+      // ?room=XXXX na URL
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      if (urlRoom.length === 4) {
+        $('input-room-code').value = urlRoom;
+        $('btn-join-room').classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+        setHomeStatus(`Código ${urlRoom} preenchido pelo convite!`);
+      }
+
+      // Botões Home
+      $('btn-create-room').onclick = () => {
+        SoundFX.click();
+        LocalProfile.save(nickInput.value, LocalProfile.avatar);
+        createRoomAsHost();
+      };
+      $('btn-join-room').onclick = () => {
+        SoundFX.click();
+        LocalProfile.save(nickInput.value, LocalProfile.avatar);
+        joinRoomAsClient($('input-room-code').value, false);
+      };
+      $('input-room-code').oninput = (e) => {
+        e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      };
+
+      // Botões Mute & Regras
+      ['btn-mute-home', 'btn-mute-lobby', 'btn-mute-game'].forEach(id => {
+        $(id).onclick = () => {
+          SoundFX.toggleMute();
+          updateMuteIcons();
+        };
+      });
+      $('btn-home-rules').onclick = () => { SoundFX.click(); $('modal-rules').classList.remove('hidden'); };
+      $('btn-game-rules').onclick = () => { SoundFX.click(); $('modal-rules').classList.remove('hidden'); };
+      $('btn-close-rules').onclick = () => { SoundFX.click(); $('modal-rules').classList.add('hidden'); };
+
+      // Botões Lobby
+      $('btn-leave-lobby').onclick = () => {
+        SoundFX.click();
+        cleanupNetwork();
+        showScreen('home');
+      };
+      $('btn-copy-invite').onclick = async () => {
+        SoundFX.click();
+        if (!viewState) return;
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${viewState.roomCode}`;
+        try {
+          await navigator.clipboard.writeText(inviteUrl);
+          showToast('Link de convite copiado!');
+        } catch (_) {
+          showToast(`Compartilhe o código: ${viewState.roomCode}`);
+        }
+      };
+      $('btn-swap-roles').onclick = () => { SoundFX.click(); sendAction({ type: 'SWAP_ROLES' }); };
+      $('btn-random-roles').onclick = () => { SoundFX.click(); sendAction({ type: 'RANDOM_ROLES' }); };
+      document.querySelectorAll('.timer-opt').forEach(btn => {
+        btn.onclick = () => { SoundFX.click(); sendAction({ type: 'SET_TIMER', seconds: Number(btn.dataset.timer) }); };
+      });
+      $('btn-start-game').onclick = () => { SoundFX.click(); sendAction({ type: 'START_GAME' }); };
+
+      // Botões Partida & Modais
+      $('btn-cancel-action').onclick = () => { SoundFX.click(); clearSelection(); renderGame(); };
+      $('btn-close-market').onclick = () => { SoundFX.click(); UI.marketOpen = false; UI.learnMode = false; $('modal-market').classList.add('hidden'); };
+      $('btn-close-growth').onclick = () => { SoundFX.click(); $('modal-growth').classList.add('hidden'); };
+      $('btn-open-reactions').onclick = () => { SoundFX.click(); $('modal-reactions').classList.remove('hidden'); };
+      $('btn-close-reactions').onclick = () => { $('modal-reactions').classList.add('hidden'); };
+      $('btn-confront-continue').onclick = () => { SoundFX.click(); sendAction({ type: 'CONFRONT_CONTINUE' }); };
+
+      // Botões Fim de Jogo
+      $('btn-play-again').onclick = () => { SoundFX.click(); sendAction({ type: 'PLAY_AGAIN', swapRoles: false }); };
+      $('btn-play-again-swap').onclick = () => { SoundFX.click(); sendAction({ type: 'PLAY_AGAIN', swapRoles: true }); };
+    }
+
+    initApp();
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

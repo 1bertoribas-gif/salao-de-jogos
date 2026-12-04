@@ -1,5 +1,6 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const ROOT = process.cwd();
 const DIST = join(ROOT, 'dist');
@@ -14,21 +15,6 @@ const STATIC_FILES = [
   'favicon.svg'
 ];
 
-const REMOTE_GAMES = {
-  '7-wonders-duel': 'https://7wondersduel.vercel.app/',
-  'azul-multiplayer': 'https://azulonline.netlify.app/',
-  'bang-web': 'https://bang-bice.vercel.app/',
-  'castelos-borgonha': 'https://castlesofburgundy.netlify.app/',
-  'hive-multiplayer': 'https://hive-delta-teal.vercel.app/',
-  'kelp-tubarao-vs-polvo': 'https://kelp-orpin.vercel.app/',
-  'jaipur-online': 'https://jaipuronline.netlify.app/',
-  'dixit-online': 'https://dixitonline.netlify.app/',
-  'citadels': 'https://1bertoribas-gif.github.io/citadels/',
-  'truco': 'https://truco-raiz-online.vercel.app/',
-  'brass': 'https://brass-kappa.vercel.app/',
-  'noir': 'https://noir-navy-nu.vercel.app/'
-};
-
 function injectPortalBack(html, label) {
   if (html.includes('portal-back.js')) return html;
   const idx = html.toLowerCase().lastIndexOf('</body>');
@@ -38,8 +24,23 @@ function injectPortalBack(html, label) {
   return `${html.slice(0, idx)}  ${PORTAL_BACK_TAG}\n${html.slice(idx)}`;
 }
 
-function discoverSlugs() {
-  const slugs = new Set(Object.keys(REMOTE_GAMES));
+function loadCatalog() {
+  const gamesCode = readFileSync(join(ROOT, 'games.js'), 'utf8');
+  const sandbox = {};
+  sandbox.window = sandbox;
+  runInNewContext(gamesCode, sandbox, { filename: 'games.js' });
+  const list = Array.isArray(sandbox.GAMES_CATALOG) ? sandbox.GAMES_CATALOG : [];
+  const bySlug = new Map();
+  for (const item of list) {
+    if (item && item.slug) {
+      bySlug.set(item.slug, item);
+    }
+  }
+  return bySlug;
+}
+
+function discoverSlugs(catalogBySlug) {
+  const slugs = new Set(catalogBySlug.keys());
   const jogosDir = join(ROOT, 'jogos');
   if (existsSync(jogosDir)) {
     for (const entry of readdirSync(jogosDir, { withFileTypes: true })) {
@@ -65,7 +66,8 @@ async function main() {
     copyFileSync(src, dest);
   }
 
-  const slugs = discoverSlugs();
+  const catalogBySlug = loadCatalog();
+  const slugs = discoverSlugs(catalogBySlug);
 
   for (const slug of slugs) {
     const localDir = join(ROOT, 'jogos', slug);
@@ -80,9 +82,10 @@ async function main() {
       html = readFileSync(localGame, 'utf8');
       console.log(`[local] ${slug}`);
     } else {
-      const remoteUrl = REMOTE_GAMES[slug];
+      const meta = catalogBySlug.get(slug);
+      const remoteUrl = meta && meta.sourceUrl;
       if (!remoteUrl) {
-        throw new Error(`Jogo sem pasta local e sem URL remota: ${slug}`);
+        throw new Error(`Jogo "${slug}" sem pasta local e sem sourceUrl em games.js`);
       }
       const res = await fetch(remoteUrl);
       if (!res.ok) {

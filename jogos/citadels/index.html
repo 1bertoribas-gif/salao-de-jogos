@@ -1,0 +1,2836 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141118" />
+  <title>Citadels Online — Multiplayer Mobile</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #120f16;
+      --bg-wood: #1d1614;
+      --gold: #eab308;
+      --gold-soft: rgba(234, 179, 8, 0.25);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #2a1f1b 0%, #16121a 55%, #0e0b11 100%);
+      color: #f4efe6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+    .app-shell {
+      height: 100dvh;
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .touch-target {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .scroll-x-clean {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+    }
+    .scroll-x-clean::-webkit-scrollbar { display: none; }
+    .scroll-y-clean {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(234, 179, 8, 0.3) transparent;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    .scroll-y-clean::-webkit-scrollbar { width: 4px; }
+    .scroll-y-clean::-webkit-scrollbar-thumb {
+      background: rgba(234, 179, 8, 0.3);
+      border-radius: 999px;
+    }
+
+    @keyframes pulseTurn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.45); }
+      50% { box-shadow: 0 0 18px 2px rgba(234, 179, 8, 0.65); }
+    }
+    .turn-glow {
+      animation: pulseTurn 2s ease-in-out infinite;
+    }
+
+    @keyframes floatEmoji {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { transform: translateY(-16px) scale(1.15); opacity: 1; }
+      80% { transform: translateY(-95px) scale(1); opacity: 0.95; }
+      100% { transform: translateY(-130px) scale(0.85); opacity: 0; }
+    }
+    .float-emoji {
+      animation: floatEmoji 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92) translateY(8px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100dvh) rotate(540deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 9px;
+      height: 14px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    .card-wood {
+      background: linear-gradient(160deg, rgba(44, 34, 30, 0.96), rgba(24, 19, 24, 0.98));
+      border: 1px solid rgba(234, 179, 8, 0.24);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Reconnecting Banner -->
+    <div id="reconnect-banner" class="hidden absolute top-2 left-3 right-3 z-50 bg-amber-950/95 border border-amber-400/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-lg">
+      <div class="flex items-center gap-2 text-xs text-amber-100">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+        <span id="reconnect-text">Reconectando à sala...</span>
+      </div>
+      <button id="btn-retry-conn" class="touch-target px-3 py-1 rounded-lg bg-amber-500 text-stone-950 text-xs font-bold">Tentar</button>
+    </div>
+
+    <!-- Floating Reactions Layer -->
+    <div id="reactions-layer" class="pointer-events-none absolute inset-0 z-40 overflow-hidden"></div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="pointer-events-none absolute top-14 left-3 right-3 z-50 flex flex-col items-center gap-1.5"></div>
+
+    <!-- SCREEN 1: HOME -->
+    <section id="screen-home" class="flex-1 flex flex-col justify-between p-4 scroll-y-clean">
+      <div class="text-center pt-2">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold tracking-wider uppercase mb-2">
+          <span>🏰</span> Jogo de Cartas & Blefe • 2–7 Jogadores
+        </div>
+        <h1 class="font-display text-3xl font-extrabold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 drop-shadow">
+          CITADELS
+        </h1>
+        <p class="text-xs text-stone-400 mt-1">Edição Multiplayer em Tempo Real</p>
+      </div>
+
+      <div class="card-wood rounded-2xl p-4 shadow-2xl space-y-4 my-auto">
+        <!-- Nickname & Avatar -->
+        <div>
+          <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Seu Apelido</label>
+          <input id="input-name" type="text" maxlength="14" placeholder="Ex: Arthur, Lady Morgana..."
+            class="w-full h-12 px-3.5 rounded-xl bg-stone-950/80 border border-stone-700 focus:border-amber-400 focus:outline-none text-sm text-stone-100 placeholder-stone-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Escolha seu Brasão / Avatar</label>
+          <div id="avatar-picker" class="grid grid-cols-6 gap-1.5"></div>
+        </div>
+
+        <div class="h-px bg-stone-800"></div>
+
+        <!-- Create Room -->
+        <button id="btn-create-room" class="touch-target w-full h-12 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 active:scale-[0.98] transition font-bold text-stone-950 text-sm shadow-lg shadow-amber-900/30 flex items-center justify-center gap-2">
+          <span>⚔️</span> Criar Nova Sala
+        </button>
+
+        <!-- Join Room -->
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="4" placeholder="CÓD." autocomplete="off"
+            class="w-28 h-12 px-3 rounded-xl bg-stone-950/80 border border-stone-700 focus:border-amber-400 focus:outline-none text-center font-display font-bold tracking-widest uppercase text-base text-amber-300 placeholder-stone-600" />
+          <button id="btn-join-room" class="touch-target flex-1 h-12 rounded-xl bg-stone-800 hover:bg-stone-700 active:scale-[0.98] transition border border-amber-500/35 font-semibold text-amber-200 text-sm flex items-center justify-center gap-1.5">
+            <span>🚪</span> Entrar na Sala
+          </button>
+        </div>
+
+        <div id="home-status" class="hidden text-center text-xs text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-xl py-2 px-3"></div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 pb-1">
+        <button id="btn-home-rules" class="touch-target px-3 py-2 rounded-xl bg-stone-900/80 border border-stone-800 text-xs text-stone-300 flex items-center gap-1.5">
+          <span>📜</span> Regras Oficiais
+        </button>
+        <button id="btn-home-mute" class="touch-target px-3 py-2 rounded-xl bg-stone-900/80 border border-stone-800 text-xs text-stone-300 flex items-center gap-1.5">
+          <span class="mute-icon">🔊</span> <span class="mute-label">Som Ligado</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: LOBBY -->
+    <section id="screen-lobby" class="hidden flex-1 flex flex-col justify-between p-4 overflow-hidden">
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-leave-lobby" class="touch-target px-3 rounded-xl bg-stone-900/90 border border-stone-700 text-xs text-stone-300 flex items-center gap-1">
+          ← Sair
+        </button>
+        <div class="text-center">
+          <div class="text-[10px] uppercase tracking-widest text-stone-400">Sala de Espera</div>
+          <div id="lobby-room-code" class="font-display text-2xl font-extrabold tracking-widest text-amber-400">----</div>
+        </div>
+        <button id="btn-lobby-mute" class="touch-target w-11 rounded-xl bg-stone-900/90 border border-stone-700 text-base flex items-center justify-center">
+          <span class="mute-icon">🔊</span>
+        </button>
+      </div>
+
+      <button id="btn-copy-invite" class="touch-target mt-2 w-full py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-[0.99] border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center justify-center gap-2">
+        <span>🔗</span> Copiar Link de Convite (?room=<span id="invite-code-span">----</span>)
+      </button>
+
+      <!-- Connected Players -->
+      <div class="flex-1 min-h-0 my-3 card-wood rounded-2xl p-3 flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-200/80">Jogadores na Mesa</span>
+          <span id="lobby-player-count" class="text-xs font-semibold text-stone-400">0/7</span>
+        </div>
+        <div id="lobby-players-list" class="flex-1 scroll-y-clean space-y-2 pr-1"></div>
+      </div>
+
+      <!-- Host Settings & Start -->
+      <div class="card-wood rounded-2xl p-3 space-y-2.5">
+        <div id="lobby-host-settings" class="space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-stone-300 font-medium">Meta da Cidade</span>
+            <select id="setting-target" class="h-9 px-2.5 rounded-lg bg-stone-950 border border-stone-700 text-amber-200 text-xs font-semibold">
+              <option value="auto">Automática (8 p/ 2-3j, 7 p/ 4-7j)</option>
+              <option value="7">7 Distritos (Rápida)</option>
+              <option value="8">8 Distritos (Clássica)</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-stone-300 font-medium">Distritos Especiais (Roxos)</span>
+            <select id="setting-uniques" class="h-9 px-2.5 rounded-lg bg-stone-950 border border-stone-700 text-amber-200 text-xs font-semibold">
+              <option value="true">Ativados (Completo)</option>
+              <option value="false">Desativados (Iniciante)</option>
+            </select>
+          </div>
+        </div>
+        <div id="lobby-client-settings" class="hidden text-center text-xs text-stone-400 py-1">
+          Aguardando o Anfitrião iniciar a partida...
+        </div>
+        <button id="btn-start-game" class="hidden touch-target w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none font-bold text-stone-950 text-sm shadow-lg flex items-center justify-center gap-2">
+          <span>🏰</span> Iniciar Partida
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: MATCH -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col overflow-hidden">
+      <!-- Top Bar -->
+      <header class="shrink-0 px-2.5 pt-1.5 pb-1 flex items-center justify-between gap-1 bg-stone-950/75 border-b border-amber-500/20">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="game-room-badge" class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 font-display text-[11px] font-bold text-amber-300">----</span>
+          <span id="game-round-pill" class="px-2 py-0.5 rounded-md bg-stone-800 text-[11px] font-semibold text-stone-200 truncate">Rodada 1</span>
+          <span id="game-deck-pill" class="px-1.5 py-0.5 rounded-md bg-stone-900 text-[10px] text-stone-400">🃏0</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-toggle-react" class="touch-target w-11 h-11 rounded-xl bg-stone-900/90 border border-stone-800 text-base flex items-center justify-center" title="Reações">😄</button>
+          <button id="btn-open-chat" class="touch-target relative w-11 h-11 rounded-xl bg-stone-900/90 border border-stone-800 text-base flex items-center justify-center" title="Chat e Histórico">
+            💬
+            <span id="chat-unread-dot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          </button>
+          <button id="btn-game-rules" class="touch-target w-11 h-11 rounded-xl bg-stone-900/90 border border-stone-800 text-sm font-bold text-amber-200 flex items-center justify-center" title="Regras">?</button>
+          <button id="btn-game-mute" class="touch-target w-11 h-11 rounded-xl bg-stone-900/90 border border-stone-800 text-base flex items-center justify-center" title="Som">
+            <span class="mute-icon">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Quick Reaction Tray -->
+      <div id="reaction-tray" class="hidden shrink-0 px-3 py-1.5 bg-stone-900/95 border-b border-stone-800 flex items-center justify-around gap-1">
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="👑">👑</button>
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="🗡️">🗡️</button>
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="😱">😱</button>
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="😂">😂</button>
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="🪙">🪙</button>
+        <button class="react-btn touch-target text-xl hover:scale-125 transition" data-emoji="👏">👏</button>
+      </div>
+
+      <!-- Opponents Strip -->
+      <div id="opponents-bar" class="shrink-0 px-2 py-1.5 scroll-x-clean flex gap-1.5 bg-stone-950/40 border-b border-stone-800/70"></div>
+
+      <!-- Character Track 1-8 -->
+      <div id="char-track" class="shrink-0 px-2 py-1 grid grid-cols-8 gap-1 bg-stone-950/55 border-b border-stone-800/60"></div>
+
+      <!-- Turn Banner -->
+      <div id="turn-banner" class="shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition">
+        <span id="turn-banner-text" class="truncate">Carregando partida...</span>
+        <span id="turn-banner-badge" class="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold"></span>
+      </div>
+
+      <!-- Main Stage (Draft OR Turn City + Actions) -->
+      <main id="game-stage" class="flex-1 min-h-0 flex flex-col p-2 gap-1.5 overflow-hidden">
+        <!-- Draft Area -->
+        <div id="stage-draft" class="hidden flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div id="draft-faceup-box" class="hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-stone-900/80 border border-stone-800 text-[11px] flex items-center gap-2 flex-wrap">
+            <span class="text-stone-400 font-semibold">Descartados abertos:</span>
+            <div id="draft-faceup-list" class="flex gap-1.5 flex-wrap"></div>
+          </div>
+          <div id="draft-instruction" class="shrink-0 text-center text-xs font-semibold text-amber-200"></div>
+          <div id="draft-grid" class="flex-1 min-h-0 scroll-y-clean grid grid-cols-2 gap-2 content-start pr-0.5"></div>
+        </div>
+
+        <!-- Turn Area -->
+        <div id="stage-turn" class="hidden flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+          <!-- My City Header + Grid -->
+          <div class="flex-1 min-h-0 card-wood rounded-xl p-2 flex flex-col overflow-hidden">
+            <div class="shrink-0 flex items-center justify-between mb-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200/90">Sua Cidade</span>
+                <span id="my-city-count" class="text-[11px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-200 font-semibold">0/8</span>
+              </div>
+              <div id="my-chars-badges" class="flex items-center gap-1"></div>
+            </div>
+            <div id="my-city-grid" class="flex-1 min-h-0 scroll-y-clean grid grid-cols-3 gap-1.5 content-start pr-0.5"></div>
+          </div>
+
+          <!-- Action Controls -->
+          <div id="turn-actions-bar" class="shrink-0 grid grid-cols-2 gap-1.5"></div>
+        </div>
+      </main>
+
+      <!-- Bottom Hand Dock -->
+      <footer class="shrink-0 bg-stone-950/90 border-t border-amber-500/25 px-2 pt-1.5 pb-2 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between px-1 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="me-avatar" class="text-base">👑</span>
+            <span id="me-name" class="font-bold text-stone-100 truncate">Você</span>
+            <span id="me-crown" class="hidden text-xs px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold">👑 Coroa</span>
+          </div>
+          <div class="flex items-center gap-2.5 shrink-0 font-bold">
+            <span class="text-amber-300">🪙 <span id="me-gold">2</span></span>
+            <span class="text-sky-300">🃏 <span id="me-hand-count">4</span></span>
+            <span id="me-score-preview" class="text-emerald-300">⭐ 0</span>
+          </div>
+        </div>
+
+        <!-- Selected Card Quick Action Strip -->
+        <div id="hand-action-strip" class="hidden px-2 py-1.5 rounded-xl bg-stone-900 border border-amber-500/35 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div id="sel-card-title" class="font-bold text-amber-200 truncate">Carta</div>
+            <div id="sel-card-desc" class="text-[10px] text-stone-400 truncate">Toque em Construir</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-build-selected" class="touch-target px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-stone-700 disabled:text-stone-400 text-stone-950 font-bold text-xs">Construir</button>
+            <button id="btn-lab-discard" class="hidden touch-target px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs">⚗️ +1🪙</button>
+            <button id="btn-close-sel" class="touch-target w-11 h-11 rounded-lg bg-stone-800 text-stone-400 font-bold">✕</button>
+          </div>
+        </div>
+
+        <!-- Horizontal Hand Carousel -->
+        <div id="my-hand-list" class="scroll-x-clean flex gap-1.5 pb-0.5 min-h-[76px] items-stretch"></div>
+      </footer>
+    </section>
+
+    <!-- SCREEN 4: GAME OVER -->
+    <section id="screen-gameover" class="hidden flex-1 flex flex-col justify-between p-4 overflow-hidden">
+      <div class="text-center pt-1">
+        <div class="text-3xl mb-1">🏆</div>
+        <h2 class="font-display text-2xl font-extrabold text-amber-300">Fim da Partida!</h2>
+        <p id="winner-subtitle" class="text-xs text-stone-300 mt-0.5"></p>
+      </div>
+
+      <div id="podium-list" class="flex-1 min-h-0 my-3 scroll-y-clean space-y-2.5 pr-1"></div>
+
+      <div id="gameover-actions" class="shrink-0 space-y-2">
+        <button id="btn-play-again" class="hidden touch-target w-full h-12 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 font-bold text-stone-950 text-sm shadow-lg flex items-center justify-center gap-2">
+          <span>🔄</span> Jogar Novamente
+        </button>
+        <button id="btn-back-lobby" class="hidden touch-target w-full h-11 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 font-semibold text-stone-200 text-xs flex items-center justify-center gap-2">
+          <span>⚙️</span> Voltar ao Lobby
+        </button>
+        <div id="gameover-wait-msg" class="hidden text-center text-xs text-stone-400 py-2">
+          Aguardando o Anfitrião iniciar uma nova partida...
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL OVERLAY -->
+    <div id="modal-overlay" class="hidden absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div id="modal-box" class="pop-in w-full max-w-md max-h-[85dvh] card-wood rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="shrink-0 px-4 py-3 border-b border-stone-800 flex items-center justify-between">
+          <h3 id="modal-title" class="font-display text-base font-bold text-amber-300">Modal</h3>
+          <button id="modal-close" class="touch-target w-10 h-10 rounded-xl bg-stone-900 text-stone-400 hover:text-white font-bold">✕</button>
+        </div>
+        <div id="modal-body" class="flex-1 min-h-0 p-4 scroll-y-clean text-sm"></div>
+      </div>
+    </div>
+
+    <!-- CHAT / LOG DRAWER -->
+    <div id="chat-drawer" class="hidden absolute inset-0 z-50 bg-black/70 flex justify-end">
+      <div class="w-[86%] max-w-sm h-full bg-stone-950 border-l border-amber-500/30 flex flex-col p-3">
+        <div class="shrink-0 flex items-center justify-between pb-2 border-b border-stone-800">
+          <h3 class="font-display text-sm font-bold text-amber-300">📜 Histórico & Chat</h3>
+          <button id="btn-close-chat" class="touch-target w-10 h-10 rounded-xl bg-stone-900 text-stone-300 font-bold">✕</button>
+        </div>
+        <div id="chat-messages" class="flex-1 min-h-0 scroll-y-clean py-2 space-y-1.5 text-xs"></div>
+        <form id="chat-form" class="shrink-0 pt-2 border-t border-stone-800 flex gap-1.5">
+          <input id="chat-input" type="text" maxlength="100" placeholder="Mensagem rápida..."
+            class="flex-1 h-11 px-3 rounded-xl bg-stone-900 border border-stone-700 focus:border-amber-400 focus:outline-none text-xs text-stone-100" />
+          <button type="submit" class="touch-target px-3.5 rounded-xl bg-amber-500 text-stone-950 font-bold text-xs">Enviar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS & OFFICIAL CITADELS DATA
+      // =========================================================================
+      const AVATARS = ['👑', '🗡️', '🧙', '🛡️', '⛪', '💰', '🏰', '🐉', '🦊', '🦁', '🦉', '🎭'];
+
+      const COLOR_META = {
+        noble:     { label: 'Nobre',     icon: '👑', badge: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40', card: 'border-yellow-500/50 bg-yellow-950/35' },
+        religious: { label: 'Religioso', icon: '⛪', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       card: 'border-sky-500/50 bg-sky-950/35' },
+        trade:     { label: 'Comercial', icon: '💰', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', card: 'border-emerald-500/50 bg-emerald-950/35' },
+        military:  { label: 'Militar',   icon: '⚔️', badge: 'bg-red-500/20 text-red-300 border-red-500/40',       card: 'border-red-500/50 bg-red-950/35' },
+        unique:    { label: 'Especial',  icon: '✨', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40', card: 'border-purple-500/50 bg-purple-950/40' },
+        neutral:   { label: 'Neutro',    icon: '🎭', badge: 'bg-stone-700/60 text-stone-200 border-stone-600',   card: 'border-stone-600 bg-stone-900' }
+      };
+
+      const CHARS = [
+        { rank: 1, name: 'Assassino',  color: 'neutral',   emoji: '🗡️', power: 'Escolha 1 personagem (2–8) para assassinar. Ele perde o turno.' },
+        { rank: 2, name: 'Ladrão',     color: 'neutral',   emoji: '🥷', power: 'Escolha 1 personagem (3–8, não assassinado). Rouba todo o ouro dele ao revelar.' },
+        { rank: 3, name: 'Mago',       color: 'neutral',   emoji: '🧙', power: 'Troque toda a mão com um jogador OU descarte cartas para comprar a mesma quantidade.' },
+        { rank: 4, name: 'Rei',        color: 'noble',     emoji: '👑', power: 'Recebe a Coroa imediatamente e ganha +1 ouro por distrito Nobre.' },
+        { rank: 5, name: 'Bispo',      color: 'religious', emoji: '⛪', power: 'Imune ao Condottiere (se não assassinado) e ganha +1 ouro por distrito Religioso.' },
+        { rank: 6, name: 'Mercador',   color: 'trade',     emoji: '⚖️', power: 'Ganha +1 ouro extra automático após sua ação e +1 ouro por distrito Comercial.' },
+        { rank: 7, name: 'Arquiteto',  color: 'neutral',   emoji: '📐', power: 'Compra +2 cartas extras automáticas após sua ação e constrói até 3 distritos.' },
+        { rank: 8, name: 'Condottiere',color: 'military',  emoji: '🛡️', power: 'Ganha +1 ouro por distrito Militar e pode destruir 1 distrito pagando custo - 1.' }
+      ];
+
+      const DISTRICT_DEFS = [
+        // Nobre (12)
+        { id: 'manor',       name: 'Solar',          color: 'noble',     cost: 3, count: 5, desc: 'Distrito Nobre' },
+        { id: 'castle',      name: 'Castelo',        color: 'noble',     cost: 4, count: 4, desc: 'Distrito Nobre' },
+        { id: 'palace',      name: 'Palácio',        color: 'noble',     cost: 5, count: 3, desc: 'Distrito Nobre' },
+        // Religioso (11)
+        { id: 'temple',      name: 'Templo',         color: 'religious', cost: 1, count: 3, desc: 'Distrito Religioso' },
+        { id: 'church',      name: 'Igreja',         color: 'religious', cost: 2, count: 3, desc: 'Distrito Religioso' },
+        { id: 'monastery',   name: 'Monastério',     color: 'religious', cost: 3, count: 3, desc: 'Distrito Religioso' },
+        { id: 'cathedral',   name: 'Catedral',       color: 'religious', cost: 5, count: 2, desc: 'Distrito Religioso' },
+        // Comercial (20)
+        { id: 'tavern',      name: 'Taverna',        color: 'trade',     cost: 1, count: 5, desc: 'Distrito Comercial' },
+        { id: 'market',      name: 'Mercado',        color: 'trade',     cost: 2, count: 4, desc: 'Distrito Comercial' },
+        { id: 'trading_post',name: 'Empório',        color: 'trade',     cost: 2, count: 3, desc: 'Distrito Comercial' },
+        { id: 'docks',       name: 'Docas',          color: 'trade',     cost: 3, count: 3, desc: 'Distrito Comercial' },
+        { id: 'harbor',      name: 'Porto',          color: 'trade',     cost: 4, count: 3, desc: 'Distrito Comercial' },
+        { id: 'town_hall',   name: 'Prefeitura',     color: 'trade',     cost: 5, count: 2, desc: 'Distrito Comercial' },
+        // Militar (11)
+        { id: 'watchtower',  name: 'Torre de Vigia', color: 'military',  cost: 1, count: 3, desc: 'Distrito Militar' },
+        { id: 'prison',      name: 'Prisão',         color: 'military',  cost: 2, count: 3, desc: 'Distrito Militar' },
+        { id: 'barracks',    name: 'Quartel',        color: 'military',  cost: 3, count: 3, desc: 'Distrito Militar' },
+        { id: 'fortress',    name: 'Fortaleza',      color: 'military',  cost: 5, count: 2, desc: 'Distrito Militar' },
+        // Especiais / Roxos (13 cartas)
+        { id: 'keep',        name: 'Forte',          color: 'unique',    cost: 3, count: 2, desc: 'Não pode ser destruído pelo Condottiere.' },
+        { id: 'laboratory',  name: 'Laboratório',    color: 'unique',    cost: 5, count: 1, desc: '1x/turno: descarte 1 carta da mão para ganhar +1 ouro.' },
+        { id: 'smithy',      name: 'Forja',          color: 'unique',    cost: 5, count: 1, desc: '1x/turno: pague 2 ouros para comprar 3 cartas.' },
+        { id: 'observatory', name: 'Observatório',   color: 'unique',    cost: 5, count: 1, desc: 'Ao comprar cartas na ação, compre 3 em vez de 2.' },
+        { id: 'library',     name: 'Biblioteca',     color: 'unique',    cost: 6, count: 1, desc: 'Ao comprar cartas na ação, fique com TODAS as cartas compradas.' },
+        { id: 'graveyard',   name: 'Cemitério',      color: 'unique',    cost: 5, count: 1, desc: 'Quando o Condottiere destruir um distrito (não seu), pague 1 ouro para pegá-lo.' },
+        { id: 'great_wall',  name: 'Grande Muralha', color: 'unique',    cost: 6, count: 1, desc: 'Condottiere paga +1 ouro para destruir seus outros distritos.' },
+        { id: 'school_magic',name: 'Escola de Magia',color: 'unique',    cost: 6, count: 1, desc: 'Conta como a cor do seu personagem ao coletar impostos.' },
+        { id: 'university',  name: 'Universidade',   color: 'unique',    cost: 6, count: 1, desc: 'Custa 6 ouros, mas vale 8 pontos (+2 bônus) no final.' },
+        { id: 'dragon_gate', name: 'Portão do Dragão',color: 'unique',   cost: 6, count: 1, desc: 'Custa 6 ouros, mas vale 8 pontos (+2 bônus) no final.' },
+        { id: 'haunted_city',name: 'Pátio dos Milagres',color:'unique',  cost: 2, count: 1, desc: 'Conta como qualquer 1 cor no bônus de 5 cores (se construído antes da última rodada).' },
+        { id: 'imperial_treasury', name: 'Tesouro Imperial', color: 'unique', cost: 4, count: 1, desc: 'Vale +1 ponto extra por cada ouro que você tiver no fim do jogo.' }
+      ];
+
+      const DEF_MAP = Object.fromEntries(DISTRICT_DEFS.map(d => [d.id, d]));
+
+      // =========================================================================
+      // 2. SOUND FX (Web Audio API) & HAPTICS
+      // =========================================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = localStorage.getItem('citadels_mute') === '1';
+        }
+        ensureCtx() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        toggleMute() {
+          this.muted = !this.muted;
+          localStorage.setItem('citadels_mute', this.muted ? '1' : '0');
+          return this.muted;
+        }
+        tone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+        play(name) {
+          if (this.muted) return;
+          switch (name) {
+            case 'coin':
+              this.tone(1180, 0.09, 'triangle', 0.08, 0);
+              this.tone(1560, 0.14, 'triangle', 0.07, 0.06);
+              break;
+            case 'card':
+              this.tone(360, 0.07, 'sine', 0.06, 0);
+              this.tone(480, 0.07, 'sine', 0.05, 0.04);
+              break;
+            case 'build':
+              this.tone(240, 0.12, 'triangle', 0.09, 0);
+              this.tone(360, 0.14, 'triangle', 0.08, 0.07);
+              this.tone(520, 0.2, 'sine', 0.08, 0.14);
+              break;
+            case 'turn':
+              this.tone(523.25, 0.12, 'sine', 0.08, 0);
+              this.tone(659.25, 0.18, 'sine', 0.09, 0.1);
+              break;
+            case 'assassin':
+              this.tone(220, 0.15, 'sawtooth', 0.06, 0);
+              this.tone(146, 0.25, 'sawtooth', 0.07, 0.1);
+              break;
+            case 'thief':
+              this.tone(620, 0.08, 'square', 0.04, 0);
+              this.tone(420, 0.14, 'square', 0.04, 0.07);
+              break;
+            case 'destroy':
+              this.tone(180, 0.18, 'sawtooth', 0.08, 0);
+              this.tone(110, 0.28, 'triangle', 0.1, 0.08);
+              break;
+            case 'victory':
+              [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.09, i * 0.11));
+              break;
+            case 'pop':
+              this.tone(740, 0.07, 'sine', 0.05, 0);
+              break;
+            case 'error':
+              this.tone(190, 0.14, 'sawtooth', 0.05, 0);
+              break;
+          }
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      function haptic(pattern) {
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(pattern);
+          }
+        } catch (_) {}
+      }
+
+      // =========================================================================
+      // 3. AUTHORITATIVE GAME ENGINE (Pure State Machine)
+      // =========================================================================
+      function shuffle(arr, rng = Math.random) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function buildDeck(includeUniques = true, rng = Math.random) {
+        const cards = [];
+        let uid = 1;
+        for (const def of DISTRICT_DEFS) {
+          if (!includeUniques && def.color === 'unique') continue;
+          for (let i = 0; i < def.count; i++) {
+            cards.push({ uid: 'c' + (uid++), defId: def.id });
+          }
+        }
+        return shuffle(cards, rng);
+      }
+
+      function drawFromDeck(state, count, rng = Math.random) {
+        const drawn = [];
+        for (let i = 0; i < count; i++) {
+          if (state.deck.length === 0) {
+            if (state.discardPile.length === 0) break;
+            state.deck = shuffle(state.discardPile, rng);
+            state.discardPile = [];
+          }
+          drawn.push(state.deck.pop());
+        }
+        return drawn;
+      }
+
+      function createInitialGameState(hostPlayer, settings = {}) {
+        return {
+          roomCode: settings.roomCode || 'TEST',
+          hostId: hostPlayer.id,
+          phase: 'LOBBY', // LOBBY | DRAFT | TURN | GAME_OVER
+          settings: {
+            targetDistricts: settings.targetDistricts || 'auto', // 'auto' | 7 | 8
+            includeUniques: settings.includeUniques !== false
+          },
+          players: [{
+            id: hostPlayer.id,
+            name: hostPlayer.name,
+            avatar: hostPlayer.avatar,
+            connected: true,
+            gold: 2,
+            hand: [],
+            city: [],
+            characters: []
+          }],
+          round: 0,
+          crownIndex: 0,
+          targetDistricts: 8,
+          finalRound: null,
+          firstFinisherId: null,
+          deck: [],
+          discardPile: [],
+          draft: null,
+          turn: null,
+          activeRank: 0,
+          assassinatedRank: null,
+          robbedRank: null,
+          thiefPlayerId: null,
+          logs: [],
+          chat: [],
+          scores: null
+        };
+      }
+
+      function pushLog(state, text) {
+        const id = (state.logs.length ? state.logs[state.logs.length - 1].id : 0) + 1;
+        state.logs.push({ id, text, ts: Date.now() });
+        if (state.logs.length > 60) state.logs.shift();
+      }
+
+      function getEffectiveTarget(state) {
+        if (state.settings.targetDistricts === 7 || state.settings.targetDistricts === '7') return 7;
+        if (state.settings.targetDistricts === 8 || state.settings.targetDistricts === '8') return 8;
+        return state.players.length <= 3 ? 8 : 7;
+      }
+
+      function startNewMatch(state, rng = Math.random) {
+        if (state.players.length < 2 || state.players.length > 7) {
+          return { ok: false, error: 'Precisa de 2 a 7 jogadores.' };
+        }
+        state.targetDistricts = getEffectiveTarget(state);
+        state.deck = buildDeck(state.settings.includeUniques, rng);
+        state.discardPile = [];
+        state.round = 0;
+        state.finalRound = null;
+        state.firstFinisherId = null;
+        state.scores = null;
+        state.logs = [];
+        state.crownIndex = Math.floor(rng() * state.players.length);
+
+        for (const p of state.players) {
+          p.gold = 2;
+          p.city = [];
+          p.characters = [];
+          p.hand = drawFromDeck(state, 4, rng);
+        }
+
+        pushLog(state, `🏰 Partida iniciada! Meta: ${state.targetDistricts} distritos. ${state.players[state.crownIndex].name} começa com a Coroa 👑.`);
+        beginRound(state, rng);
+        return { ok: true };
+      }
+
+      function beginRound(state, rng = Math.random) {
+        state.round += 1;
+        state.phase = 'DRAFT';
+        state.activeRank = 0;
+        state.assassinatedRank = null;
+        state.robbedRank = null;
+        state.thiefPlayerId = null;
+        state.turn = null;
+        for (const p of state.players) {
+          p.characters = [];
+        }
+
+        const n = state.players.length;
+        let pool = shuffle([1, 2, 3, 4, 5, 6, 7, 8], rng);
+        const faceDownDiscards = [pool.pop()];
+        const faceUpDiscards = [];
+
+        if (n >= 4) {
+          const faceUpCount = n === 4 ? 2 : n === 5 ? 1 : 0;
+          for (let i = 0; i < faceUpCount; i++) {
+            let pick = pool.pop();
+            // Official rule: King (4) can never be discarded face-up
+            while (pick === 4) {
+              pool.unshift(pick);
+              pool = shuffle(pool, rng);
+              pick = pool.pop();
+            }
+            faceUpDiscards.push(pick);
+          }
+        }
+
+        const order = [];
+        for (let i = 0; i < n; i++) {
+          order.push((state.crownIndex + i) % n);
+        }
+
+        let steps = [];
+        if (n === 2) {
+          const p0 = order[0], p1 = order[1];
+          steps = [
+            { playerIdx: p0, action: 'pick' },
+            { playerIdx: p1, action: 'pick' },
+            { playerIdx: p1, action: 'discard' },
+            { playerIdx: p0, action: 'pick' },
+            { playerIdx: p0, action: 'discard' },
+            { playerIdx: p1, action: 'pick' }
+          ];
+        } else if (n === 3) {
+          steps = [
+            { playerIdx: order[0], action: 'pick' },
+            { playerIdx: order[1], action: 'pick' },
+            { playerIdx: order[2], action: 'pick' },
+            { playerIdx: order[0], action: 'pick' },
+            { playerIdx: order[1], action: 'pick' },
+            { playerIdx: order[2], action: 'pick' }
+          ];
+        } else {
+          steps = order.map(idx => ({ playerIdx: idx, action: 'pick' }));
+        }
+
+        state.draft = {
+          pool,
+          faceDownDiscards,
+          faceUpDiscards,
+          steps,
+          stepIndex: 0
+        };
+
+        // Check 7th player edge case immediately? No, happens at stepIndex === 6 when n === 7.
+        pushLog(state, `🎭 Rodada ${state.round}: Escolha dos personagens iniciada (${state.players[order[0]].name} tem a Coroa 👑).`);
+      }
+
+      function getCurrentDraftStep(state) {
+        if (state.phase !== 'DRAFT' || !state.draft) return null;
+        return state.draft.steps[state.draft.stepIndex] || null;
+      }
+
+      function getDraftOptionsForCurrentStep(state) {
+        const step = getCurrentDraftStep(state);
+        if (!step) return [];
+        const n = state.players.length;
+        // 7-player special rule: last player receives the 1 remaining + 1 face-down card
+        if (n === 7 && state.draft.stepIndex === 6 && state.draft.pool.length === 1 && state.draft.faceDownDiscards.length > 0) {
+          return [...state.draft.pool, state.draft.faceDownDiscards[0]].sort((a, b) => a - b);
+        }
+        return state.draft.pool.slice().sort((a, b) => a - b);
+      }
+
+      function advanceToNextTurn(state, rng = Math.random) {
+        while (state.activeRank < 8) {
+          state.activeRank += 1;
+          const rank = state.activeRank;
+          let ownerIdx = -1;
+          let charObj = null;
+          for (let i = 0; i < state.players.length; i++) {
+            const found = state.players[i].characters.find(c => c.rank === rank);
+            if (found) {
+              ownerIdx = i;
+              charObj = found;
+              break;
+            }
+          }
+          if (ownerIdx === -1) continue;
+
+          const owner = state.players[ownerIdx];
+          charObj.revealed = true;
+
+          // Assassinated?
+          if (state.assassinatedRank === rank) {
+            charObj.assassinated = true;
+            if (rank === 4) {
+              state.crownIndex = ownerIdx;
+              pushLog(state, `💀👑 O Rei (${owner.name}) foi assassinado! Perde o turno, mas recebe a Coroa.`);
+            } else {
+              pushLog(state, `💀 ${CHARS[rank - 1].name} (${owner.name}) foi assassinado e perde o turno!`);
+            }
+            continue;
+          }
+
+          // King takes crown immediately
+          if (rank === 4) {
+            state.crownIndex = ownerIdx;
+            pushLog(state, `👑 ${owner.name} revelou o Rei e pegou a Coroa!`);
+          } else {
+            pushLog(state, `🎭 Turno ${rank}: ${owner.name} é ${CHARS[rank - 1].name}!`);
+          }
+
+          // Thief robbery trigger
+          if (state.robbedRank === rank && state.thiefPlayerId) {
+            const thief = state.players.find(p => p.id === state.thiefPlayerId);
+            if (thief && thief.id !== owner.id && owner.gold > 0) {
+              const stolen = owner.gold;
+              owner.gold = 0;
+              thief.gold += stolen;
+              pushLog(state, `🥷 ${thief.name} roubou ${stolen} ouro(s) de ${owner.name}!`);
+            } else if (thief) {
+              pushLog(state, `🥷 ${thief.name} tentou roubar ${owner.name}, mas os bolsos estavam vazios!`);
+            }
+            state.robbedRank = null;
+          }
+
+          state.phase = 'TURN';
+          state.turn = {
+            playerId: owner.id,
+            rank,
+            mainActionDone: false,
+            pendingDrawCards: null,
+            powerUsed: false,
+            taxCollected: false,
+            buildsLeft: rank === 7 ? 3 : 1,
+            labUsed: false,
+            smithyUsed: false,
+            graveyardPrompt: null
+          };
+          return;
+        }
+
+        // End of Round! Check if game over
+        if (state.finalRound !== null) {
+          finalizeGame(state);
+        } else {
+          beginRound(state, rng);
+        }
+      }
+
+      function playerHasDistrict(player, defId) {
+        return player.city.some(d => d.defId === defId);
+      }
+
+      function playerHasActiveBishop(player) {
+        return player.characters.some(c => c.rank === 5 && !c.assassinated);
+      }
+
+      function getTaxAmount(player, rank) {
+        const charColor = CHARS[rank - 1]?.color;
+        if (!['noble', 'religious', 'trade', 'military'].includes(charColor)) return 0;
+        let count = 0;
+        for (const d of player.city) {
+          const def = DEF_MAP[d.defId];
+          if (def.color === charColor || d.defId === 'school_magic') count += 1;
+        }
+        return count;
+      }
+
+      function getDestroyCost(targetPlayer, district) {
+        const def = DEF_MAP[district.defId];
+        const hasGreatWall = playerHasDistrict(targetPlayer, 'great_wall') && district.defId !== 'great_wall';
+        return Math.max(0, def.cost - 1 + (hasGreatWall ? 1 : 0));
+      }
+
+      function canDestroyTarget(state, targetPlayer, district) {
+        if (!targetPlayer || !district) return { ok: false, reason: 'Alvo inválido.' };
+        if (targetPlayer.city.length >= state.targetDistricts) {
+          return { ok: false, reason: 'Cidade já está completa.' };
+        }
+        if (playerHasActiveBishop(targetPlayer)) {
+          return { ok: false, reason: 'Bispo protege esta cidade.' };
+        }
+        if (district.defId === 'keep') {
+          return { ok: false, reason: 'O Forte é indestrutível.' };
+        }
+        return { ok: true, cost: getDestroyCost(targetPlayer, district) };
+      }
+
+      function calculatePlayerScore(player, state) {
+        let basePoints = 0;
+        let specialBonus = 0;
+        const otherColors = new Set();
+        let hasHauntedEligible = false;
+
+        for (const d of player.city) {
+          const def = DEF_MAP[d.defId];
+          basePoints += def.cost;
+          if (d.defId === 'university' || d.defId === 'dragon_gate') {
+            specialBonus += 2;
+          }
+          if (d.defId === 'imperial_treasury') {
+            specialBonus += player.gold;
+          }
+          if (d.defId === 'haunted_city' && (state.finalRound === null || d.builtRound < state.finalRound)) {
+            hasHauntedEligible = true;
+          } else {
+            otherColors.add(def.color);
+          }
+        }
+
+        let all5Bonus = 0;
+        if (hasHauntedEligible) {
+          const allColors = ['noble', 'religious', 'trade', 'military', 'unique'];
+          for (const c of allColors) {
+            const testSet = new Set(otherColors);
+            testSet.add(c);
+            if (testSet.size === 5) {
+              all5Bonus = 3;
+              break;
+            }
+          }
+        } else if (otherColors.size === 5) {
+          all5Bonus = 3;
+        }
+
+        let finishBonus = 0;
+        if (player.id === state.firstFinisherId) {
+          finishBonus = 4;
+        } else if (player.city.length >= state.targetDistricts) {
+          finishBonus = 2;
+        }
+
+        const total = basePoints + specialBonus + all5Bonus + finishBonus;
+        return {
+          playerId: player.id,
+          name: player.name,
+          avatar: player.avatar,
+          gold: player.gold,
+          cityCount: player.city.length,
+          basePoints,
+          specialBonus,
+          all5Bonus,
+          finishBonus,
+          total
+        };
+      }
+
+      function finalizeGame(state) {
+        state.phase = 'GAME_OVER';
+        state.turn = null;
+        state.draft = null;
+        const scores = state.players.map(p => calculatePlayerScore(p, state));
+        scores.sort((a, b) => {
+          if (b.total !== a.total) return b.total - a.total;
+          if (b.basePoints !== a.basePoints) return b.basePoints - a.basePoints;
+          return b.gold - a.gold;
+        });
+        state.scores = scores;
+        if (scores.length > 0) {
+          pushLog(state, `🏆 Fim de jogo! ${scores[0].name} venceu com ${scores[0].total} pontos!`);
+        }
+      }
+
+      function applyPostMainActionBonuses(state, player, rng = Math.random) {
+        if (state.turn.rank === 6) {
+          player.gold += 1;
+          pushLog(state, `⚖️ Mercador (${player.name}) ganhou +1 ouro extra.`);
+        } else if (state.turn.rank === 7) {
+          const bonusCards = drawFromDeck(state, 2, rng);
+          player.hand.push(...bonusCards);
+          pushLog(state, `📐 Arquiteto (${player.name}) comprou +2 cartas extras.`);
+        }
+      }
+
+      function handleGameAction(state, playerId, action, rng = Math.random) {
+        const type = action?.type;
+
+        if (type === 'START_GAME') {
+          if (playerId !== state.hostId) return { ok: false, error: 'Apenas o anfitrião pode iniciar.' };
+          if (state.phase !== 'LOBBY' && state.phase !== 'GAME_OVER') return { ok: false, error: 'Partida já está em andamento.' };
+          return startNewMatch(state, rng);
+        }
+
+        if (type === 'RETURN_TO_LOBBY') {
+          if (playerId !== state.hostId) return { ok: false, error: 'Apenas o anfitrião.' };
+          state.phase = 'LOBBY';
+          state.draft = null;
+          state.turn = null;
+          state.scores = null;
+          return { ok: true };
+        }
+
+        if (type === 'UPDATE_SETTINGS') {
+          if (playerId !== state.hostId || state.phase !== 'LOBBY') return { ok: false, error: 'Configurações bloqueadas.' };
+          if (action.targetDistricts !== undefined) state.settings.targetDistricts = action.targetDistricts;
+          if (action.includeUniques !== undefined) state.settings.includeUniques = !!action.includeUniques;
+          return { ok: true };
+        }
+
+        // DRAFT ACTIONS
+        if (state.phase === 'DRAFT') {
+          const step = getCurrentDraftStep(state);
+          if (!step) return { ok: false, error: 'Draft finalizado.' };
+          const activePlayer = state.players[step.playerIdx];
+          if (!activePlayer || activePlayer.id !== playerId) {
+            return { ok: false, error: 'Não é a sua vez de escolher personagem.' };
+          }
+
+          if (type === 'DRAFT_PICK') {
+            const rank = Number(action.rank);
+            const options = getDraftOptionsForCurrentStep(state);
+            if (!options.includes(rank)) return { ok: false, error: 'Personagem indisponível.' };
+
+            // 7-player 7th player special handling
+            const is7th = state.players.length === 7 && state.draft.stepIndex === 6 && state.draft.faceDownDiscards.length > 0;
+            if (is7th) {
+              const combined = [...state.draft.pool, state.draft.faceDownDiscards.pop()];
+              const remaining = combined.filter(r => r !== rank);
+              state.draft.pool = [];
+              state.draft.faceDownDiscards.push(...remaining);
+            } else {
+              state.draft.pool = state.draft.pool.filter(r => r !== rank);
+            }
+
+            if (step.action === 'pick') {
+              activePlayer.characters.push({ rank, revealed: false, assassinated: false });
+            } else {
+              state.draft.faceDownDiscards.push(rank);
+            }
+
+            state.draft.stepIndex += 1;
+            if (state.draft.stepIndex >= state.draft.steps.length) {
+              if (state.draft.pool.length > 0) {
+                state.draft.faceDownDiscards.push(...state.draft.pool);
+                state.draft.pool = [];
+              }
+              state.draft = null;
+              advanceToNextTurn(state, rng);
+            }
+            return { ok: true };
+          }
+          return { ok: false, error: 'Ação inválida durante o draft.' };
+        }
+
+        // TURN ACTIONS
+        if (state.phase === 'TURN' && state.turn) {
+          // Graveyard prompt can be answered by the Graveyard owner even though it's Condottiere's turn
+          if (type === 'RESOLVE_GRAVEYARD') {
+            const gp = state.turn.graveyardPrompt;
+            if (!gp) return { ok: false, error: 'Nenhum distrito no Cemitério.' };
+            if (gp.ownerId !== playerId) return { ok: false, error: 'Apenas o dono do Cemitério decide.' };
+            const owner = state.players.find(p => p.id === playerId);
+            if (action.accept && owner && owner.gold >= 1) {
+              owner.gold -= 1;
+              owner.hand.push(gp.district);
+              pushLog(state, `🪦 ${owner.name} pagou 1 ouro pelo Cemitério e guardou ${DEF_MAP[gp.district.defId].name}!`);
+            } else {
+              state.discardPile.push(gp.district);
+              pushLog(state, `🪦 ${owner ? owner.name : 'Cemitério'} recusou ${DEF_MAP[gp.district.defId].name}.`);
+            }
+            state.turn.graveyardPrompt = null;
+            return { ok: true };
+          }
+
+          if (state.turn.graveyardPrompt) {
+            return { ok: false, error: 'Aguardando decisão do Cemitério.' };
+          }
+
+          if (state.turn.playerId !== playerId) {
+            return { ok: false, error: 'Não é o seu turno.' };
+          }
+          const player = state.players.find(p => p.id === playerId);
+          if (!player) return { ok: false, error: 'Jogador não encontrado.' };
+
+          if (state.turn.pendingDrawCards && type !== 'KEEP_DRAWN_CARD') {
+            return { ok: false, error: 'Escolha primeiro qual carta guardar.' };
+          }
+
+          if (type === 'TAKE_GOLD') {
+            if (state.turn.mainActionDone) return { ok: false, error: 'Ação principal já realizada.' };
+            player.gold += 2;
+            state.turn.mainActionDone = true;
+            pushLog(state, `🪙 ${player.name} pegou 2 ouros.`);
+            applyPostMainActionBonuses(state, player, rng);
+            return { ok: true };
+          }
+
+          if (type === 'DRAW_CARDS') {
+            if (state.turn.mainActionDone) return { ok: false, error: 'Ação principal já realizada.' };
+            const drawCount = playerHasDistrict(player, 'observatory') ? 3 : 2;
+            const drawn = drawFromDeck(state, drawCount, rng);
+            if (drawn.length === 0) {
+              state.turn.mainActionDone = true;
+              pushLog(state, `🃏 ${player.name} tentou comprar cartas, mas o baralho acabou.`);
+              applyPostMainActionBonuses(state, player, rng);
+              return { ok: true };
+            }
+            if (playerHasDistrict(player, 'library') || drawn.length === 1) {
+              player.hand.push(...drawn);
+              state.turn.mainActionDone = true;
+              pushLog(state, `📚 ${player.name} comprou e manteve ${drawn.length} carta(s)${playerHasDistrict(player, 'library') ? ' (Biblioteca)' : ''}.`);
+              applyPostMainActionBonuses(state, player, rng);
+              return { ok: true };
+            }
+            state.turn.pendingDrawCards = drawn;
+            return { ok: true };
+          }
+
+          if (type === 'KEEP_DRAWN_CARD') {
+            const pending = state.turn.pendingDrawCards;
+            if (!pending) return { ok: false, error: 'Nenhuma carta pendente.' };
+            const keepIdx = pending.findIndex(c => c.uid === action.cardUid);
+            if (keepIdx === -1) return { ok: false, error: 'Carta inválida.' };
+            const kept = pending[keepIdx];
+            player.hand.push(kept);
+            for (let i = 0; i < pending.length; i++) {
+              if (i !== keepIdx) state.discardPile.push(pending[i]);
+            }
+            state.turn.pendingDrawCards = null;
+            state.turn.mainActionDone = true;
+            pushLog(state, `🃏 ${player.name} comprou cartas e escolheu 1.`);
+            applyPostMainActionBonuses(state, player, rng);
+            return { ok: true };
+          }
+
+          if (type === 'BUILD_DISTRICT') {
+            if (!state.turn.mainActionDone) return { ok: false, error: 'Faça sua ação principal (Ouro ou Cartas) antes de construir.' };
+            if (state.turn.buildsLeft <= 0) return { ok: false, error: 'Limite de construções atingido neste turno.' };
+            const cardIdx = player.hand.findIndex(c => c.uid === action.cardUid);
+            if (cardIdx === -1) return { ok: false, error: 'Carta não está na sua mão.' };
+            const card = player.hand[cardIdx];
+            const def = DEF_MAP[card.defId];
+            if (player.city.some(d => d.defId === card.defId)) {
+              return { ok: false, error: 'Você já possui este distrito na cidade.' };
+            }
+            if (player.gold < def.cost) {
+              return { ok: false, error: 'Ouro insuficiente.' };
+            }
+            player.gold -= def.cost;
+            player.hand.splice(cardIdx, 1);
+            player.city.push({ uid: card.uid, defId: card.defId, builtRound: state.round });
+            state.turn.buildsLeft -= 1;
+            pushLog(state, `🏗️ ${player.name} construiu ${def.name} (${def.cost} 🪙).`);
+
+            if (player.city.length >= state.targetDistricts && state.finalRound === null) {
+              state.finalRound = state.round;
+              state.firstFinisherId = player.id;
+              pushLog(state, `🔔 ${player.name} completou ${state.targetDistricts} distritos! Esta é a última rodada!`);
+            }
+            return { ok: true };
+          }
+
+          if (type === 'COLLECT_TAX') {
+            if (state.turn.taxCollected) return { ok: false, error: 'Imposto já coletado neste turno.' };
+            const amount = getTaxAmount(player, state.turn.rank);
+            if (amount <= 0) return { ok: false, error: 'Nenhum distrito desta cor para cobrar imposto.' };
+            player.gold += amount;
+            state.turn.taxCollected = true;
+            pushLog(state, `💰 ${player.name} cobrou +${amount} ouro(s) de imposto.`);
+            return { ok: true };
+          }
+
+          if (type === 'USE_LAB') {
+            if (!playerHasDistrict(player, 'laboratory')) return { ok: false, error: 'Você não possui o Laboratório.' };
+            if (state.turn.labUsed) return { ok: false, error: 'Laboratório já usado neste turno.' };
+            const idx = player.hand.findIndex(c => c.uid === action.cardUid);
+            if (idx === -1) return { ok: false, error: 'Carta não encontrada na mão.' };
+            const [removed] = player.hand.splice(idx, 1);
+            state.discardPile.push(removed);
+            player.gold += 1;
+            state.turn.labUsed = true;
+            pushLog(state, `⚗️ ${player.name} usou o Laboratório: descartou 1 carta e ganhou +1 ouro.`);
+            return { ok: true };
+          }
+
+          if (type === 'USE_SMITHY') {
+            if (!playerHasDistrict(player, 'smithy')) return { ok: false, error: 'Você não possui a Forja.' };
+            if (state.turn.smithyUsed) return { ok: false, error: 'Forja já usada neste turno.' };
+            if (player.gold < 2) return { ok: false, error: 'Precisa de 2 ouros para usar a Forja.' };
+            player.gold -= 2;
+            const drawn = drawFromDeck(state, 3, rng);
+            player.hand.push(...drawn);
+            state.turn.smithyUsed = true;
+            pushLog(state, `⚒️ ${player.name} pagou 2 ouros na Forja e comprou ${drawn.length} cartas.`);
+            return { ok: true };
+          }
+
+          if (type === 'USE_CHAR_POWER') {
+            if (state.turn.powerUsed) return { ok: false, error: 'Poder do personagem já usado.' };
+            const rank = state.turn.rank;
+
+            if (rank === 1) {
+              const targetRank = Number(action.targetRank);
+              if (targetRank < 2 || targetRank > 8) return { ok: false, error: 'Alvo inválido (2–8).' };
+              state.assassinatedRank = targetRank;
+              state.turn.powerUsed = true;
+              pushLog(state, `🗡️ O Assassino eliminou ${CHARS[targetRank - 1].name}!`);
+              return { ok: true };
+            }
+
+            if (rank === 2) {
+              const targetRank = Number(action.targetRank);
+              if (targetRank < 3 || targetRank > 8 || targetRank === state.assassinatedRank) {
+                return { ok: false, error: 'Não pode roubar Assassino ou o personagem assassinado.' };
+              }
+              state.robbedRank = targetRank;
+              state.thiefPlayerId = player.id;
+              state.turn.powerUsed = true;
+              pushLog(state, `🥷 O Ladrão marcou ${CHARS[targetRank - 1].name} como alvo!`);
+              return { ok: true };
+            }
+
+            if (rank === 3) {
+              if (action.mode === 'swap') {
+                const target = state.players.find(p => p.id === action.targetPlayerId && p.id !== player.id);
+                if (!target) return { ok: false, error: 'Jogador alvo inválido.' };
+                const temp = player.hand;
+                player.hand = target.hand;
+                target.hand = temp;
+                state.turn.powerUsed = true;
+                pushLog(state, `🧙 Mago (${player.name}) trocou toda a mão com ${target.name}!`);
+                return { ok: true };
+              }
+              if (action.mode === 'discard') {
+                const uids = Array.isArray(action.cardUids) ? action.cardUids : [];
+                if (uids.length === 0) return { ok: false, error: 'Selecione ao menos 1 carta.' };
+                const uidSet = new Set(uids);
+                const toDiscard = player.hand.filter(c => uidSet.has(c.uid));
+                if (toDiscard.length !== uids.length) return { ok: false, error: 'Cartas inválidas.' };
+                player.hand = player.hand.filter(c => !uidSet.has(c.uid));
+                state.discardPile.push(...toDiscard);
+                const drawn = drawFromDeck(state, toDiscard.length, rng);
+                player.hand.push(...drawn);
+                state.turn.powerUsed = true;
+                pushLog(state, `🧙 Mago (${player.name}) trocou ${toDiscard.length} carta(s) com o baralho.`);
+                return { ok: true };
+              }
+              return { ok: false, error: 'Modo do Mago inválido.' };
+            }
+
+            if (rank === 8) {
+              const target = state.players.find(p => p.id === action.targetPlayerId);
+              if (!target) return { ok: false, error: 'Jogador alvo inválido.' };
+              const dIdx = target.city.findIndex(d => d.uid === action.districtUid);
+              if (dIdx === -1) return { ok: false, error: 'Distrito não encontrado.' };
+              const district = target.city[dIdx];
+              const check = canDestroyTarget(state, target, district);
+              if (!check.ok) return { ok: false, error: check.reason };
+              if (player.gold < check.cost) return { ok: false, error: `Precisa de ${check.cost} ouro(s).` };
+
+              player.gold -= check.cost;
+              target.city.splice(dIdx, 1);
+              state.turn.powerUsed = true;
+              const def = DEF_MAP[district.defId];
+              pushLog(state, `💥 Condottiere (${player.name}) destruiu ${def.name} de ${target.name} por ${check.cost} ouro(s)!`);
+
+              // Check Cemitério
+              const gyOwner = state.players.find(p => p.id !== player.id && playerHasDistrict(p, 'graveyard') && p.gold >= 1);
+              if (gyOwner) {
+                state.turn.graveyardPrompt = { ownerId: gyOwner.id, district };
+              } else {
+                state.discardPile.push(district);
+              }
+              return { ok: true };
+            }
+
+            return { ok: false, error: 'Este personagem não possui poder de alvo.' };
+          }
+
+          if (type === 'END_TURN') {
+            if (!state.turn.mainActionDone) {
+              return { ok: false, error: 'Realize sua ação principal (Ouro ou Cartas) antes de encerrar.' };
+            }
+            advanceToNextTurn(state, rng);
+            return { ok: true };
+          }
+        }
+
+        return { ok: false, error: 'Ação desconhecida ou fora de hora.' };
+      }
+
+      // =========================================================================
+      // 4. STRICT PRIVACY SANITIZER
+      // =========================================================================
+      function sanitizeStateForPlayer(state, viewerId) {
+        const isGameOver = state.phase === 'GAME_OVER';
+        const step = getCurrentDraftStep(state);
+        const isMyDraftStep = !!(step && state.players[step.playerIdx]?.id === viewerId);
+
+        return {
+          roomCode: state.roomCode,
+          hostId: state.hostId,
+          phase: state.phase,
+          settings: { ...state.settings },
+          round: state.round,
+          crownIndex: state.crownIndex,
+          targetDistricts: state.targetDistricts,
+          finalRound: state.finalRound,
+          firstFinisherId: state.firstFinisherId,
+          deckCount: state.deck.length,
+          discardCount: state.discardPile.length,
+          activeRank: state.activeRank,
+          assassinatedRank: state.assassinatedRank,
+          robbedRank: state.robbedRank,
+          logs: state.logs.slice(-40),
+          chat: state.chat.slice(-40),
+          scores: state.scores,
+          draft: state.draft ? {
+            faceUpDiscards: state.draft.faceUpDiscards.slice(),
+            activePlayerId: step ? state.players[step.playerIdx]?.id : null,
+            action: step ? step.action : null,
+            options: isMyDraftStep ? getDraftOptionsForCurrentStep(state) : null
+          } : null,
+          turn: state.turn ? {
+            playerId: state.turn.playerId,
+            rank: state.turn.rank,
+            mainActionDone: state.turn.mainActionDone,
+            pendingDrawCards: state.turn.playerId === viewerId ? state.turn.pendingDrawCards : null,
+            powerUsed: state.turn.powerUsed,
+            taxCollected: state.turn.taxCollected,
+            buildsLeft: state.turn.buildsLeft,
+            labUsed: state.turn.labUsed,
+            smithyUsed: state.turn.smithyUsed,
+            graveyardPrompt: state.turn.graveyardPrompt ? {
+              ownerId: state.turn.graveyardPrompt.ownerId,
+              district: state.turn.graveyardPrompt.ownerId === viewerId ? state.turn.graveyardPrompt.district : null
+            } : null
+          } : null,
+          players: state.players.map(p => {
+            const isMe = p.id === viewerId;
+            return {
+              id: p.id,
+              name: p.name,
+              avatar: p.avatar,
+              connected: p.connected,
+              gold: p.gold,
+              handCount: p.hand.length,
+              hand: isMe ? p.hand.slice() : null,
+              city: p.city.slice(),
+              characters: p.characters.map(c => ({
+                rank: (isMe || c.revealed || isGameOver) ? c.rank : null,
+                revealed: c.revealed,
+                assassinated: c.assassinated
+              }))
+            };
+          })
+        };
+      }
+
+      // Expose engine hooks if running under Node test environment
+      if (typeof module !== 'undefined' && module.exports) {
+        module.exports = {
+          CHARS, DISTRICT_DEFS, DEF_MAP,
+          createInitialGameState, startNewMatch, handleGameAction,
+          sanitizeStateForPlayer, calculatePlayerScore, getTaxAmount, getDestroyCost
+        };
+        return;
+      }
+
+      // =========================================================================
+      // 5. NETWORK LAYER (PeerJS Host-Authoritative + Reconnect)
+      // =========================================================================
+      const ROOM_PREFIX = 'citadels-v1-';
+      const PEER_CFG = {
+        debug: 1,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      };
+
+      function getOrCreatePlayerId() {
+        let id = sessionStorage.getItem('citadels_tab_pid');
+        if (!id) {
+          id = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          sessionStorage.setItem('citadels_tab_pid', id);
+        }
+        return id;
+      }
+
+      function genRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      const appState = {
+        myId: getOrCreatePlayerId(),
+        myName: localStorage.getItem('citadels_name') || '',
+        myAvatar: localStorage.getItem('citadels_avatar') || AVATARS[0],
+        role: null, // 'host' | 'client'
+        roomCode: null,
+        peer: null,
+        hostConn: null,
+        clientConns: new Map(), // playerId -> DataConnection
+        hostGameState: null,
+        viewState: null,
+        selectedCardUid: null,
+        lastTurnBannerKey: null,
+        unreadChat: false,
+        chatOpen: false,
+        heartbeatTimer: null,
+        reconnectTimer: null,
+        reconnectAttempts: 0
+      };
+
+      function showBanner(text, show = true) {
+        const el = document.getElementById('reconnect-banner');
+        const txt = document.getElementById('reconnect-text');
+        if (txt) txt.textContent = text;
+        el.classList.toggle('hidden', !show);
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const div = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-red-950/95 border-red-500/60 text-red-100'
+          : type === 'gold'
+            ? 'bg-amber-950/95 border-amber-400/70 text-amber-100'
+            : 'bg-stone-900/95 border-stone-600 text-stone-100';
+        div.className = `pop-in px-3.5 py-2 rounded-xl border text-xs font-semibold shadow-xl max-w-xs text-center ${colors}`;
+        div.textContent = msg;
+        container.appendChild(div);
+        setTimeout(() => div.remove(), 2600);
+      }
+
+      function spawnFloatingEmoji(emoji, label) {
+        const layer = document.getElementById('reactions-layer');
+        const wrap = document.createElement('div');
+        const left = 15 + Math.random() * 70;
+        wrap.className = 'float-emoji absolute bottom-28 flex flex-col items-center';
+        wrap.style.left = left + '%';
+        wrap.innerHTML = `<span class="text-3xl drop-shadow">${emoji}</span>${label ? `<span class="text-[10px] font-bold bg-black/70 px-1.5 py-0.5 rounded text-amber-200 mt-0.5">${escapeHtml(label)}</span>` : ''}`;
+        layer.appendChild(wrap);
+        setTimeout(() => wrap.remove(), 2250);
+      }
+
+      function broadcastHostState() {
+        if (appState.role !== 'host' || !appState.hostGameState) return;
+        for (const p of appState.hostGameState.players) {
+          if (p.id === appState.myId) continue;
+          const conn = appState.clientConns.get(p.id);
+          if (conn && conn.open) {
+            conn.send({ type: 'STATE', state: sanitizeStateForPlayer(appState.hostGameState, p.id) });
+          }
+        }
+        applyViewState(sanitizeStateForPlayer(appState.hostGameState, appState.myId));
+      }
+
+      function broadcastEvent(evt) {
+        if (appState.role === 'host') {
+          for (const [, conn] of appState.clientConns) {
+            if (conn && conn.open) conn.send(evt);
+          }
+          handleBroadcastEvent(evt);
+        } else if (appState.hostConn && appState.hostConn.open) {
+          appState.hostConn.send(evt);
+        }
+      }
+
+      function handleBroadcastEvent(evt) {
+        if (evt.type === 'REACTION') {
+          sfx.play('pop');
+          spawnFloatingEmoji(evt.emoji, evt.senderName);
+        }
+      }
+
+      function sendAction(action) {
+        if (appState.role === 'host') {
+          const res = handleGameAction(appState.hostGameState, appState.myId, action);
+          if (!res.ok) {
+            sfx.play('error');
+            showToast(res.error || 'Ação inválida.', 'error');
+            return;
+          }
+          broadcastHostState();
+        } else {
+          if (!appState.hostConn || !appState.hostConn.open) {
+            showToast('Sem conexão com o anfitrião. Tentando reconectar...', 'error');
+            attemptClientReconnect();
+            return;
+          }
+          appState.hostConn.send({ type: 'ACTION', action });
+        }
+      }
+
+      function cleanupNetwork() {
+        if (appState.heartbeatTimer) clearInterval(appState.heartbeatTimer);
+        if (appState.reconnectTimer) clearTimeout(appState.reconnectTimer);
+        appState.heartbeatTimer = null;
+        appState.reconnectTimer = null;
+        appState.clientConns.clear();
+        if (appState.hostConn) {
+          try { appState.hostConn.close(); } catch (_) {}
+          appState.hostConn = null;
+        }
+        if (appState.peer) {
+          try { appState.peer.destroy(); } catch (_) {}
+          appState.peer = null;
+        }
+        showBanner('', false);
+      }
+
+      function startHostRoom(roomCodeOverride = null) {
+        cleanupNetwork();
+        const code = roomCodeOverride || genRoomCode();
+        appState.role = 'host';
+        appState.roomCode = code;
+        localStorage.setItem('citadels_session', JSON.stringify({ role: 'host', roomCode: code }));
+
+        setHomeStatus('Criando sala ' + code + '...');
+        const peer = new Peer(ROOM_PREFIX + code, PEER_CFG);
+        appState.peer = peer;
+
+        peer.on('open', () => {
+          setHomeStatus('', false);
+          appState.hostGameState = createInitialGameState(
+            { id: appState.myId, name: appState.myName, avatar: appState.myAvatar },
+            { roomCode: code }
+          );
+          broadcastHostState();
+          startHeartbeat();
+        });
+
+        peer.on('connection', (conn) => {
+          let boundPlayerId = null;
+
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            const st = appState.hostGameState;
+            if (!st) return;
+
+            if (msg.type === 'JOIN') {
+              const pid = String(msg.playerId || '').slice(0, 32);
+              const pname = String(msg.name || 'Jogador').trim().slice(0, 14) || 'Jogador';
+              const pavatar = AVATARS.includes(msg.avatar) ? msg.avatar : AVATARS[1];
+              if (!pid) return;
+
+              let existing = st.players.find(p => p.id === pid && p.id !== st.hostId);
+              if (!existing && st.phase !== 'LOBBY') {
+                existing = st.players.find(p => !p.connected && p.id !== st.hostId && p.name.toLowerCase() === pname.toLowerCase());
+              }
+              if (existing) {
+                existing.connected = true;
+                existing.name = pname;
+                existing.avatar = pavatar;
+                boundPlayerId = existing.id;
+                appState.clientConns.set(existing.id, conn);
+                conn.send({ type: 'WELCOME', playerId: existing.id });
+                pushLog(st, `🔄 ${pname} reconectou à sala.`);
+                broadcastHostState();
+              } else {
+                if (st.phase !== 'LOBBY') {
+                  conn.send({ type: 'REJECTED', reason: 'A partida já começou!' });
+                  return;
+                }
+                if (st.players.length >= 7) {
+                  conn.send({ type: 'REJECTED', reason: 'Sala cheia (máximo 7 jogadores).' });
+                  return;
+                }
+                st.players.push({
+                  id: pid,
+                  name: pname,
+                  avatar: pavatar,
+                  connected: true,
+                  gold: 2,
+                  hand: [],
+                  city: [],
+                  characters: []
+                });
+                boundPlayerId = pid;
+                appState.clientConns.set(pid, conn);
+                pushLog(st, `👋 ${pname} entrou na sala.`);
+                broadcastHostState();
+              }
+              return;
+            }
+
+            if (!boundPlayerId) return;
+
+            if (msg.type === 'PING') {
+              conn.send({ type: 'PONG' });
+              return;
+            }
+
+            if (msg.type === 'ACTION') {
+              const res = handleGameAction(st, boundPlayerId, msg.action);
+              if (!res.ok) {
+                conn.send({ type: 'ERROR', error: res.error });
+              } else {
+                broadcastHostState();
+              }
+              return;
+            }
+
+            if (msg.type === 'CHAT') {
+              const sender = st.players.find(p => p.id === boundPlayerId);
+              const text = String(msg.text || '').trim().slice(0, 100);
+              if (sender && text) {
+                st.chat.push({ id: Date.now() + Math.random(), name: sender.name, avatar: sender.avatar, text });
+                if (st.chat.length > 50) st.chat.shift();
+                broadcastHostState();
+              }
+              return;
+            }
+
+            if (msg.type === 'REACTION') {
+              broadcastEvent(msg);
+            }
+          });
+
+          const markOffline = () => {
+            if (!boundPlayerId || !appState.hostGameState) return;
+            if (appState.clientConns.get(boundPlayerId) === conn) {
+              const p = appState.hostGameState.players.find(pl => pl.id === boundPlayerId);
+              if (p && p.connected) {
+                p.connected = false;
+                broadcastHostState();
+              }
+            }
+          };
+          conn.on('close', markOffline);
+          conn.on('error', markOffline);
+        });
+
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id' && !roomCodeOverride) {
+            startHostRoom(genRoomCode());
+            return;
+          }
+          setHomeStatus('Erro de rede: ' + (err.message || err.type), true);
+          showToast('Erro de conexão: ' + (err.message || err.type), 'error');
+        });
+      }
+
+      function joinRoomAsClient(code) {
+        cleanupNetwork();
+        const cleanCode = code.trim().toUpperCase();
+        if (cleanCode.length !== 4) {
+          showToast('Digite o código de 4 letras/números.', 'error');
+          return;
+        }
+        appState.role = 'client';
+        appState.roomCode = cleanCode;
+        appState.reconnectAttempts = 0;
+        localStorage.setItem('citadels_session', JSON.stringify({ role: 'client', roomCode: cleanCode }));
+
+        setHomeStatus('Conectando à sala ' + cleanCode + '...', true);
+        connectClientPeer();
+      }
+
+      function connectClientPeer() {
+        if (appState.peer) {
+          try { appState.peer.destroy(); } catch (_) {}
+        }
+        const peer = new Peer(undefined, PEER_CFG);
+        appState.peer = peer;
+
+        peer.on('open', () => {
+          const conn = peer.connect(ROOM_PREFIX + appState.roomCode, { reliable: true });
+          appState.hostConn = conn;
+
+          const timeout = setTimeout(() => {
+            if (!conn.open) {
+              setHomeStatus('Sala não encontrada ou anfitrião offline.', true);
+              showBanner('Tentando conectar à sala ' + appState.roomCode + '...', !!appState.viewState);
+            }
+          }, 6000);
+
+          conn.on('open', () => {
+            clearTimeout(timeout);
+            appState.reconnectAttempts = 0;
+            setHomeStatus('', false);
+            showBanner('', false);
+            conn.send({
+              type: 'JOIN',
+              playerId: appState.myId,
+              name: appState.myName,
+              avatar: appState.myAvatar
+            });
+            startHeartbeat();
+          });
+
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'WELCOME') {
+              if (msg.playerId) {
+                appState.myId = msg.playerId;
+                sessionStorage.setItem('citadels_tab_pid', msg.playerId);
+              }
+            } else if (msg.type === 'STATE') {
+              applyViewState(msg.state);
+            } else if (msg.type === 'REJECTED') {
+              cleanupNetwork();
+              localStorage.removeItem('citadels_session');
+              setHomeStatus(msg.reason, true);
+              showToast(msg.reason, 'error');
+              switchScreen('home');
+            } else if (msg.type === 'ERROR') {
+              sfx.play('error');
+              showToast(msg.error, 'error');
+            } else if (msg.type === 'REACTION') {
+              handleBroadcastEvent(msg);
+            }
+          });
+
+          conn.on('close', () => {
+            if (appState.role === 'client') {
+              showBanner('Conexão perdida. Reconectando...', true);
+              scheduleClientReconnect();
+            }
+          });
+          conn.on('error', () => {
+            if (appState.role === 'client') {
+              showBanner('Instabilidade na rede. Reconectando...', true);
+              scheduleClientReconnect();
+            }
+          });
+        });
+
+        peer.on('error', (err) => {
+          if (err.type === 'peer-unavailable') {
+            setHomeStatus('Sala ' + appState.roomCode + ' não encontrada.', true);
+            if (appState.viewState) {
+              showBanner('Anfitrião desconectado. Tentando...', true);
+              scheduleClientReconnect();
+            }
+          } else {
+            setHomeStatus('Erro ao conectar: ' + (err.message || err.type), true);
+          }
+        });
+      }
+
+      function scheduleClientReconnect() {
+        if (appState.reconnectTimer || appState.role !== 'client') return;
+        appState.reconnectAttempts += 1;
+        const delay = Math.min(8000, 1200 * appState.reconnectAttempts);
+        appState.reconnectTimer = setTimeout(() => {
+          appState.reconnectTimer = null;
+          attemptClientReconnect();
+        }, delay);
+      }
+
+      function attemptClientReconnect() {
+        if (appState.role !== 'client' || !appState.roomCode) return;
+        if (appState.hostConn && appState.hostConn.open) {
+          showBanner('', false);
+          return;
+        }
+        showBanner('Reconectando à sala ' + appState.roomCode + '...', true);
+        connectClientPeer();
+      }
+
+      function startHeartbeat() {
+        if (appState.heartbeatTimer) clearInterval(appState.heartbeatTimer);
+        appState.heartbeatTimer = setInterval(() => {
+          if (appState.role === 'client') {
+            if (appState.hostConn && appState.hostConn.open) {
+              try { appState.hostConn.send({ type: 'PING' }); } catch (_) {}
+            } else if (!document.hidden) {
+              attemptClientReconnect();
+            }
+          }
+        }, 5000);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && appState.role === 'client') {
+          attemptClientReconnect();
+        } else if (!document.hidden && appState.role === 'host' && appState.peer?.disconnected) {
+          try { appState.peer.reconnect(); } catch (_) {}
+        }
+      });
+
+      window.addEventListener('online', () => {
+        if (appState.role === 'client') attemptClientReconnect();
+      });
+
+      // =========================================================================
+      // 6. UI RENDERING & INTERACTIONS
+      // =========================================================================
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function setHomeStatus(text, show = true) {
+        const el = document.getElementById('home-status');
+        el.textContent = text;
+        el.classList.toggle('hidden', !show || !text);
+      }
+
+      function switchScreen(name) {
+        ['home', 'lobby', 'game', 'gameover'].forEach(s => {
+          document.getElementById('screen-' + s).classList.toggle('hidden', s !== name);
+        });
+      }
+
+      function updateMuteUI() {
+        document.querySelectorAll('.mute-icon').forEach(el => {
+          el.textContent = sfx.muted ? '🔇' : '🔊';
+        });
+        document.querySelectorAll('.mute-label').forEach(el => {
+          el.textContent = sfx.muted ? 'Sem Som' : 'Som Ligado';
+        });
+      }
+
+      function applyViewState(view) {
+        const prevPhase = appState.viewState?.phase;
+        const prevLogsLen = appState.viewState?.logs?.length || 0;
+        const prevChatLen = appState.viewState?.chat?.length || 0;
+
+        appState.viewState = view;
+
+        if ((view.logs.length > prevLogsLen || view.chat.length > prevChatLen) && !appState.chatOpen && prevPhase) {
+          appState.unreadChat = true;
+        }
+
+        if (view.phase === 'LOBBY') {
+          switchScreen('lobby');
+          renderLobby(view);
+        } else if (view.phase === 'GAME_OVER') {
+          switchScreen('gameover');
+          renderGameOver(view, prevPhase !== 'GAME_OVER');
+        } else {
+          switchScreen('game');
+          renderMatch(view);
+        }
+
+        if (appState.chatOpen) renderChatDrawer(view);
+        document.getElementById('chat-unread-dot').classList.toggle('hidden', !appState.unreadChat);
+      }
+
+      // ---- Render Lobby ----
+      function renderLobby(view) {
+        const isHost = view.hostId === appState.myId;
+        document.getElementById('lobby-room-code').textContent = view.roomCode;
+        document.getElementById('invite-code-span').textContent = view.roomCode;
+        document.getElementById('lobby-player-count').textContent = `${view.players.length}/7`;
+
+        const list = document.getElementById('lobby-players-list');
+        list.innerHTML = view.players.map((p, idx) => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-stone-950/75 border ${p.id === appState.myId ? 'border-amber-400/50' : 'border-stone-800'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl">${p.avatar}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-stone-100 truncate">
+                  ${escapeHtml(p.name)} ${p.id === appState.myId ? '<span class="text-[10px] text-amber-300">(Você)</span>' : ''}
+                </div>
+                <div class="text-[10px] ${p.connected ? 'text-emerald-400' : 'text-amber-400'}">
+                  ${p.connected ? '● Conectado' : '○ Reconectando...'}
+                </div>
+              </div>
+            </div>
+            ${p.id === view.hostId ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold">Anfitrião</span>' : `<span class="text-xs text-stone-500">#${idx + 1}</span>`}
+          </div>
+        `).join('');
+
+        document.getElementById('lobby-host-settings').classList.toggle('hidden', !isHost);
+        document.getElementById('lobby-client-settings').classList.toggle('hidden', isHost);
+        const startBtn = document.getElementById('btn-start-game');
+        startBtn.classList.toggle('hidden', !isHost);
+        if (isHost) {
+          startBtn.disabled = view.players.length < 2;
+          startBtn.textContent = view.players.length < 2
+            ? '🏰 Aguardando mais jogadores (mín. 2)...'
+            : `🏰 Iniciar Partida (${view.players.length} jogadores)`;
+          document.getElementById('setting-target').value = String(view.settings.targetDistricts);
+          document.getElementById('setting-uniques').value = String(view.settings.includeUniques);
+        }
+      }
+
+      // ---- Render Match ----
+      function renderMatch(view) {
+        const me = view.players.find(p => p.id === appState.myId);
+        if (!me) return;
+
+        document.getElementById('game-room-badge').textContent = view.roomCode;
+        document.getElementById('game-round-pill').textContent = view.finalRound !== null ? `Rodada ${view.round} (FINAL)` : `Rodada ${view.round}`;
+        document.getElementById('game-deck-pill').textContent = `🃏${view.deckCount}`;
+
+        // Opponents Bar
+        const oppBar = document.getElementById('opponents-bar');
+        const opponents = view.players.filter(p => p.id !== appState.myId);
+        const activeTurnId = view.phase === 'DRAFT' ? view.draft?.activePlayerId : view.turn?.playerId;
+
+        oppBar.innerHTML = opponents.map(p => {
+          const pIdx = view.players.findIndex(pl => pl.id === p.id);
+          const hasCrown = pIdx === view.crownIndex;
+          const isTurn = activeTurnId === p.id;
+          const charTags = p.characters.map(c => {
+            if (!c.rank) return '<span class="px-1 rounded bg-stone-800 text-stone-400">?</span>';
+            const ch = CHARS[c.rank - 1];
+            return `<span class="px-1 rounded ${c.assassinated ? 'bg-red-950 text-red-300 line-through' : 'bg-amber-500/20 text-amber-200'}">${ch.emoji}${c.rank}</span>`;
+          }).join('');
+
+          return `
+            <button data-inspect-id="${p.id}" class="shrink-0 min-w-[116px] max-w-[140px] px-2 py-1.5 rounded-xl bg-stone-900/90 border ${isTurn ? 'border-amber-400 turn-glow' : 'border-stone-800'} text-left flex flex-col gap-0.5 active:scale-95 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-stone-100 truncate">${p.avatar} ${escapeHtml(p.name)}</span>
+                <span class="w-2 h-2 rounded-full shrink-0 ${p.connected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}"></span>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-stone-300">
+                <span>🪙${p.gold} 🃏${p.handCount}</span>
+                <span class="font-bold ${p.city.length >= view.targetDistricts ? 'text-emerald-300' : 'text-amber-200'}">🏰${p.city.length}/${view.targetDistricts}</span>
+              </div>
+              <div class="flex items-center gap-1 text-[10px] overflow-hidden">
+                ${hasCrown ? '<span>👑</span>' : ''}${charTags}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        // Character Track 1-8
+        const myRanks = new Set(me.characters.map(c => c.rank));
+        const track = document.getElementById('char-track');
+        track.innerHTML = CHARS.map(ch => {
+          const isCurrent = view.phase === 'TURN' && view.activeRank === ch.rank;
+          const isKilled = view.assassinatedRank === ch.rank;
+          const isRobbed = view.robbedRank === ch.rank;
+          const isMine = myRanks.has(ch.rank);
+          let cls = 'bg-stone-900/80 border-stone-800 text-stone-400';
+          if (isCurrent) cls = 'bg-amber-500/25 border-amber-400 text-amber-200 font-bold';
+          else if (isMine) cls = 'bg-sky-950/60 border-sky-400/50 text-sky-200';
+          if (isKilled) cls += ' opacity-55';
+          return `
+            <div class="relative py-1 rounded-lg border text-center leading-tight ${cls}" title="${ch.rank}. ${ch.name}">
+              <div class="text-[11px]">${ch.emoji}</div>
+              <div class="text-[9px] font-bold">${ch.rank}</div>
+              ${isKilled ? '<span class="absolute -top-1 -right-0.5 text-[10px]">💀</span>' : ''}
+              ${isRobbed ? '<span class="absolute -top-1 -left-0.5 text-[10px]">🥷</span>' : ''}
+            </div>
+          `;
+        }).join('');
+
+        // Turn Banner & Turn Notification
+        const isMyTurn = (view.phase === 'DRAFT' && view.draft?.activePlayerId === appState.myId) ||
+                         (view.phase === 'TURN' && view.turn?.playerId === appState.myId);
+        const isMyGraveyard = view.phase === 'TURN' && view.turn?.graveyardPrompt?.ownerId === appState.myId;
+        const banner = document.getElementById('turn-banner');
+        const bannerText = document.getElementById('turn-banner-text');
+        const bannerBadge = document.getElementById('turn-banner-badge');
+
+        const turnKey = `${view.round}-${view.phase}-${view.draft?.activePlayerId || ''}-${view.turn?.playerId || ''}-${view.turn?.rank || ''}-${isMyGraveyard}`;
+        if (turnKey !== appState.lastTurnBannerKey) {
+          appState.lastTurnBannerKey = turnKey;
+          if (isMyTurn || isMyGraveyard) {
+            sfx.play('turn');
+            haptic([40, 40, 70]);
+          }
+        }
+
+        if (isMyGraveyard) {
+          banner.className = 'shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border border-purple-400 bg-purple-950/70 text-purple-100 text-xs font-semibold flex items-center justify-between gap-2 turn-glow';
+          bannerText.textContent = '🪦 Cemitério: Um distrito foi destruído!';
+          bannerBadge.className = 'shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-400 text-stone-950';
+          bannerBadge.textContent = 'DECIDA';
+        } else if (view.phase === 'DRAFT') {
+          const activeP = view.players.find(p => p.id === view.draft?.activePlayerId);
+          if (isMyTurn) {
+            banner.className = 'shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border border-amber-400 bg-amber-950/70 text-amber-100 text-xs font-semibold flex items-center justify-between gap-2 turn-glow';
+            bannerText.textContent = view.draft.action === 'discard' ? 'Sua vez: Descarte 1 personagem (secreto)' : 'Sua vez: Escolha seu personagem!';
+            bannerBadge.className = 'shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-400 text-stone-950';
+            bannerBadge.textContent = 'SUA VEZ';
+          } else {
+            banner.className = 'shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border border-stone-800 bg-stone-900/80 text-stone-300 text-xs font-semibold flex items-center justify-between gap-2';
+            bannerText.textContent = `Draft: ${activeP ? activeP.name : '...'} escolhendo personagem...`;
+            bannerBadge.className = 'shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold bg-stone-800 text-stone-400';
+            bannerBadge.textContent = 'AGUARDE';
+          }
+        } else if (view.phase === 'TURN' && view.turn) {
+          const activeP = view.players.find(p => p.id === view.turn.playerId);
+          const ch = CHARS[view.turn.rank - 1];
+          if (isMyTurn) {
+            banner.className = 'shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border border-amber-400 bg-amber-950/70 text-amber-100 text-xs font-semibold flex items-center justify-between gap-2 turn-glow';
+            bannerText.textContent = `Seu turno como ${ch.emoji} ${ch.name}!`;
+            bannerBadge.className = 'shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-400 text-stone-950';
+            bannerBadge.textContent = view.turn.mainActionDone ? `Constr: ${view.turn.buildsLeft}` : 'AÇÃO';
+          } else {
+            banner.className = 'shrink-0 mx-2 mt-1.5 px-3 py-1.5 rounded-xl border border-stone-800 bg-stone-900/80 text-stone-300 text-xs font-semibold flex items-center justify-between gap-2';
+            bannerText.textContent = `${activeP ? activeP.name : '...'} jogando como ${ch.emoji} ${ch.name}`;
+            bannerBadge.className = 'shrink-0 text-[10px] px-2 py-0.5 rounded-full font-bold bg-stone-800 text-stone-400';
+            bannerBadge.textContent = 'TURNO';
+          }
+        }
+
+        // Stage: Draft vs Turn
+        const draftEl = document.getElementById('stage-draft');
+        const turnEl = document.getElementById('stage-turn');
+
+        if (view.phase === 'DRAFT') {
+          draftEl.classList.remove('hidden');
+          turnEl.classList.add('hidden');
+          renderDraftStage(view, me, isMyTurn);
+        } else {
+          draftEl.classList.add('hidden');
+          turnEl.classList.remove('hidden');
+          renderTurnStage(view, me, isMyTurn);
+        }
+
+        // Bottom Hand & Summary
+        const myIdx = view.players.findIndex(p => p.id === appState.myId);
+        document.getElementById('me-avatar').textContent = me.avatar;
+        document.getElementById('me-name').textContent = me.name;
+        document.getElementById('me-crown').classList.toggle('hidden', myIdx !== view.crownIndex);
+        document.getElementById('me-gold').textContent = me.gold;
+        document.getElementById('me-hand-count').textContent = me.hand ? me.hand.length : me.handCount;
+        const preview = calculatePlayerScore(me, { targetDistricts: view.targetDistricts, finalRound: view.finalRound, firstFinisherId: view.firstFinisherId });
+        document.getElementById('me-score-preview').textContent = `⭐ ${preview.total}`;
+
+        renderHand(view, me, isMyTurn);
+
+        // Auto-open prompt modals when required
+        if (view.turn?.pendingDrawCards) {
+          openDrawChoiceModal(view.turn.pendingDrawCards);
+        } else if (isMyGraveyard) {
+          openGraveyardModal(view.turn.graveyardPrompt.district);
+        }
+      }
+
+      function renderDraftStage(view, me, isMyTurn) {
+        const fuBox = document.getElementById('draft-faceup-box');
+        const fuList = document.getElementById('draft-faceup-list');
+        if (view.draft.faceUpDiscards.length > 0) {
+          fuBox.classList.remove('hidden');
+          fuList.innerHTML = view.draft.faceUpDiscards.map(r => {
+            const ch = CHARS[r - 1];
+            return `<span class="px-2 py-0.5 rounded bg-stone-800 border border-stone-700 text-stone-300 font-semibold">${ch.emoji} ${ch.rank}. ${ch.name}</span>`;
+          }).join('');
+        } else {
+          fuBox.classList.add('hidden');
+        }
+
+        const instr = document.getElementById('draft-instruction');
+        const grid = document.getElementById('draft-grid');
+
+        if (isMyTurn && view.draft.options) {
+          instr.textContent = view.draft.action === 'discard'
+            ? 'Toque no personagem que deseja DESCARTAR secretamente:'
+            : 'Toque no personagem que deseja ASSUMIR nesta rodada:';
+
+          grid.innerHTML = view.draft.options.map(r => {
+            const ch = CHARS[r - 1];
+            const cm = COLOR_META[ch.color];
+            return `
+              <button data-draft-rank="${r}" class="touch-target p-2.5 rounded-xl border ${cm.card} text-left flex flex-col justify-between gap-1 active:scale-95 transition shadow-md">
+                <div class="flex items-center justify-between">
+                  <span class="font-display font-bold text-sm text-stone-100">${ch.emoji} ${ch.rank}. ${ch.name}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded border ${cm.badge}">${cm.icon}</span>
+                </div>
+                <p class="text-[10px] leading-snug text-stone-300">${ch.power}</p>
+              </button>
+            `;
+          }).join('');
+        } else {
+          const myOwned = me.characters.map(c => CHARS[c.rank - 1]);
+          instr.textContent = 'Aguardando os outros jogadores escolherem...';
+          grid.innerHTML = `
+            <div class="col-span-2 card-wood rounded-xl p-4 text-center space-y-2">
+              <div class="text-2xl animate-pulse">🎭</div>
+              <div class="text-xs text-stone-300">Escolha secreta em andamento.</div>
+              ${myOwned.length ? `
+                <div class="pt-2 border-t border-stone-800">
+                  <div class="text-[10px] text-stone-400 mb-1">Seu(s) personagem(ns) nesta rodada:</div>
+                  <div class="flex justify-center gap-2 flex-wrap">
+                    ${myOwned.map(ch => `<span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">${ch.emoji} ${ch.rank}. ${ch.name}</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+      }
+
+      function renderTurnStage(view, me, isMyTurn) {
+        document.getElementById('my-city-count').textContent = `${me.city.length}/${view.targetDistricts}`;
+
+        const badgesEl = document.getElementById('my-chars-badges');
+        badgesEl.innerHTML = me.characters.map(c => {
+          const ch = CHARS[c.rank - 1];
+          return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${c.assassinated ? 'bg-red-950 text-red-300 line-through' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${ch.emoji}${ch.rank}</span>`;
+        }).join('');
+
+        const cityGrid = document.getElementById('my-city-grid');
+        if (me.city.length === 0) {
+          cityGrid.innerHTML = `<div class="col-span-3 py-6 text-center text-xs text-stone-500">Sua cidade ainda está vazia. Construa distritos da sua mão!</div>`;
+        } else {
+          cityGrid.innerHTML = me.city.map(d => {
+            const def = DEF_MAP[d.defId];
+            const cm = COLOR_META[def.color];
+            return `
+              <button data-city-def="${d.defId}" class="p-1.5 rounded-lg border ${cm.card} text-left flex flex-col justify-between min-h-[54px] active:scale-95 transition">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px]">${cm.icon}</span>
+                  <span class="text-[10px] font-bold text-amber-300">${def.cost}🪙</span>
+                </div>
+                <div class="text-[11px] font-bold text-stone-100 leading-tight truncate">${def.name}</div>
+                ${def.color === 'unique' ? '<div class="text-[9px] text-purple-300 truncate">✨ Especial</div>' : ''}
+              </button>
+            `;
+          }).join('');
+        }
+
+        // Action Dock
+        const bar = document.getElementById('turn-actions-bar');
+        if (!isMyTurn) {
+          bar.innerHTML = `
+            <div class="col-span-2 h-11 rounded-xl bg-stone-900/70 border border-stone-800 flex items-center justify-center text-xs text-stone-400">
+              Aguardando a jogada atual...
+            </div>
+          `;
+          return;
+        }
+
+        const t = view.turn;
+        const buttons = [];
+
+        if (!t.mainActionDone) {
+          buttons.push(`
+            <button id="btn-act-gold" class="touch-target h-11 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+              <span>🪙</span> Pegar +2 Ouro
+            </button>
+          `);
+          const drawLabel = playerHasDistrict(me, 'observatory') ? 'Comprar 3 Cartas' : 'Comprar Cartas';
+          buttons.push(`
+            <button id="btn-act-draw" class="touch-target h-11 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-stone-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+              <span>🃏</span> ${drawLabel}
+            </button>
+          `);
+        }
+
+        // Character power or Tax
+        const rank = t.rank;
+        if (!t.powerUsed && [1, 2, 3, 8].includes(rank)) {
+          const labels = { 1: '🗡️ Assassinar', 2: '🥷 Roubar', 3: '🧙 Magia (Mão)', 8: '💥 Destruir Distrito' };
+          buttons.push(`
+            <button id="btn-act-power" class="touch-target h-11 rounded-xl bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1 shadow">
+              ${labels[rank]}
+            </button>
+          `);
+        }
+
+        const taxAmt = getTaxAmount(me, rank);
+        if (!t.taxCollected && taxAmt > 0) {
+          buttons.push(`
+            <button id="btn-act-tax" class="touch-target h-11 rounded-xl bg-yellow-600 hover:bg-yellow-500 active:scale-95 text-stone-950 font-bold text-xs flex items-center justify-center gap-1 shadow">
+              💰 Imposto (+${taxAmt}🪙)
+            </button>
+          `);
+        }
+
+        if (playerHasDistrict(me, 'smithy') && !t.smithyUsed) {
+          buttons.push(`
+            <button id="btn-act-smithy" ${me.gold < 2 ? 'disabled' : ''} class="touch-target h-11 rounded-xl bg-stone-800 hover:bg-stone-700 disabled:opacity-40 border border-purple-400/50 text-purple-200 font-bold text-xs flex items-center justify-center gap-1">
+              ⚒️ Forja (-2🪙/+3🃏)
+            </button>
+          `);
+        }
+
+        if (t.mainActionDone) {
+          const spanFull = buttons.length % 2 === 0 ? 'col-span-2' : '';
+          buttons.push(`
+            <button id="btn-act-end" class="${spanFull} touch-target h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-stone-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+              <span>✅</span> Encerrar Turno
+            </button>
+          `);
+        }
+
+        bar.innerHTML = buttons.join('');
+      }
+
+      function renderHand(view, me, isMyTurn) {
+        const list = document.getElementById('my-hand-list');
+        const strip = document.getElementById('hand-action-strip');
+        const hand = me.hand || [];
+
+        if (hand.length === 0) {
+          appState.selectedCardUid = null;
+          strip.classList.add('hidden');
+          list.innerHTML = `<div class="w-full flex items-center justify-center text-xs text-stone-500">Sem cartas na mão</div>`;
+          return;
+        }
+
+        if (appState.selectedCardUid && !hand.some(c => c.uid === appState.selectedCardUid)) {
+          appState.selectedCardUid = null;
+        }
+
+        list.innerHTML = hand.map(c => {
+          const def = DEF_MAP[c.defId];
+          const cm = COLOR_META[def.color];
+          const isSel = c.uid === appState.selectedCardUid;
+          const dup = me.city.some(d => d.defId === c.defId);
+          const canAfford = me.gold >= def.cost;
+          return `
+            <button data-hand-uid="${c.uid}" class="shrink-0 w-[96px] p-2 rounded-xl border ${isSel ? 'border-amber-300 ring-2 ring-amber-400/60 -translate-y-0.5' : cm.card} text-left flex flex-col justify-between transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs">${cm.icon}</span>
+                <span class="text-xs font-extrabold ${canAfford ? 'text-amber-300' : 'text-red-400'}">${def.cost}🪙</span>
+              </div>
+              <div class="text-[11px] font-bold text-stone-100 leading-tight line-clamp-2">${def.name}</div>
+              <div class="text-[9px] ${dup ? 'text-red-300' : 'text-stone-400'} truncate">${dup ? 'Já na cidade' : cm.label}</div>
+            </button>
+          `;
+        }).join('');
+
+        if (appState.selectedCardUid) {
+          const card = hand.find(c => c.uid === appState.selectedCardUid);
+          const def = DEF_MAP[card.defId];
+          const dup = me.city.some(d => d.defId === card.defId);
+          const canBuild = isMyTurn && view.phase === 'TURN' && view.turn?.mainActionDone && view.turn.buildsLeft > 0 && !dup && me.gold >= def.cost;
+          const canLab = isMyTurn && view.phase === 'TURN' && playerHasDistrict(me, 'laboratory') && !view.turn?.labUsed;
+
+          strip.classList.remove('hidden');
+          document.getElementById('sel-card-title').textContent = `${COLOR_META[def.color].icon} ${def.name} (${def.cost} 🪙)`;
+          document.getElementById('sel-card-desc').textContent = def.desc;
+
+          const buildBtn = document.getElementById('btn-build-selected');
+          buildBtn.disabled = !canBuild;
+          if (!isMyTurn || view.phase !== 'TURN') buildBtn.textContent = 'Aguarde seu turno';
+          else if (!view.turn.mainActionDone) buildBtn.textContent = 'Faça ação 1º';
+          else if (view.turn.buildsLeft <= 0) buildBtn.textContent = 'Limite atingido';
+          else if (dup) buildBtn.textContent = 'Repetido';
+          else if (me.gold < def.cost) buildBtn.textContent = `Falta ${def.cost - me.gold}🪙`;
+          else buildBtn.textContent = `Construir (${def.cost}🪙)`;
+
+          document.getElementById('btn-lab-discard').classList.toggle('hidden', !canLab);
+        } else {
+          strip.classList.add('hidden');
+        }
+      }
+
+      function renderGameOver(view, justFinished) {
+        if (justFinished) {
+          sfx.play('victory');
+          haptic([80, 50, 120]);
+          spawnConfetti();
+        }
+        const scores = view.scores || [];
+        const winner = scores[0];
+        document.getElementById('winner-subtitle').textContent = winner
+          ? `${winner.avatar} ${winner.name} conquistou a cidadela com ${winner.total} pontos!`
+          : '';
+
+        const medals = ['🥇', '🥈', '🥉'];
+        document.getElementById('podium-list').innerHTML = scores.map((s, idx) => `
+          <div class="card-wood rounded-2xl p-3 border ${idx === 0 ? 'border-amber-400 shadow-lg shadow-amber-900/30' : 'border-stone-800'}">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl">${medals[idx] || `#${idx + 1}`}</span>
+                <span class="text-xl">${s.avatar}</span>
+                <span class="font-bold text-sm text-stone-100 truncate">${escapeHtml(s.name)}</span>
+              </div>
+              <span class="font-display text-lg font-extrabold text-amber-300">${s.total} pts</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1 text-[10px] text-center bg-stone-950/60 rounded-xl p-1.5 text-stone-300">
+              <div><div class="text-stone-500">Distritos</div><div class="font-bold">${s.basePoints}</div></div>
+              <div><div class="text-stone-500">5 Cores</div><div class="font-bold">+${s.all5Bonus}</div></div>
+              <div><div class="text-stone-500">Conclusão</div><div class="font-bold">+${s.finishBonus}</div></div>
+              <div><div class="text-stone-500">Especiais</div><div class="font-bold">+${s.specialBonus}</div></div>
+            </div>
+          </div>
+        `).join('');
+
+        const isHost = view.hostId === appState.myId;
+        document.getElementById('btn-play-again').classList.toggle('hidden', !isHost);
+        document.getElementById('btn-back-lobby').classList.toggle('hidden', !isHost);
+        document.getElementById('gameover-wait-msg').classList.toggle('hidden', isHost);
+      }
+
+      function spawnConfetti() {
+        const colors = ['#eab308', '#3b82f6', '#22c55e', '#ef4444', '#a855f7'];
+        for (let i = 0; i < 28; i++) {
+          const el = document.createElement('div');
+          el.className = 'confetti-piece';
+          el.style.left = Math.random() * 100 + '%';
+          el.style.background = colors[i % colors.length];
+          el.style.animationDuration = (2 + Math.random() * 1.8) + 's';
+          el.style.animationDelay = (Math.random() * 0.5) + 's';
+          document.body.appendChild(el);
+          setTimeout(() => el.remove(), 4200);
+        }
+      }
+
+      // ---- Modals ----
+      let modalLocked = false;
+      function openModal(title, html, locked = false) {
+        modalLocked = locked;
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal-close').classList.toggle('hidden', locked);
+        document.getElementById('modal-overlay').classList.remove('hidden');
+      }
+      function closeModal(force = false) {
+        if (modalLocked && !force) return;
+        modalLocked = false;
+        document.getElementById('modal-overlay').classList.add('hidden');
+      }
+
+      function openDrawChoiceModal(cards) {
+        const html = `
+          <p class="text-xs text-stone-300 mb-3">Escolha <strong>1 carta</strong> para guardar na mão (a outra volta para o descarte):</p>
+          <div class="space-y-2">
+            ${cards.map(c => {
+              const def = DEF_MAP[c.defId];
+              const cm = COLOR_META[def.color];
+              return `
+                <button data-keep-uid="${c.uid}" class="touch-target w-full p-3 rounded-xl border ${cm.card} text-left flex items-center justify-between gap-2 active:scale-[0.98] transition">
+                  <div>
+                    <div class="font-bold text-sm text-stone-100">${cm.icon} ${def.name}</div>
+                    <div class="text-[11px] text-stone-300">${def.desc}</div>
+                  </div>
+                  <span class="shrink-0 font-extrabold text-base text-amber-300">${def.cost}🪙</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+        openModal('🃏 Escolha sua Carta', html, true);
+      }
+
+      function openGraveyardModal(district) {
+        const def = DEF_MAP[district.defId];
+        const cm = COLOR_META[def.color];
+        const html = `
+          <p class="text-xs text-stone-300 mb-3">O Condottiere destruiu <strong>${def.name}</strong>! Graças ao seu <strong>Cemitério</strong>, você pode pagar <strong>1 🪙</strong> para pegar esta carta para sua mão.</p>
+          <div class="p-3 rounded-xl border ${cm.card} mb-4 flex items-center justify-between">
+            <span class="font-bold">${cm.icon} ${def.name}</span>
+            <span class="text-amber-300 font-bold">${def.cost} 🪙</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-gy-accept="false" class="touch-target h-11 rounded-xl bg-stone-800 text-stone-300 font-bold text-xs">Recusar</button>
+            <button data-gy-accept="true" class="touch-target h-11 rounded-xl bg-purple-600 text-white font-bold text-xs">Pagar 1🪙 e Pegar</button>
+          </div>
+        `;
+        openModal('🪦 Cemitério Ativado', html, true);
+      }
+
+      function openInspectModal(playerId) {
+        const view = appState.viewState;
+        const p = view?.players.find(pl => pl.id === playerId);
+        if (!p) return;
+        const html = `
+          <div class="flex items-center justify-between mb-3 text-xs bg-stone-950/60 p-2.5 rounded-xl">
+            <span>🪙 Ouro: <strong>${p.gold}</strong></span>
+            <span>🃏 Mão: <strong>${p.handCount}</strong></span>
+            <span>🏰 Cidade: <strong>${p.city.length}/${view.targetDistricts}</strong></span>
+          </div>
+          ${p.city.length === 0 ? '<p class="text-xs text-stone-400 text-center py-4">Nenhum distrito construído ainda.</p>' : `
+            <div class="grid grid-cols-2 gap-2">
+              ${p.city.map(d => {
+                const def = DEF_MAP[d.defId];
+                const cm = COLOR_META[def.color];
+                return `
+                  <div class="p-2 rounded-xl border ${cm.card}">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                      <span>${cm.icon} ${def.name}</span>
+                      <span class="text-amber-300">${def.cost}🪙</span>
+                    </div>
+                    <div class="text-[10px] text-stone-300 mt-0.5">${def.desc}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+        openModal(`${p.avatar} Cidade de ${p.name}`, html, false);
+      }
+
+      function openCharacterPowerModal() {
+        const view = appState.viewState;
+        const me = view?.players.find(p => p.id === appState.myId);
+        const rank = view?.turn?.rank;
+        if (!view || !me || !rank) return;
+
+        if (rank === 1) {
+          const html = `
+            <p class="text-xs text-stone-300 mb-3">Escolha qual personagem perderá o turno nesta rodada:</p>
+            <div class="grid grid-cols-2 gap-2">
+              ${CHARS.slice(1).map(ch => `
+                <button data-kill-rank="${ch.rank}" class="touch-target p-2.5 rounded-xl bg-stone-900 border border-red-500/40 hover:bg-red-950/40 text-left">
+                  <div class="font-bold text-xs text-stone-100">${ch.emoji} ${ch.rank}. ${ch.name}</div>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          openModal('🗡️ Poder do Assassino', html);
+        } else if (rank === 2) {
+          const html = `
+            <p class="text-xs text-stone-300 mb-3">Escolha qual personagem (3–8) você deseja roubar quando ele revelar:</p>
+            <div class="grid grid-cols-2 gap-2">
+              ${CHARS.slice(2).map(ch => {
+                const dead = view.assassinatedRank === ch.rank;
+                return `
+                  <button data-rob-rank="${ch.rank}" ${dead ? 'disabled' : ''} class="touch-target p-2.5 rounded-xl bg-stone-900 border border-amber-500/40 disabled:opacity-35 text-left">
+                    <div class="font-bold text-xs text-stone-100">${ch.emoji} ${ch.rank}. ${ch.name}</div>
+                    ${dead ? '<div class="text-[10px] text-red-400">Assassino matou</div>' : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+          openModal('🥷 Poder do Ladrão', html);
+        } else if (rank === 3) {
+          const others = view.players.filter(p => p.id !== appState.myId);
+          const hand = me.hand || [];
+          const html = `
+            <div class="space-y-4">
+              <div>
+                <h4 class="text-xs font-bold text-amber-200 mb-1.5">Opção A: Trocar toda a mão com um jogador</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  ${others.map(p => `
+                    <button data-magician-swap="${p.id}" class="touch-target p-2.5 rounded-xl bg-stone-900 border border-purple-500/40 text-left text-xs">
+                      <div class="font-bold">${p.avatar} ${escapeHtml(p.name)}</div>
+                      <div class="text-stone-400">🃏 ${p.handCount} cartas</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="h-px bg-stone-800"></div>
+              <div>
+                <h4 class="text-xs font-bold text-amber-200 mb-1.5">Opção B: Trocar cartas selecionadas com o baralho</h4>
+                ${hand.length === 0 ? '<p class="text-xs text-stone-500">Sua mão está vazia.</p>' : `
+                  <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+                    ${hand.map(c => {
+                      const def = DEF_MAP[c.defId];
+                      return `
+                        <label class="p-2 rounded-xl bg-stone-900 border border-stone-700 flex items-center gap-2 text-xs cursor-pointer">
+                          <input type="checkbox" class="magician-discard-chk accent-purple-500 w-4 h-4" value="${c.uid}" />
+                          <span class="truncate">${COLOR_META[def.color].icon} ${def.name}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                  <button id="btn-magician-discard" class="touch-target w-full h-11 rounded-xl bg-purple-600 text-white font-bold text-xs">Trocar Selecionadas</button>
+                `}
+              </div>
+            </div>
+          `;
+          openModal('🧙 Poder do Mago', html);
+        } else if (rank === 8) {
+          const targets = view.players.map(p => {
+            const completed = p.city.length >= view.targetDistricts;
+            const bishop = p.characters.some(c => c.rank === 5 && !c.assassinated);
+            const items = p.city.map(d => {
+              const def = DEF_MAP[d.defId];
+              const isKeep = d.defId === 'keep';
+              const hasWall = p.city.some(x => x.defId === 'great_wall') && d.defId !== 'great_wall';
+              const cost = Math.max(0, def.cost - 1 + (hasWall ? 1 : 0));
+              const blocked = completed || bishop || isKeep || me.gold < cost;
+              return { d, def, cost, blocked, reason: completed ? 'Cidade completa' : bishop ? 'Bispo' : isKeep ? 'Forte' : me.gold < cost ? 'Sem ouro' : '' };
+            });
+            return { p, completed, bishop, items };
+          });
+
+          const html = `
+            <p class="text-xs text-stone-300 mb-2">Seu ouro atual: <strong class="text-amber-300">${me.gold} 🪙</strong></p>
+            <div class="space-y-3">
+              ${targets.map(({ p, completed, bishop, items }) => `
+                <div class="p-2.5 rounded-xl bg-stone-950/70 border border-stone-800">
+                  <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                    <span>${p.avatar} ${escapeHtml(p.name)}</span>
+                    <span class="text-[10px] ${completed || bishop ? 'text-amber-400' : 'text-stone-400'}">
+                      ${completed ? '🔒 Completa' : bishop ? '⛪ Protegida (Bispo)' : `${p.city.length} distritos`}
+                    </span>
+                  </div>
+                  ${items.length === 0 ? '<div class="text-[11px] text-stone-500">Sem distritos</div>' : `
+                    <div class="grid grid-cols-2 gap-1.5">
+                      ${items.map(({ d, def, cost, blocked, reason }) => `
+                        <button data-warlord-pid="${p.id}" data-warlord-uid="${d.uid}" ${blocked ? 'disabled' : ''} class="touch-target p-2 rounded-lg border border-red-500/35 bg-stone-900 disabled:opacity-40 text-left text-[11px]">
+                          <div class="font-bold truncate">${COLOR_META[def.color].icon} ${def.name}</div>
+                          <div class="text-[10px] ${blocked ? 'text-stone-400' : 'text-red-300 font-bold'}">${blocked ? reason : `Destruir: ${cost}🪙`}</div>
+                        </button>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              `).join('')}
+            </div>
+          `;
+          openModal('💥 Condottiere — Destruir', html);
+        }
+      }
+
+      function openRulesModal() {
+        const html = `
+          <div class="space-y-3 text-xs text-stone-300 leading-relaxed">
+            <div class="p-2.5 rounded-xl bg-stone-950/70 border border-stone-800">
+              <div class="font-bold text-amber-300 mb-1">🎯 Objetivo</div>
+              Construa distritos na sua cidade até atingir a meta (7 ou 8). Quando alguém completa a cidade, a rodada termina normalmente e quem somar mais pontos vence!
+            </div>
+            <div>
+              <div class="font-bold text-amber-300 mb-1">🎭 Ordem dos Personagens (1 a 8)</div>
+              <div class="space-y-1">
+                ${CHARS.map(ch => `<div><strong>${ch.rank}. ${ch.emoji} ${ch.name}:</strong> ${ch.power}</div>`).join('')}
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-stone-950/70 border border-stone-800">
+              <div class="font-bold text-amber-300 mb-1">🏆 Pontuação Final</div>
+              • Soma do custo de todos os distritos<br/>
+              • <strong>+3 pts</strong> se tiver todas as 5 cores na cidade<br/>
+              • <strong>+4 pts</strong> para o 1º a completar a cidade (<strong>+2 pts</strong> outros que completarem na última rodada)<br/>
+              • Bônus de cartas Roxas (Universidade, Portão do Dragão, Tesouro Imperial).
+            </div>
+          </div>
+        `;
+        openModal('📜 Regras de Citadels', html, false);
+      }
+
+      function renderChatDrawer(view) {
+        const box = document.getElementById('chat-messages');
+        box.innerHTML = [
+          ...(view.logs || []).map(l => `<div class="px-2 py-1 rounded-lg bg-stone-900/70 text-stone-300 border border-stone-800/70">${escapeHtml(l.text)}</div>`),
+          ...(view.chat || []).length ? ['<div class="text-[10px] uppercase tracking-wider text-amber-400/80 pt-2">Chat da Mesa</div>'] : [],
+          ...(view.chat || []).map(c => `<div class="px-2 py-1 rounded-lg bg-amber-950/30 border border-amber-500/20 text-stone-100"><strong>${c.avatar} ${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)}</div>`)
+        ].join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      // =========================================================================
+      // 7. DOM EVENT WIRING
+      // =========================================================================
+      function initUI() {
+        // Populate avatars
+        const picker = document.getElementById('avatar-picker');
+        picker.innerHTML = AVATARS.map(av => `
+          <button type="button" data-av="${av}" class="touch-target rounded-xl border text-xl flex items-center justify-center transition ${av === appState.myAvatar ? 'bg-amber-500/25 border-amber-400 scale-105' : 'bg-stone-950/70 border-stone-800'}">${av}</button>
+        `).join('');
+
+        document.getElementById('input-name').value = appState.myName;
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam) {
+          document.getElementById('input-room-code').value = roomParam.toUpperCase().slice(0, 4);
+        } else {
+          try {
+            const saved = JSON.parse(localStorage.getItem('citadels_session') || 'null');
+            if (saved && saved.role === 'client' && typeof saved.roomCode === 'string' && saved.roomCode.length === 4) {
+              document.getElementById('input-room-code').value = saved.roomCode.toUpperCase();
+            }
+          } catch (_) {}
+        }
+
+        updateMuteUI();
+
+        picker.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-av]');
+          if (!btn) return;
+          appState.myAvatar = btn.dataset.av;
+          localStorage.setItem('citadels_avatar', appState.myAvatar);
+          sfx.play('pop');
+          picker.querySelectorAll('[data-av]').forEach(el => {
+            const active = el.dataset.av === appState.myAvatar;
+            el.className = `touch-target rounded-xl border text-xl flex items-center justify-center transition ${active ? 'bg-amber-500/25 border-amber-400 scale-105' : 'bg-stone-950/70 border-stone-800'}`;
+          });
+        });
+
+        function readPlayerProfile() {
+          const val = document.getElementById('input-name').value.trim();
+          if (!val) {
+            sfx.play('error');
+            showToast('Digite seu apelido primeiro!', 'error');
+            document.getElementById('input-name').focus();
+            return false;
+          }
+          appState.myName = val.slice(0, 14);
+          localStorage.setItem('citadels_name', appState.myName);
+          return true;
+        }
+
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+          sfx.ensureCtx();
+          if (!readPlayerProfile()) return;
+          startHostRoom();
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+          sfx.ensureCtx();
+          if (!readPlayerProfile()) return;
+          joinRoomAsClient(document.getElementById('input-room-code').value);
+        });
+
+        document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+          cleanupNetwork();
+          localStorage.removeItem('citadels_session');
+          appState.role = null;
+          appState.viewState = null;
+          switchScreen('home');
+        });
+
+        document.getElementById('btn-copy-invite').addEventListener('click', async () => {
+          const code = appState.roomCode || '';
+          const url = `${window.location.origin}${window.location.pathname}?room=${code}`;
+          try {
+            await navigator.clipboard.writeText(url);
+            sfx.play('pop');
+            showToast('Link copiado! Envie no WhatsApp.', 'gold');
+          } catch (_) {
+            let copied = false;
+            try {
+              const ta = document.createElement('textarea');
+              ta.value = url;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              copied = document.execCommand('copy');
+              ta.remove();
+            } catch (_) {}
+            if (copied) {
+              sfx.play('pop');
+              showToast('Link copiado! Envie no WhatsApp.', 'gold');
+            } else {
+              showToast('Código da sala: ' + code, 'gold');
+            }
+          }
+        });
+
+        document.getElementById('setting-target').addEventListener('change', (e) => {
+          sendAction({ type: 'UPDATE_SETTINGS', targetDistricts: e.target.value });
+        });
+        document.getElementById('setting-uniques').addEventListener('change', (e) => {
+          sendAction({ type: 'UPDATE_SETTINGS', includeUniques: e.target.value === 'true' });
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+          sfx.play('build');
+          sendAction({ type: 'START_GAME' });
+        });
+
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          sfx.play('build');
+          sendAction({ type: 'START_GAME' });
+        });
+        document.getElementById('btn-back-lobby').addEventListener('click', () => {
+          sendAction({ type: 'RETURN_TO_LOBBY' });
+        });
+
+        ['btn-home-mute', 'btn-lobby-mute', 'btn-game-mute'].forEach(id => {
+          document.getElementById(id).addEventListener('click', () => {
+            sfx.toggleMute();
+            updateMuteUI();
+          });
+        });
+
+        ['btn-home-rules', 'btn-game-rules'].forEach(id => {
+          document.getElementById(id).addEventListener('click', openRulesModal);
+        });
+
+        document.getElementById('btn-retry-conn').addEventListener('click', () => {
+          if (appState.role === 'client') attemptClientReconnect();
+        });
+
+        // Reactions
+        document.getElementById('btn-toggle-react').addEventListener('click', () => {
+          document.getElementById('reaction-tray').classList.toggle('hidden');
+        });
+        document.getElementById('reaction-tray').addEventListener('click', (e) => {
+          const btn = e.target.closest('.react-btn');
+          if (!btn) return;
+          document.getElementById('reaction-tray').classList.add('hidden');
+          broadcastEvent({ type: 'REACTION', emoji: btn.dataset.emoji, senderName: appState.myName });
+        });
+
+        // Chat drawer
+        document.getElementById('btn-open-chat').addEventListener('click', () => {
+          appState.chatOpen = true;
+          appState.unreadChat = false;
+          document.getElementById('chat-unread-dot').classList.add('hidden');
+          document.getElementById('chat-drawer').classList.remove('hidden');
+          if (appState.viewState) renderChatDrawer(appState.viewState);
+        });
+        document.getElementById('btn-close-chat').addEventListener('click', () => {
+          appState.chatOpen = false;
+          document.getElementById('chat-drawer').classList.add('hidden');
+        });
+        document.getElementById('chat-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('chat-input');
+          const text = input.value.trim();
+          if (!text) return;
+          input.value = '';
+          if (appState.role === 'host' && appState.hostGameState) {
+            appState.hostGameState.chat.push({ id: Date.now(), name: appState.myName, avatar: appState.myAvatar, text });
+            broadcastHostState();
+          } else if (appState.hostConn?.open) {
+            appState.hostConn.send({ type: 'CHAT', text });
+          }
+        });
+
+        // Delegated Match Clicks
+        document.getElementById('opponents-bar').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-inspect-id]');
+          if (btn) openInspectModal(btn.dataset.inspectId);
+        });
+
+        document.getElementById('draft-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-draft-rank]');
+          if (!btn) return;
+          sfx.play('card');
+          haptic(25);
+          sendAction({ type: 'DRAFT_PICK', rank: Number(btn.dataset.draftRank) });
+        });
+
+        document.getElementById('my-city-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-city-def]');
+          if (!btn) return;
+          const def = DEF_MAP[btn.dataset.cityDef];
+          if (def) showToast(`${COLOR_META[def.color].icon} ${def.name} (${def.cost}🪙): ${def.desc}`);
+        });
+
+        document.getElementById('turn-actions-bar').addEventListener('click', (e) => {
+          const id = e.target.closest('button')?.id;
+          if (!id) return;
+          if (id === 'btn-act-gold') { sfx.play('coin'); haptic(25); sendAction({ type: 'TAKE_GOLD' }); }
+          else if (id === 'btn-act-draw') { sfx.play('card'); haptic(25); sendAction({ type: 'DRAW_CARDS' }); }
+          else if (id === 'btn-act-power') { openCharacterPowerModal(); }
+          else if (id === 'btn-act-tax') { sfx.play('coin'); sendAction({ type: 'COLLECT_TAX' }); }
+          else if (id === 'btn-act-smithy') { sfx.play('card'); sendAction({ type: 'USE_SMITHY' }); }
+          else if (id === 'btn-act-end') { sfx.play('pop'); sendAction({ type: 'END_TURN' }); }
+        });
+
+        document.getElementById('my-hand-list').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-hand-uid]');
+          if (!btn) return;
+          const uid = btn.dataset.handUid;
+          appState.selectedCardUid = appState.selectedCardUid === uid ? null : uid;
+          sfx.play('pop');
+          if (appState.viewState) {
+            const me = appState.viewState.players.find(p => p.id === appState.myId);
+            const isMyTurn = appState.viewState.phase === 'TURN' && appState.viewState.turn?.playerId === appState.myId;
+            renderHand(appState.viewState, me, isMyTurn);
+          }
+        });
+
+        document.getElementById('btn-build-selected').addEventListener('click', () => {
+          if (!appState.selectedCardUid) return;
+          sfx.play('build');
+          haptic(40);
+          sendAction({ type: 'BUILD_DISTRICT', cardUid: appState.selectedCardUid });
+        });
+
+        document.getElementById('btn-lab-discard').addEventListener('click', () => {
+          if (!appState.selectedCardUid) return;
+          sfx.play('coin');
+          sendAction({ type: 'USE_LAB', cardUid: appState.selectedCardUid });
+        });
+
+        document.getElementById('btn-close-sel').addEventListener('click', () => {
+          appState.selectedCardUid = null;
+          document.getElementById('hand-action-strip').classList.add('hidden');
+          if (appState.viewState) {
+            const me = appState.viewState.players.find(p => p.id === appState.myId);
+            const isMyTurn = appState.viewState.phase === 'TURN' && appState.viewState.turn?.playerId === appState.myId;
+            renderHand(appState.viewState, me, isMyTurn);
+          }
+        });
+
+        // Modal delegation
+        document.getElementById('modal-close').addEventListener('click', () => closeModal(false));
+        document.getElementById('modal-overlay').addEventListener('click', (e) => {
+          if (e.target.id === 'modal-overlay') closeModal(false);
+        });
+
+        document.getElementById('modal-body').addEventListener('click', (e) => {
+          const keepBtn = e.target.closest('[data-keep-uid]');
+          if (keepBtn) {
+            sfx.play('card');
+            closeModal(true);
+            sendAction({ type: 'KEEP_DRAWN_CARD', cardUid: keepBtn.dataset.keepUid });
+            return;
+          }
+          const gyBtn = e.target.closest('[data-gy-accept]');
+          if (gyBtn) {
+            closeModal(true);
+            sendAction({ type: 'RESOLVE_GRAVEYARD', accept: gyBtn.dataset.gyAccept === 'true' });
+            return;
+          }
+          const killBtn = e.target.closest('[data-kill-rank]');
+          if (killBtn) {
+            sfx.play('assassin');
+            haptic([60, 30, 60]);
+            closeModal(true);
+            sendAction({ type: 'USE_CHAR_POWER', targetRank: Number(killBtn.dataset.killRank) });
+            return;
+          }
+          const robBtn = e.target.closest('[data-rob-rank]');
+          if (robBtn) {
+            sfx.play('thief');
+            closeModal(true);
+            sendAction({ type: 'USE_CHAR_POWER', targetRank: Number(robBtn.dataset.robRank) });
+            return;
+          }
+          const swapBtn = e.target.closest('[data-magician-swap]');
+          if (swapBtn) {
+            sfx.play('card');
+            closeModal(true);
+            sendAction({ type: 'USE_CHAR_POWER', mode: 'swap', targetPlayerId: swapBtn.dataset.magicianSwap });
+            return;
+          }
+          if (e.target.id === 'btn-magician-discard') {
+            const uids = Array.from(document.querySelectorAll('.magician-discard-chk:checked')).map(c => c.value);
+            if (uids.length === 0) {
+              showToast('Selecione ao menos 1 carta.', 'error');
+              return;
+            }
+            sfx.play('card');
+            closeModal(true);
+            sendAction({ type: 'USE_CHAR_POWER', mode: 'discard', cardUids: uids });
+            return;
+          }
+          const warBtn = e.target.closest('[data-warlord-pid]');
+          if (warBtn) {
+            sfx.play('destroy');
+            haptic([50, 30, 80]);
+            closeModal(true);
+            sendAction({
+              type: 'USE_CHAR_POWER',
+              targetPlayerId: warBtn.dataset.warlordPid,
+              districtUid: warBtn.dataset.warlordUid
+            });
+          }
+        });
+      }
+
+      initUI();
+    })();
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

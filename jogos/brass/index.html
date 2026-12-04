@@ -1,0 +1,3584 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Brass: Birmingham — Edição Mobile Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #12100e;
+      --bg-panel: #1e1915;
+      --bg-panel-2: #28211b;
+      --border-brass: #6e5227;
+      --brass: #d4a24c;
+      --brass-bright: #f0c46d;
+      --copper: #b86b3a;
+      --text-main: #f3ead8;
+      --text-muted: #a69882;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+    .brass-card {
+      background: linear-gradient(160deg, #27201a 0%, #191410 100%);
+      border: 1px solid rgba(212, 162, 76, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(240, 196, 109, 0.14);
+    }
+    .brass-btn {
+      min-height: 44px;
+      min-width: 44px;
+      transition: transform 0.12s ease, filter 0.12s ease, opacity 0.15s ease;
+    }
+    .brass-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .brass-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { opacity: 1; transform: translateY(-20px) scale(1.15); }
+      100% { transform: translateY(-210px) scale(0.95); opacity: 0; }
+    }
+    .emoji-float {
+      animation: floatUp 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pulseTurn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212, 162, 76, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(212, 162, 76, 0); }
+    }
+    .turn-glow {
+      animation: pulseTurn 1.7s infinite;
+    }
+    @keyframes popIn {
+      0% { transform: translateY(14px) scale(0.97); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .sheet-in {
+      animation: popIn 0.18s ease-out forwards;
+    }
+    /* SVG map styling */
+    #map-svg {
+      touch-action: none;
+    }
+    .map-edge-hit {
+      cursor: pointer;
+    }
+    .map-node-hit {
+      cursor: pointer;
+    }
+    .selectable-pulse {
+      animation: pulseStroke 1.15s ease-in-out infinite;
+    }
+    @keyframes pulseStroke {
+      0%, 100% { stroke-opacity: 0.95; stroke-width: 3.2; }
+      50% { stroke-opacity: 0.35; stroke-width: 5.5; }
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-1.5 pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- FLOATING EMOJI OVERLAY -->
+  <div id="reaction-layer" class="fixed inset-0 pointer-events-none z-[110] overflow-hidden"></div>
+
+  <!-- ==================== SCREEN 1: HOME ==================== -->
+  <section id="screen-home" class="flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto overflow-y-auto no-scrollbar">
+    <div class="pt-2 text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/60 border border-amber-700/40 text-amber-300 text-xs tracking-wider uppercase mb-2">
+        <span>⚙️</span> Era Industrial • 2 a 4 Jogadores
+      </div>
+      <h1 class="font-display text-3xl sm:text-4xl font-extrabold tracking-wide text-[#f0c46d] drop-shadow">
+        BRASS
+      </h1>
+      <p class="font-display text-sm tracking-[0.28em] text-[#b89b6d] -mt-1">BIRMINGHAM</p>
+      <p class="text-xs text-[#a69882] mt-2">Multiplayer P2P em tempo real • Sem cadastro</p>
+    </div>
+
+    <div class="brass-card rounded-2xl p-4 my-3 space-y-4">
+      <div>
+        <label for="input-nickname" class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80 mb-1.5">Seu Apelido</label>
+        <input id="input-nickname" type="text" maxlength="14" placeholder="Ex: Magnata Silva"
+          class="w-full h-12 px-3.5 rounded-xl bg-[#12100e] border border-[#523f22] text-[#f3ead8] placeholder-[#6c604e] focus:outline-none focus:border-[#d4a24c] text-base font-medium" />
+      </div>
+
+      <div>
+        <span class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80 mb-1.5">Escolha seu Avatar</span>
+        <div id="avatar-picker" class="grid grid-cols-4 gap-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <button id="btn-create-room" class="brass-btn w-full py-3 rounded-xl font-display font-bold text-base tracking-wide bg-gradient-to-r from-[#b8862d] via-[#d4a24c] to-[#b8862d] text-[#140f0a] shadow-lg shadow-amber-950/60 flex items-center justify-center gap-2">
+        <span>🏭</span> Criar Nova Sala
+      </button>
+
+      <div class="relative flex items-center py-1">
+        <div class="flex-grow border-t border-[#423420]"></div>
+        <span class="flex-shrink mx-3 text-[11px] uppercase tracking-widest text-[#8c7d65]">ou entre com código</span>
+        <div class="flex-grow border-t border-[#423420]"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="input-room-code" type="text" maxlength="4" placeholder="CÓD" autocapitalize="characters"
+          class="w-28 h-12 px-3 rounded-xl bg-[#12100e] border border-[#523f22] text-center font-display text-lg font-bold tracking-[0.2em] uppercase text-[#f0c46d] placeholder-[#5e5242] focus:outline-none focus:border-[#d4a24c]" />
+        <button id="btn-join-room" class="brass-btn flex-1 rounded-xl font-semibold text-sm bg-[#2c231a] border border-[#806030] text-[#f3ead8] hover:bg-[#382d22] flex items-center justify-center gap-1.5">
+          <span>🚂</span> Entrar na Sala
+        </button>
+      </div>
+    </div>
+
+    <div id="reconnect-banner" class="hidden brass-card rounded-xl p-3 mb-2 flex items-center justify-between gap-2 border-amber-500/60">
+      <div class="text-xs">
+        <p class="font-semibold text-amber-300">Partida anterior detectada</p>
+        <p class="text-[#a69882]" id="reconnect-banner-text">Sala ----</p>
+      </div>
+      <button id="btn-quick-reconnect" class="brass-btn px-3 py-2 rounded-lg bg-amber-600 text-[#12100e] font-bold text-xs">Reconectar</button>
+    </div>
+
+    <div class="text-center pb-2 flex items-center justify-between text-xs text-[#8c7d65]">
+      <button id="btn-home-rules" class="brass-btn px-3 py-2 rounded-lg bg-[#1e1915] border border-[#3d3020] text-[#d4c4aa]">📖 Regras Oficiais</button>
+      <button id="btn-home-mute" class="brass-btn px-3 py-2 rounded-lg bg-[#1e1915] border border-[#3d3020] text-[#d4c4aa]">🔊 Som: ON</button>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2: LOBBY ==================== -->
+  <section id="screen-lobby" class="hidden flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto overflow-y-auto no-scrollbar">
+    <div class="flex items-center justify-between">
+      <button id="btn-leave-lobby" class="brass-btn px-3 py-2 rounded-xl bg-[#1e1915] border border-[#453623] text-xs font-medium text-[#d4c4aa]">← Sair</button>
+      <div id="lobby-conn-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 border border-emerald-700/50 text-emerald-300">
+        ● Conectado
+      </div>
+    </div>
+
+    <div class="brass-card rounded-2xl p-4 text-center my-2">
+      <p class="text-[11px] uppercase tracking-[0.2em] text-[#a69882]">Código da Sala</p>
+      <div id="lobby-room-code" class="font-display text-4xl font-extrabold tracking-[0.25em] text-[#f0c46d] my-1">----</div>
+      <button id="btn-copy-invite" class="brass-btn mt-2 w-full py-2.5 rounded-xl bg-[#2a2219] border border-[#735629] text-amber-200 text-sm font-semibold flex items-center justify-center gap-2">
+        <span>🔗</span> Copiar Link de Convite
+      </button>
+    </div>
+
+    <div class="brass-card rounded-2xl p-3.5 flex-1 min-h-0 flex flex-col my-1">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-display text-sm font-bold text-[#f0c46d] tracking-wider uppercase">Jogadores (<span id="lobby-player-count">0</span>/4)</h2>
+        <span class="text-[11px] text-[#a69882]">Mín. 2 • Máx. 4</span>
+      </div>
+      <div id="lobby-players-list" class="space-y-2 overflow-y-auto no-scrollbar flex-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div id="lobby-host-controls" class="hidden pt-3 mt-2 border-t border-[#3b2f1f] space-y-2">
+        <div class="flex gap-2">
+          <button id="btn-add-bot" class="brass-btn flex-1 py-2 rounded-xl bg-[#262019] border border-[#5a4629] text-xs font-semibold text-amber-200">
+            🤖 + Bot IA
+          </button>
+          <button id="btn-remove-bot" class="brass-btn flex-1 py-2 rounded-xl bg-[#262019] border border-[#4a3723] text-xs font-semibold text-[#c5b59d]">
+            − Remover Bot
+          </button>
+        </div>
+        <button id="btn-start-game" class="brass-btn w-full py-3 rounded-xl font-display font-bold text-base bg-gradient-to-r from-[#b8862d] via-[#d4a24c] to-[#b8862d] text-[#140f0a] shadow-lg">
+          ⚙️ Iniciar Partida
+        </button>
+      </div>
+      <div id="lobby-guest-wait" class="hidden pt-3 mt-2 border-t border-[#3b2f1f] text-center text-xs text-amber-200/80">
+        Aguardando o Anfitrião iniciar a partida...
+      </div>
+    </div>
+
+    <p class="text-center text-[11px] text-[#8c7d65] pt-2">Dica: se trocar de aba no celular, você reconecta automaticamente.</p>
+  </section>
+
+  <!-- ==================== SCREEN 3: GAME ==================== -->
+  <section id="screen-game" class="hidden flex-1 flex flex-col h-[100dvh] overflow-hidden">
+    <!-- TOP HUD -->
+    <header class="shrink-0 bg-[#181410] border-b border-[#4d3b22] px-2 py-1.5 flex items-center justify-between gap-1.5 z-20">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span id="hud-era-badge" class="px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-cyan-950/80 border border-cyan-600/50 text-cyan-200 shrink-0">
+          Canais
+        </span>
+        <div class="leading-tight text-[11px] shrink-0">
+          <div class="font-bold text-[#f0c46d]">R<span id="hud-round">1</span>/<span id="hud-max-rounds">10</span></div>
+          <div class="text-[10px] text-[#a69882]">🃏<span id="hud-deck-count">0</span></div>
+        </div>
+      </div>
+
+      <!-- Player Strip -->
+      <div id="hud-players" class="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar px-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-game-react" class="brass-btn w-11 h-11 rounded-xl bg-[#241e18] border border-[#4a3922] flex items-center justify-center text-base" title="Reações">😄</button>
+        <button id="btn-game-mute" class="brass-btn w-11 h-11 rounded-xl bg-[#241e18] border border-[#4a3922] flex items-center justify-center text-sm" title="Som">🔊</button>
+        <button id="btn-game-rules" class="brass-btn w-11 h-11 rounded-xl bg-[#241e18] border border-[#4a3922] flex items-center justify-center text-sm" title="Regras">📖</button>
+      </div>
+    </header>
+
+    <!-- CENTER INTERACTIVE MAP -->
+    <main class="flex-1 min-h-0 relative bg-[#100e0c] overflow-hidden">
+      <svg id="map-svg" viewBox="0 0 1100 760" class="w-full h-full select-none">
+        <defs>
+          <radialGradient id="bgGrad" cx="50%" cy="48%" r="65%">
+            <stop offset="0%" stop-color="#262018" />
+            <stop offset="100%" stop-color="#110e0b" />
+          </radialGradient>
+          <filter id="glowGold" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        <rect width="1100" height="760" fill="url(#bgGrad)" />
+        <!-- Subtle map grid/parchment lines -->
+        <g id="map-viewport" transform="translate(0,0) scale(1)">
+          <g id="layer-decor" opacity="0.16">
+            <circle cx="550" cy="380" r="320" fill="none" stroke="#d4a24c" stroke-width="1" stroke-dasharray="6 8" />
+            <circle cx="550" cy="380" r="210" fill="none" stroke="#d4a24c" stroke-width="0.8" stroke-dasharray="3 6" />
+          </g>
+          <g id="layer-edges"></g>
+          <g id="layer-nodes"></g>
+        </g>
+      </svg>
+
+      <!-- Floating Map Controls (Top Left) -->
+      <div class="absolute top-2 left-2 flex gap-1.5 z-10">
+        <button id="btn-open-markets" class="brass-btn px-2.5 py-1.5 rounded-xl bg-[#1c1712]/90 backdrop-blur border border-[#6e5227] text-xs font-semibold text-[#f3ead8] flex items-center gap-1.5 shadow">
+          <span>⬛</span><span id="pill-coal-price">£1</span>
+          <span class="text-[#6e5227]">|</span>
+          <span>⬜</span><span id="pill-iron-price">£2</span>
+        </button>
+        <button id="btn-open-mats" class="brass-btn px-2.5 py-1.5 rounded-xl bg-[#1c1712]/90 backdrop-blur border border-[#6e5227] text-xs font-semibold text-amber-200 shadow">
+          🏭 Tabuleiro
+        </button>
+        <button id="btn-open-log" class="brass-btn px-2.5 py-1.5 rounded-xl bg-[#1c1712]/90 backdrop-blur border border-[#6e5227] text-xs font-semibold text-[#d4c4aa] shadow relative">
+          💬 Log
+          <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        </button>
+      </div>
+
+      <!-- Floating Map Zoom Controls (Top Right) -->
+      <div class="absolute top-2 right-2 flex flex-col gap-1 z-10">
+        <button id="btn-zoom-in" class="brass-btn w-11 h-11 rounded-xl bg-[#1c1712]/90 border border-[#5e4724] text-base font-bold text-amber-200 shadow">+</button>
+        <button id="btn-zoom-out" class="brass-btn w-11 h-11 rounded-xl bg-[#1c1712]/90 border border-[#5e4724] text-base font-bold text-amber-200 shadow">−</button>
+        <button id="btn-zoom-reset" class="brass-btn w-11 h-11 rounded-xl bg-[#1c1712]/90 border border-[#5e4724] text-xs font-bold text-[#d4c4aa] shadow">⟲</button>
+      </div>
+
+      <!-- Reaction Quick Bar (toggleable) -->
+      <div id="reaction-bar" class="hidden absolute bottom-2 right-2 z-20 brass-card rounded-2xl p-1.5 flex gap-1 shadow-xl">
+        <button class="react-btn brass-btn w-11 h-11 rounded-xl hover:bg-[#33291e] text-xl" data-emoji="👏">👏</button>
+        <button class="react-btn brass-btn w-11 h-11 rounded-xl hover:bg-[#33291e] text-xl" data-emoji="🍺">🍺</button>
+        <button class="react-btn brass-btn w-11 h-11 rounded-xl hover:bg-[#33291e] text-xl" data-emoji="🔥">🔥</button>
+        <button class="react-btn brass-btn w-11 h-11 rounded-xl hover:bg-[#33291e] text-xl" data-emoji="😱">😱</button>
+        <button class="react-btn brass-btn w-11 h-11 rounded-xl hover:bg-[#33291e] text-xl" data-emoji="🚂">🚂</button>
+      </div>
+
+      <!-- Guided Action Wizard Banner -->
+      <div id="action-wizard" class="hidden absolute bottom-2 left-2 right-2 z-20 brass-card rounded-2xl p-2.5 shadow-2xl border-amber-400/70">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="wizard-title" class="text-xs font-bold text-[#f0c46d] truncate">Construir</div>
+            <div id="wizard-desc" class="text-[11px] text-[#e6dac6] leading-snug">Selecione uma carta da sua mão abaixo.</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="wizard-confirm" class="hidden brass-btn px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow">Confirmar</button>
+            <button id="wizard-cancel" class="brass-btn px-3 py-2 rounded-xl bg-[#382a1e] border border-[#6e5227] text-xs font-semibold text-amber-100">Cancelar</button>
+          </div>
+        </div>
+        <div id="wizard-extra" class="mt-2 hidden"></div>
+      </div>
+    </main>
+
+    <!-- BOTTOM DOCK: TURN + ACTIONS + HAND -->
+    <footer class="shrink-0 bg-[#17130f] border-t border-[#4d3b22] px-2 pt-1.5 pb-2 space-y-1.5 z-20">
+      <!-- Turn Status + Connection -->
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div id="turn-banner" class="flex-1 py-1 px-2.5 rounded-lg text-xs font-bold text-center truncate bg-[#241d15] border border-[#4d3b22]">
+          Carregando partida...
+        </div>
+        <div id="game-conn-dot" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-700/40 shrink-0">
+          ● Online
+        </div>
+      </div>
+
+      <!-- 7 Official Action Buttons (horizontally fitted / grid) -->
+      <div id="action-buttons" class="grid grid-cols-7 gap-1">
+        <button data-action="build" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-[#f3ead8]">
+          <span class="text-sm leading-none">🏭</span><span>Construir</span>
+        </button>
+        <button data-action="network" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-[#f3ead8]">
+          <span class="text-sm leading-none">🛤️</span><span>Rede</span>
+        </button>
+        <button data-action="develop" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-[#f3ead8]">
+          <span class="text-sm leading-none">⚙️</span><span>Desenv.</span>
+        </button>
+        <button data-action="sell" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-[#f3ead8]">
+          <span class="text-sm leading-none">🍺</span><span>Vender</span>
+        </button>
+        <button data-action="loan" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-amber-300">
+          <span class="text-sm leading-none">💷</span><span>£30</span>
+        </button>
+        <button data-action="scout" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#5e4724] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-purple-200">
+          <span class="text-sm leading-none">🃏</span><span>Coringa</span>
+        </button>
+        <button data-action="pass" class="act-btn brass-btn rounded-xl bg-[#272018] border border-[#4a3922] flex flex-col items-center justify-center py-1 text-[10px] font-semibold text-[#a69882]">
+          <span class="text-sm leading-none">⏭️</span><span>Passar</span>
+        </button>
+      </div>
+
+      <!-- Player Hand Cards -->
+      <div id="hand-container" class="flex items-stretch gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-h-[72px]">
+        <!-- Populated by JS -->
+      </div>
+    </footer>
+  </section>
+
+  <!-- ==================== SCREEN 4: GAME OVER ==================== -->
+  <section id="screen-gameover" class="hidden flex-1 flex flex-col justify-between p-4 max-w-md w-full mx-auto overflow-y-auto no-scrollbar">
+    <div class="text-center pt-3">
+      <div class="text-4xl mb-1">🏆</div>
+      <h1 class="font-display text-2xl font-extrabold text-[#f0c46d] tracking-wide">FIM DA ERA DAS FERROVIAS</h1>
+      <p id="gameover-winner-sub" class="text-sm text-amber-200 mt-1"></p>
+    </div>
+
+    <div id="gameover-podium" class="space-y-2.5 my-4">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="brass-card rounded-xl p-3 text-xs text-[#a69882] space-y-1">
+      <p class="font-semibold text-[#d4c4aa]">Critérios de Desempate Oficiais:</p>
+      <p>1º Maior Pontuação (VP) • 2º Maior Nível de Renda • 3º Maior Dinheiro (£)</p>
+    </div>
+
+    <div class="pt-4 pb-2 space-y-2">
+      <button id="btn-play-again" class="hidden brass-btn w-full py-3.5 rounded-xl font-display font-bold text-base bg-gradient-to-r from-[#b8862d] via-[#d4a24c] to-[#b8862d] text-[#140f0a] shadow-lg">
+        🔄 Jogar Novamente (Mesma Sala)
+      </button>
+      <p id="gameover-wait-host" class="hidden text-center text-xs text-amber-200/80 py-2">Aguardando o Anfitrião iniciar uma nova partida...</p>
+      <button id="btn-gameover-home" class="brass-btn w-full py-3 rounded-xl bg-[#241e18] border border-[#523f22] text-sm font-semibold text-[#d4c4aa]">
+        Sair para o Início
+      </button>
+    </div>
+  </section>
+
+  <!-- ==================== MODALS & BOTTOM SHEETS ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-card" class="sheet-in w-full max-w-lg max-h-[85dvh] brass-card rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden border-t-2 border-[#d4a24c]/60">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#3d3020] shrink-0">
+        <h3 id="modal-title" class="font-display font-bold text-base text-[#f0c46d]">Título</h3>
+        <button id="modal-close" class="brass-btn w-11 h-11 rounded-xl bg-[#272018] text-[#d4c4aa] font-bold text-lg">✕</button>
+      </div>
+      <div id="modal-body" class="p-4 overflow-y-auto no-scrollbar space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+     1. OFFICIAL BRASS: BIRMINGHAM DATA & RULES CONSTANTS
+     ========================================================================== */
+  const PLAYER_COLORS = [
+    { id: 'red',    name: 'Vermelho', hex: '#d9534f', bg: 'bg-red-700',    border: 'border-red-400' },
+    { id: 'yellow', name: 'Amarelo',  hex: '#e6b83a', bg: 'bg-amber-500',  border: 'border-amber-200' },
+    { id: 'purple', name: 'Roxo',     hex: '#9b6bc2', bg: 'bg-purple-600', border: 'border-purple-300' },
+    { id: 'teal',   name: 'Azul-Petróleo', hex: '#38a3a5', bg: 'bg-teal-600', border: 'border-teal-300' }
+  ];
+
+  const AVATARS = ['🎩', '🚂', '⚙️', '🏭', '🍺', '🪙', '💎', '👑'];
+
+  const INDUSTRY_META = {
+    cotton:  { name: 'Algodão',   short: 'ALG', color: '#f3ead8', text: '#1a1510', icon: '🧶' },
+    coal:    { name: 'Carvão',    short: 'CRV', color: '#2b2b30', text: '#f3ead8', icon: '⬛' },
+    iron:    { name: 'Ferro',     short: 'FER', color: '#848d96', text: '#111315', icon: '⬜' },
+    manuf:   { name: 'Manufat.',  short: 'MAN', color: '#5482a9', text: '#ffffff', icon: '📦' },
+    pottery: { name: 'Cerâmica',  short: 'CER', color: '#c45b3b', text: '#ffffff', icon: '🏺' },
+    brewery: { name: 'Cervejaria',short: 'CRV', color: '#d98a26', text: '#140f0a', icon: '🍺' }
+  };
+
+  // Official Brass: Birmingham Player Mat Industry Tiles
+  const INDUSTRY_SPECS = {
+    cotton: [
+      { level: 1, count: 3, canalOnly: true,  railOnly: false, cost: 12, coal: 0, iron: 0, beerReq: 1, vp: 5,  inc: 5, links: 1 },
+      { level: 2, count: 2, canalOnly: false, railOnly: false, cost: 14, coal: 1, iron: 0, beerReq: 1, vp: 5,  inc: 4, links: 2 },
+      { level: 3, count: 3, canalOnly: false, railOnly: false, cost: 16, coal: 1, iron: 1, beerReq: 1, vp: 9,  inc: 3, links: 1 },
+      { level: 4, count: 3, canalOnly: false, railOnly: true,  cost: 18, coal: 1, iron: 1, beerReq: 1, vp: 12, inc: 2, links: 1 }
+    ],
+    coal: [
+      { level: 1, count: 1, canalOnly: true,  railOnly: false, cost: 5,  coal: 0, iron: 0, cubes: 2, vp: 1, inc: 4, links: 2 },
+      { level: 2, count: 2, canalOnly: false, railOnly: false, cost: 7,  coal: 0, iron: 0, cubes: 3, vp: 2, inc: 7, links: 1 },
+      { level: 3, count: 2, canalOnly: false, railOnly: false, cost: 8,  coal: 0, iron: 1, cubes: 4, vp: 3, inc: 6, links: 1 },
+      { level: 4, count: 2, canalOnly: false, railOnly: false, cost: 10, coal: 0, iron: 1, cubes: 5, vp: 4, inc: 5, links: 1 }
+    ],
+    iron: [
+      { level: 1, count: 1, canalOnly: true,  railOnly: false, cost: 5,  coal: 1, iron: 0, cubes: 4, vp: 3, inc: 3, links: 1 },
+      { level: 2, count: 1, canalOnly: false, railOnly: false, cost: 7,  coal: 1, iron: 0, cubes: 4, vp: 5, inc: 3, links: 1 },
+      { level: 3, count: 1, canalOnly: false, railOnly: false, cost: 9,  coal: 1, iron: 0, cubes: 5, vp: 7, inc: 2, links: 1 },
+      { level: 4, count: 1, canalOnly: false, railOnly: false, cost: 12, coal: 1, iron: 0, cubes: 6, vp: 9, inc: 1, links: 1 }
+    ],
+    manuf: [
+      { level: 1, count: 1, canalOnly: true,  railOnly: false, cost: 8,  coal: 1, iron: 0, beerReq: 1, vp: 3,  inc: 5, links: 2 },
+      { level: 2, count: 2, canalOnly: false, railOnly: false, cost: 10, coal: 0, iron: 1, beerReq: 1, vp: 5,  inc: 1, links: 1 },
+      { level: 3, count: 1, canalOnly: false, railOnly: false, cost: 12, coal: 2, iron: 0, beerReq: 0, vp: 4,  inc: 4, links: 0 },
+      { level: 4, count: 1, canalOnly: false, railOnly: false, cost: 8,  coal: 0, iron: 1, beerReq: 1, vp: 3,  inc: 6, links: 1 },
+      { level: 5, count: 2, canalOnly: false, railOnly: false, cost: 16, coal: 1, iron: 0, beerReq: 2, vp: 8,  inc: 2, links: 2 },
+      { level: 6, count: 1, canalOnly: false, railOnly: false, cost: 20, coal: 0, iron: 0, beerReq: 1, vp: 7,  inc: 6, links: 1 },
+      { level: 7, count: 1, canalOnly: false, railOnly: false, cost: 16, coal: 1, iron: 1, beerReq: 0, vp: 9,  inc: 4, links: 0 },
+      { level: 8, count: 2, canalOnly: false, railOnly: false, cost: 20, coal: 0, iron: 2, beerReq: 1, vp: 11, inc: 1, links: 1 }
+    ],
+    pottery: [
+      { level: 1, count: 1, canalOnly: false, railOnly: false, noDevelop: true,  cost: 17, coal: 0, iron: 1, beerReq: 1, vp: 10, inc: 5, links: 1 },
+      { level: 2, count: 1, canalOnly: false, railOnly: false, noDevelop: false, cost: 0,  coal: 1, iron: 0, beerReq: 1, vp: 1,  inc: 1, links: 1 },
+      { level: 3, count: 1, canalOnly: false, railOnly: false, noDevelop: true,  cost: 22, coal: 2, iron: 0, beerReq: 2, vp: 11, inc: 5, links: 1 },
+      { level: 4, count: 1, canalOnly: false, railOnly: false, noDevelop: false, cost: 0,  coal: 1, iron: 0, beerReq: 1, vp: 1,  inc: 1, links: 1 },
+      { level: 5, count: 1, canalOnly: false, railOnly: true,  noDevelop: false, cost: 24, coal: 2, iron: 0, beerReq: 2, vp: 20, inc: 5, links: 1 }
+    ],
+    brewery: [
+      { level: 1, count: 2, canalOnly: true,  railOnly: false, cost: 5, coal: 0, iron: 1, beerCanal: 1, beerRail: 1, vp: 4,  inc: 4, links: 2 },
+      { level: 2, count: 2, canalOnly: false, railOnly: false, cost: 7, coal: 0, iron: 1, beerCanal: 1, beerRail: 2, vp: 5,  inc: 5, links: 2 },
+      { level: 3, count: 2, canalOnly: false, railOnly: false, cost: 9, coal: 0, iron: 1, beerCanal: 1, beerRail: 2, vp: 7,  inc: 5, links: 2 },
+      { level: 4, count: 1, canalOnly: false, railOnly: true,  cost: 9, coal: 0, iron: 1, beerCanal: 2, beerRail: 2, vp: 10, inc: 5, links: 2 }
+    ]
+  };
+
+  // Income track: space 0..99 -> level -10..+30
+  function spaceToIncomeLevel(space) {
+    const s = Math.max(0, Math.min(99, space));
+    if (s <= 10) return s - 10;                       // -10..0 (1 space/level)
+    if (s <= 30) return Math.ceil((s - 10) / 2);      // +1..+10 (2 spaces/level)
+    if (s <= 60) return 10 + Math.ceil((s - 30) / 3); // +11..+20 (3 spaces/level)
+    if (s <= 96) return 20 + Math.ceil((s - 60) / 4); // +21..+29 (4 spaces/level)
+    return 30;                                        // 97..99 -> +30
+  }
+
+  function maxSpaceForIncomeLevel(level) {
+    if (level <= 0) return Math.max(0, level + 10);
+    if (level <= 10) return 10 + level * 2;
+    if (level <= 20) return 30 + (level - 10) * 3;
+    if (level <= 29) return 60 + (level - 20) * 4;
+    return 99;
+  }
+
+  // Coal Market: 14 slots (prices 1,1,2,2,3,3,4,4,5,5,6,6,7,7; overflow 8)
+  const COAL_MARKET_PRICES = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7];
+  // Iron Market: 10 slots (prices 1,1,2,2,3,3,4,4,5,5; overflow 6)
+  const IRON_MARKET_PRICES = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
+
+  // Map Nodes: 20 cities + 2 farm breweries + 5 external merchants
+  const MAP_NODES = {
+    // External Merchants
+    warrington:    { id: 'warrington',    name: 'Warrington',      type: 'merchant', x: 165, y: 78,  minPlayers: 3, maxMerchants: 2, bonus: 'money5',  bonusText: '+£5' },
+    nottingham:    { id: 'nottingham',    name: 'Nottingham',      type: 'merchant', x: 965, y: 120, minPlayers: 4, maxMerchants: 2, bonus: 'vp3',     bonusText: '+3 VP' },
+    shrewsbury:    { id: 'shrewsbury',    name: 'Shrewsbury',      type: 'merchant', x: 85,  y: 415, minPlayers: 2, maxMerchants: 1, bonus: 'vp4',     bonusText: '+4 VP' },
+    gloucester:    { id: 'gloucester',    name: 'Gloucester',      type: 'merchant', x: 350, y: 695, minPlayers: 2, maxMerchants: 2, bonus: 'develop', bonusText: '+1 Desenv.' },
+    oxford:        { id: 'oxford',        name: 'Oxford',          type: 'merchant', x: 895, y: 685, minPlayers: 2, maxMerchants: 2, bonus: 'income2', bonusText: '+2 Renda' },
+
+    // North Cities
+    stoke:         { id: 'stoke',         name: 'Stoke-on-Trent',  type: 'city', region: '#5482a9', x: 315, y: 120, slots: [['cotton','manuf'], ['pottery','iron'], ['manuf']] },
+    leek:          { id: 'leek',          name: 'Leek',            type: 'city', region: '#5482a9', x: 525, y: 82,  slots: [['cotton','manuf'], ['cotton','coal']] },
+    belper:        { id: 'belper',        name: 'Belper',          type: 'city', region: '#5482a9', x: 755, y: 80,  slots: [['cotton','manuf'], ['coal'], ['pottery']] },
+    stone:         { id: 'stone',         name: 'Stone',           type: 'city', region: '#5482a9', x: 325, y: 230, slots: [['cotton','brewery'], ['manuf','coal']] },
+    uttoxeter:     { id: 'uttoxeter',     name: 'Uttoxeter',       type: 'city', region: '#5482a9', x: 545, y: 195, slots: [['manuf','brewery'], ['cotton','brewery']] },
+    derby:         { id: 'derby',         name: 'Derby',           type: 'city', region: '#5482a9', x: 790, y: 185, slots: [['cotton','brewery'], ['cotton','manuf'], ['iron']] },
+
+    // Central / West Cities
+    stafford:      { id: 'stafford',      name: 'Stafford',        type: 'city', region: '#9b6bc2', x: 290, y: 340, slots: [['manuf','brewery'], ['pottery']] },
+    burton:        { id: 'burton',        name: 'Burton',          type: 'city', region: '#9b6bc2', x: 660, y: 290, slots: [['manuf','coal'], ['brewery']] },
+    farm_cannock:  { id: 'farm_cannock',  name: 'Fazenda Cannock', type: 'farm', region: '#9b6bc2', x: 430, y: 315, slots: [['brewery']] },
+    cannock:       { id: 'cannock',       name: 'Cannock',         type: 'city', region: '#9b6bc2', x: 465, y: 395, slots: [['manuf','coal'], ['coal']] },
+    tamworth:      { id: 'tamworth',      name: 'Tamworth',        type: 'city', region: '#9b6bc2', x: 720, y: 385, slots: [['cotton','coal'], ['cotton','coal']] },
+    coalbrookdale: { id: 'coalbrookdale', name: 'Coalbrookdale',   type: 'city', region: '#c45b3b', x: 185, y: 455, slots: [['iron','manuf'], ['iron'], ['coal']] },
+    wolverhampton: { id: 'wolverhampton', name: 'Wolverhampton',   type: 'city', region: '#c45b3b', x: 345, y: 465, slots: [['manuf'], ['manuf','coal']] },
+    walsall:       { id: 'walsall',       name: 'Walsall',         type: 'city', region: '#c45b3b', x: 530, y: 465, slots: [['iron','manuf'], ['manuf','brewery']] },
+    nuneaton:      { id: 'nuneaton',      name: 'Nuneaton',        type: 'city', region: '#d98a26', x: 880, y: 420, slots: [['manuf','brewery'], ['cotton','coal']] },
+
+    // South / Birmingham Core
+    dudley:        { id: 'dudley',        name: 'Dudley',          type: 'city', region: '#c45b3b', x: 435, y: 545, slots: [['coal'], ['iron']] },
+    birmingham:    { id: 'birmingham',    name: 'Birmingham',      type: 'city', region: '#d98a26', x: 665, y: 525, slots: [['cotton','manuf'], ['manuf'], ['iron'], ['manuf']] },
+    coventry:      { id: 'coventry',      name: 'Coventry',        type: 'city', region: '#d98a26', x: 910, y: 545, slots: [['pottery'], ['manuf','coal'], ['iron','manuf']] },
+    kidderminster: { id: 'kidderminster', name: 'Kidderminster',   type: 'city', region: '#789e64', x: 255, y: 590, slots: [['cotton','coal'], ['cotton']] },
+    farm_kidder:   { id: 'farm_kidder',   name: 'Fazenda Sul',     type: 'farm', region: '#789e64', x: 410, y: 615, slots: [['brewery']] },
+    worcester:     { id: 'worcester',     name: 'Worcester',       type: 'city', region: '#789e64', x: 270, y: 685, slots: [['cotton'], ['cotton']] },
+    redditch:      { id: 'redditch',      name: 'Redditch',        type: 'city', region: '#789e64', x: 575, y: 635, slots: [['manuf','coal'], ['iron']] }
+  };
+
+  // Map Edges: [a, b, canalAllowed, railAllowed]
+  const MAP_EDGES = [
+    ['warrington', 'stoke', true, true],
+    ['stoke', 'leek', true, true],
+    ['stoke', 'stone', true, true],
+    ['leek', 'belper', false, true],
+    ['belper', 'derby', true, true],
+    ['derby', 'nottingham', true, true],
+    ['derby', 'burton', true, true],
+    ['derby', 'uttoxeter', false, true],
+    ['uttoxeter', 'stone', false, true],
+    ['uttoxeter', 'burton', false, true],
+    ['stone', 'stafford', true, true],
+    ['stone', 'burton', true, true],
+    ['stafford', 'cannock', true, true],
+    ['cannock', 'farm_cannock', true, true],
+    ['farm_cannock', 'walsall', true, true],
+    ['cannock', 'wolverhampton', true, true],
+    ['cannock', 'walsall', true, true],
+    ['burton', 'tamworth', true, true],
+    ['tamworth', 'walsall', false, true],
+    ['tamworth', 'nuneaton', true, true],
+    ['tamworth', 'birmingham', true, true],
+    ['nuneaton', 'coventry', true, true],
+    ['nuneaton', 'birmingham', false, true],
+    ['coventry', 'birmingham', true, true],
+    ['birmingham', 'walsall', true, true],
+    ['birmingham', 'dudley', true, true],
+    ['birmingham', 'redditch', false, true],
+    ['birmingham', 'oxford', true, true],
+    ['birmingham', 'worcester', true, true],
+    ['redditch', 'worcester', true, true],
+    ['redditch', 'gloucester', true, true],
+    ['worcester', 'gloucester', true, true],
+    ['worcester', 'kidderminster', true, true],
+    ['worcester', 'farm_kidder', true, true],
+    ['farm_kidder', 'kidderminster', true, true],
+    ['kidderminster', 'dudley', true, true],
+    ['kidderminster', 'coalbrookdale', true, true],
+    ['dudley', 'wolverhampton', true, true],
+    ['dudley', 'coalbrookdale', true, true],
+    ['wolverhampton', 'coalbrookdale', true, true],
+    ['wolverhampton', 'walsall', true, true],
+    ['coalbrookdale', 'shrewsbury', true, true]
+  ].map((e, idx) => ({ id: `e${idx}`, a: e[0], b: e[1], canal: e[2], rail: e[3] }));
+
+  // Card Deck Template (2p = 40, 3p = 54, 4p = 64)
+  const DECK_SPEC = [
+    // Location Cards: [locId, c2, c3, c4]
+    { kind: 'location', target: 'birmingham',    counts: [3, 3, 3] },
+    { kind: 'location', target: 'coalbrookdale', counts: [3, 3, 3] },
+    { kind: 'location', target: 'dudley',        counts: [2, 2, 2] },
+    { kind: 'location', target: 'kidderminster', counts: [2, 2, 2] },
+    { kind: 'location', target: 'wolverhampton', counts: [2, 2, 2] },
+    { kind: 'location', target: 'worcester',     counts: [2, 2, 2] },
+    { kind: 'location', target: 'coventry',      counts: [2, 2, 2] },
+    { kind: 'location', target: 'burton',        counts: [2, 2, 2] },
+    { kind: 'location', target: 'stoke',         counts: [2, 3, 3] },
+    { kind: 'location', target: 'walsall',       counts: [1, 2, 2] },
+    { kind: 'location', target: 'stafford',      counts: [1, 2, 2] },
+    { kind: 'location', target: 'derby',         counts: [1, 2, 2] },
+    { kind: 'location', target: 'stone',         counts: [1, 2, 2] },
+    { kind: 'location', target: 'tamworth',      counts: [1, 1, 1] },
+    { kind: 'location', target: 'nuneaton',      counts: [1, 1, 2] },
+    { kind: 'location', target: 'redditch',      counts: [0, 1, 1] },
+    { kind: 'location', target: 'belper',        counts: [0, 0, 2] },
+    { kind: 'location', target: 'leek',          counts: [0, 0, 2] },
+    { kind: 'location', target: 'uttoxeter',     counts: [0, 0, 1] },
+    // Industry Cards
+    { kind: 'industry', target: 'iron',    counts: [3, 4, 4] },
+    { kind: 'industry', target: 'coal',    counts: [2, 3, 4] },
+    { kind: 'industry', target: 'manuf',   counts: [3, 5, 6] },
+    { kind: 'industry', target: 'cotton',  counts: [2, 3, 4] },
+    { kind: 'industry', target: 'brewery', counts: [2, 4, 4] },
+    { kind: 'industry', target: 'pottery', counts: [2, 3, 4] }
+  ];
+
+  const MERCHANT_POOL = {
+    2: ['blank', 'blank', 'cotton', 'manuf', 'all'],
+    3: ['blank', 'blank', 'cotton', 'manuf', 'all', 'blank', 'pottery'],
+    4: ['blank', 'blank', 'cotton', 'manuf', 'all', 'blank', 'pottery', 'cotton', 'manuf']
+  };
+
+  /* ==========================================================================
+     2. PURE HOST-AUTHORITATIVE BRASS: BIRMINGHAM GAME ENGINE
+     ========================================================================== */
+  const Engine = (() => {
+    function shuffle(arr, rng = Math.random) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function createPlayerMat() {
+      const mat = {};
+      for (const type of Object.keys(INDUSTRY_SPECS)) {
+        const stack = [];
+        for (const spec of INDUSTRY_SPECS[type]) {
+          for (let i = 0; i < spec.count; i++) {
+            stack.push({ type, ...spec, uid: `${type}_L${spec.level}_${i}` });
+          }
+        }
+        mat[type] = stack; // index 0 = lowest available tile
+      }
+      return mat;
+    }
+
+    function buildDeck(playerCount, rng = Math.random) {
+      const idx = playerCount === 2 ? 0 : playerCount === 3 ? 1 : 2;
+      const cards = [];
+      let id = 1;
+      for (const item of DECK_SPEC) {
+        const n = item.counts[idx];
+        for (let i = 0; i < n; i++) {
+          cards.push({ id: `c${id++}`, kind: item.kind, target: item.target, wild: false });
+        }
+      }
+      return shuffle(cards, rng);
+    }
+
+    function createNewGame(lobbyPlayers, rng = Math.random) {
+      const n = lobbyPlayers.length;
+      if (n < 2 || n > 4) throw new Error('Número de jogadores deve ser entre 2 e 4.');
+
+      const shuffledOrder = shuffle(lobbyPlayers, rng);
+      const players = shuffledOrder.map((lp, idx) => ({
+        id: lp.id,
+        name: lp.name,
+        avatar: lp.avatar,
+        isBot: !!lp.isBot,
+        colorIdx: idx,
+        money: 17,
+        incomeSpace: 10, // level 0
+        vp: 0,
+        canalVp: 0,
+        railVp: 0,
+        spentThisRound: 0,
+        linksRemaining: 14,
+        hand: [],
+        discard: [],
+        mat: createPlayerMat()
+      }));
+
+      // Setup board slots
+      const boardSlots = {};
+      for (const node of Object.values(MAP_NODES)) {
+        if (node.type === 'city' || node.type === 'farm') {
+          boardSlots[node.id] = node.slots.map(allowed => ({ allowed, tile: null }));
+        }
+      }
+
+      // Setup merchants
+      const mPool = shuffle(MERCHANT_POOL[n], rng);
+      const merchants = {};
+      let mIdx = 0;
+      for (const node of Object.values(MAP_NODES)) {
+        if (node.type === 'merchant' && n >= node.minPlayers) {
+          const spaces = [];
+          for (let s = 0; s < node.maxMerchants; s++) {
+            const demand = mPool[mIdx++];
+            spaces.push({ demand, beer: demand !== 'blank' ? 1 : 0 });
+          }
+          merchants[node.id] = spaces;
+        }
+      }
+
+      // Setup markets: Coal 13 cubes (slot 0 empty), Iron 8 cubes (slots 0,1 empty)
+      const coalMarket = COAL_MARKET_PRICES.map((_, i) => i >= 1);
+      const ironMarket = IRON_MARKET_PRICES.map((_, i) => i >= 2);
+
+      // Setup deck & wilds
+      const deck = buildDeck(n, rng);
+      const wildLocationCount = 4;
+      const wildIndustryCount = 4;
+
+      // Deal 8 cards + 1 face-down discard per player
+      for (const p of players) {
+        p.hand = deck.splice(0, 8);
+        p.discard = deck.splice(0, 1);
+      }
+
+      const maxRounds = n === 2 ? 10 : n === 3 ? 9 : 8;
+
+      const state = {
+        phase: 'playing', // 'playing' | 'gameover'
+        era: 'canal',     // 'canal' | 'rail'
+        round: 1,
+        maxRounds,
+        turnOrder: players.map(p => p.id),
+        turnCursor: 0,
+        actionsRemaining: 1, // Canal Era Round 1 = 1 action
+        players,
+        boardSlots,
+        links: {}, // edgeId -> { ownerId, era }
+        merchants,
+        coalMarket,
+        ironMarket,
+        deck,
+        wildLocationCount,
+        wildIndustryCount,
+        pendingShortfall: null, // { playerId, owed } if human must liquidate
+        log: [`🚂 Partida iniciada com ${n} jogadores! Era dos Canais — Rodada 1 (1 ação por jogador).`],
+        winnerIds: []
+      };
+
+      return state;
+    }
+
+    /* ---------- Helpers ---------- */
+    function getPlayer(state, playerId) {
+      return state.players.find(p => p.id === playerId);
+    }
+
+    function getCurrentPlayerId(state) {
+      return state.turnOrder[state.turnCursor];
+    }
+
+    function playerHasAnythingOnBoard(state, playerId) {
+      for (const slots of Object.values(state.boardSlots)) {
+        if (slots.some(s => s.tile && s.tile.ownerId === playerId)) return true;
+      }
+      for (const l of Object.values(state.links)) {
+        if (l.ownerId === playerId) return true;
+      }
+      return false;
+    }
+
+    function isNodeInPlayerNetwork(state, playerId, nodeId) {
+      if (state.boardSlots[nodeId]) {
+        if (state.boardSlots[nodeId].some(s => s.tile && s.tile.ownerId === playerId)) return true;
+      }
+      for (const edge of MAP_EDGES) {
+        const l = state.links[edge.id];
+        if (l && l.ownerId === playerId && (edge.a === nodeId || edge.b === nodeId)) return true;
+      }
+      return false;
+    }
+
+    // BFS over all built links on the board (links are shared for transport!)
+    function bfsDistances(state, startNodes, extraEdgeId = null) {
+      const dist = {};
+      const queue = [];
+      for (const s of startNodes) {
+        dist[s] = 0;
+        queue.push(s);
+      }
+      let head = 0;
+      while (head < queue.length) {
+        const cur = queue[head++];
+        const d = dist[cur];
+        for (const edge of MAP_EDGES) {
+          if (!state.links[edge.id] && edge.id !== extraEdgeId) continue;
+          const nxt = edge.a === cur ? edge.b : edge.b === cur ? edge.a : null;
+          if (nxt && dist[nxt] === undefined) {
+            dist[nxt] = d + 1;
+            queue.push(nxt);
+          }
+        }
+      }
+      return dist;
+    }
+
+    function isConnectedToActiveMerchant(state, startNodes, extraEdgeId = null) {
+      const dist = bfsDistances(state, startNodes, extraEdgeId);
+      for (const [mId, spaces] of Object.entries(state.merchants)) {
+        if (dist[mId] !== undefined && spaces.length > 0) return true;
+      }
+      return false;
+    }
+
+    function getMarketBuyCost(marketArr, pricesArr, overflowPrice, qty) {
+      if (qty <= 0) return { cost: 0, consumedSlots: [] };
+      const sim = marketArr.slice();
+      let cost = 0;
+      const consumedSlots = [];
+      for (let q = 0; q < qty; q++) {
+        const idx = sim.findIndex(v => v === true);
+        if (idx !== -1) {
+          sim[idx] = false;
+          cost += pricesArr[idx];
+          consumedSlots.push(idx);
+        } else {
+          cost += overflowPrice;
+          consumedSlots.push(-1);
+        }
+      }
+      return { cost, consumedSlots };
+    }
+
+    function getMarketNextPrice(marketArr, pricesArr, overflowPrice) {
+      const idx = marketArr.findIndex(v => v === true);
+      return idx === -1 ? overflowPrice : pricesArr[idx];
+    }
+
+    function sellCubesToMarket(state, resourceType, count) {
+      const isCoal = resourceType === 'coal';
+      const market = isCoal ? state.coalMarket : state.ironMarket;
+      const prices = isCoal ? COAL_MARKET_PRICES : IRON_MARKET_PRICES;
+      let earned = 0;
+      let sold = 0;
+      // Fill empty spaces from highest price (end of array) down to lowest (index 0)
+      for (let i = market.length - 1; i >= 0 && sold < count; i--) {
+        if (!market[i]) {
+          market[i] = true;
+          earned += prices[i];
+          sold++;
+        }
+      }
+      return { sold, earned };
+    }
+
+    function countTotalCoalOnBoard(state) {
+      let total = 0;
+      for (const slots of Object.values(state.boardSlots)) {
+        for (const s of slots) {
+          if (s.tile && s.tile.type === 'coal' && !s.tile.flipped) total += s.tile.resources;
+        }
+      }
+      return total;
+    }
+
+    function countTotalIronOnBoard(state) {
+      let total = 0;
+      for (const slots of Object.values(state.boardSlots)) {
+        for (const s of slots) {
+          if (s.tile && s.tile.type === 'iron' && !s.tile.flipped) total += s.tile.resources;
+        }
+      }
+      return total;
+    }
+
+    function flipBoardTile(state, nodeId, slotIdx) {
+      const slot = state.boardSlots[nodeId][slotIdx];
+      const tile = slot.tile;
+      if (!tile || tile.flipped) return;
+      tile.flipped = true;
+      const owner = getPlayer(state, tile.ownerId);
+      if (owner) {
+        owner.incomeSpace = Math.min(99, owner.incomeSpace + tile.inc);
+      }
+    }
+
+    // Plan Coal consumption for 1 or more units needed at targetNodes
+    function planCoalConsumption(state, targetNodes, qty, extraEdgeId = null) {
+      if (qty === 0) return { ok: true, plan: [], marketCost: 0 };
+      const dist = bfsDistances(state, targetNodes, extraEdgeId);
+      // Gather connected coal mines with resources
+      const sources = [];
+      for (const [nId, slots] of Object.entries(state.boardSlots)) {
+        if (dist[nId] === undefined) continue;
+        slots.forEach((s, idx) => {
+          if (s.tile && s.tile.type === 'coal' && !s.tile.flipped && s.tile.resources > 0) {
+            sources.push({ nodeId: nId, slotIdx: idx, dist: dist[nId], avail: s.tile.resources });
+          }
+        });
+      }
+      sources.sort((a, b) => a.dist - b.dist);
+
+      let remaining = qty;
+      const plan = [];
+      for (const src of sources) {
+        if (remaining <= 0) break;
+        const take = Math.min(remaining, src.avail);
+        plan.push({ from: 'board', nodeId: src.nodeId, slotIdx: src.slotIdx, take });
+        remaining -= take;
+      }
+
+      let marketCost = 0;
+      if (remaining > 0) {
+        if (!isConnectedToActiveMerchant(state, targetNodes, extraEdgeId)) {
+          return { ok: false, reason: 'Sem carvão conectado e sem conexão com Mercador para comprar no Mercado.' };
+        }
+        const mInfo = getMarketBuyCost(state.coalMarket, COAL_MARKET_PRICES, 8, remaining);
+        marketCost = mInfo.cost;
+        plan.push({ from: 'market', take: remaining, cost: marketCost });
+      }
+      return { ok: true, plan, marketCost };
+    }
+
+    // Plan Iron consumption (global board access!)
+    function planIronConsumption(state, qty) {
+      if (qty === 0) return { ok: true, plan: [], marketCost: 0 };
+      const sources = [];
+      for (const [nId, slots] of Object.entries(state.boardSlots)) {
+        slots.forEach((s, idx) => {
+          if (s.tile && s.tile.type === 'iron' && !s.tile.flipped && s.tile.resources > 0) {
+            sources.push({ nodeId: nId, slotIdx: idx, avail: s.tile.resources });
+          }
+        });
+      }
+      let remaining = qty;
+      const plan = [];
+      for (const src of sources) {
+        if (remaining <= 0) break;
+        const take = Math.min(remaining, src.avail);
+        plan.push({ from: 'board', nodeId: src.nodeId, slotIdx: src.slotIdx, take });
+        remaining -= take;
+      }
+      let marketCost = 0;
+      if (remaining > 0) {
+        const mInfo = getMarketBuyCost(state.ironMarket, IRON_MARKET_PRICES, 6, remaining);
+        marketCost = mInfo.cost;
+        plan.push({ from: 'market', take: remaining, cost: marketCost });
+      }
+      return { ok: true, plan, marketCost };
+    }
+
+    function executeCoalPlan(state, plan) {
+      for (const step of plan) {
+        if (step.from === 'board') {
+          const tile = state.boardSlots[step.nodeId][step.slotIdx].tile;
+          tile.resources -= step.take;
+          if (tile.resources <= 0) flipBoardTile(state, step.nodeId, step.slotIdx);
+        } else {
+          for (let i = 0; i < step.take; i++) {
+            const idx = state.coalMarket.findIndex(v => v === true);
+            if (idx !== -1) state.coalMarket[idx] = false;
+          }
+        }
+      }
+    }
+
+    function executeIronPlan(state, plan) {
+      for (const step of plan) {
+        if (step.from === 'board') {
+          const tile = state.boardSlots[step.nodeId][step.slotIdx].tile;
+          tile.resources -= step.take;
+          if (tile.resources <= 0) flipBoardTile(state, step.nodeId, step.slotIdx);
+        } else {
+          for (let i = 0; i < step.take; i++) {
+            const idx = state.ironMarket.findIndex(v => v === true);
+            if (idx !== -1) state.ironMarket[idx] = false;
+          }
+        }
+      }
+    }
+
+    // Gather available beer sources for a player (for Network double-rail or Sell)
+    function getAvailableBeerSources(state, playerId, connectedNodeIds, includeMerchants = false, merchantFilterIds = null) {
+      const dist = bfsDistances(state, connectedNodeIds);
+      const sources = [];
+      for (const [nId, slots] of Object.entries(state.boardSlots)) {
+        slots.forEach((s, idx) => {
+          if (s.tile && s.tile.type === 'brewery' && !s.tile.flipped && s.tile.resources > 0) {
+            const isOwn = s.tile.ownerId === playerId;
+            if (isOwn || dist[nId] !== undefined) {
+              sources.push({
+                key: `b:${nId}:${idx}`,
+                kind: 'brewery',
+                nodeId: nId,
+                slotIdx: idx,
+                isOwn,
+                avail: s.tile.resources,
+                label: `${MAP_NODES[nId].name} (${isOwn ? 'Sua' : 'Oponente'})`
+              });
+            }
+          }
+        });
+      }
+      if (includeMerchants) {
+        const ids = merchantFilterIds || Object.keys(state.merchants);
+        for (const mId of ids) {
+          const spaces = state.merchants[mId];
+          if (!spaces || dist[mId] === undefined) continue;
+          spaces.forEach((sp, sIdx) => {
+            if (sp.beer > 0) {
+              sources.push({
+                key: `m:${mId}:${sIdx}`,
+                kind: 'merchant',
+                nodeId: mId,
+                spaceIdx: sIdx,
+                avail: 1,
+                bonus: MAP_NODES[mId].bonus,
+                label: `Mercador ${MAP_NODES[mId].name} (${MAP_NODES[mId].bonusText})`
+              });
+            }
+          });
+        }
+      }
+      return sources;
+    }
+
+    /* ---------- Validation & Execution of Player Actions ---------- */
+    function cardMatchesBuild(card, nodeId, industryType) {
+      if (!card) return false;
+      if (card.kind === 'location') {
+        return card.wild || card.target === nodeId;
+      }
+      if (card.kind === 'industry') {
+        return card.wild || card.target === industryType;
+      }
+      return false;
+    }
+
+    function canBuild(state, playerId, { cardId, nodeId, slotIdx, industryType }) {
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      const card = p.hand.find(c => c.id === cardId);
+      if (!card) return { ok: false, reason: 'Carta não encontrada na mão.' };
+      if (!cardMatchesBuild(card, nodeId, industryType)) return { ok: false, reason: 'A carta selecionada não permite essa construção.' };
+
+      const stack = p.mat[industryType];
+      if (!stack || stack.length === 0) return { ok: false, reason: `Sem peças de ${INDUSTRY_META[industryType].name} disponíveis.` };
+      const tileSpec = stack[0];
+
+      if (state.era === 'canal' && tileSpec.railOnly) return { ok: false, reason: 'Esta peça só pode ser construída na Era das Ferrovias.' };
+      if (state.era === 'rail' && tileSpec.canalOnly) return { ok: false, reason: 'Peças Nível 1 só podem ser construídas na Era dos Canais.' };
+
+      const slots = state.boardSlots[nodeId];
+      if (!slots || !slots[slotIdx]) return { ok: false, reason: 'Espaço inválido no mapa.' };
+      const slot = slots[slotIdx];
+      if (!slot.allowed.includes(industryType)) return { ok: false, reason: 'Este espaço não aceita essa indústria.' };
+
+      // Industry card network restriction
+      if (card.kind === 'industry') {
+        if (playerHasAnythingOnBoard(state, playerId) && !isNodeInPlayerNetwork(state, playerId, nodeId)) {
+          return { ok: false, reason: 'Carta de Indústria exige que a cidade esteja conectada à sua rede.' };
+        }
+      }
+
+      // Canal Era: max 1 tile per player per location (unless overbuilding own tile in same slot)
+      if (state.era === 'canal') {
+        const ownInCity = slots.findIndex(s => s.tile && s.tile.ownerId === playerId);
+        if (ownInCity !== -1 && ownInCity !== slotIdx) {
+          return { ok: false, reason: 'Na Era dos Canais, máximo de 1 indústria sua por cidade.' };
+        }
+      }
+
+      // Overbuilding check
+      if (slot.tile) {
+        const existing = slot.tile;
+        if (existing.ownerId === playerId) {
+          if (existing.type !== industryType || tileSpec.level <= existing.level) {
+            return { ok: false, reason: 'Só é possível substituir sua própria indústria por nível superior do mesmo tipo.' };
+          }
+        } else {
+          if ((industryType !== 'coal' && industryType !== 'iron') || existing.type !== industryType) {
+            return { ok: false, reason: 'Só é possível substituir Carvão ou Ferro de oponente.' };
+          }
+          if (industryType === 'coal') {
+            if (countTotalCoalOnBoard(state) > 0 || state.coalMarket.some(Boolean)) {
+              return { ok: false, reason: 'Só pode substituir Carvão de oponente se não houver Carvão no mapa nem no Mercado.' };
+            }
+          } else {
+            if (countTotalIronOnBoard(state) > 0 || state.ironMarket.some(Boolean)) {
+              return { ok: false, reason: 'Só pode substituir Ferro de oponente se não houver Ferro no mapa nem no Mercado.' };
+            }
+          }
+        }
+      }
+
+      const coalRes = planCoalConsumption(state, [nodeId], tileSpec.coal);
+      if (!coalRes.ok) return coalRes;
+      const ironRes = planIronConsumption(state, tileSpec.iron);
+      if (!ironRes.ok) return ironRes;
+
+      const totalCost = tileSpec.cost + coalRes.marketCost + ironRes.marketCost;
+      if (p.money < totalCost) {
+        return { ok: false, reason: `Dinheiro insuficiente: custa £${totalCost} e você tem £${p.money}.` };
+      }
+
+      return { ok: true, totalCost, tileSpec, coalRes, ironRes, card };
+    }
+
+    function canNetwork(state, playerId, { cardId, edgeIds, beerKey = null }) {
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      const card = p.hand.find(c => c.id === cardId);
+      if (!card) return { ok: false, reason: 'Carta não encontrada.' };
+      if (!edgeIds || edgeIds.length === 0) return { ok: false, reason: 'Selecione pelo menos uma rota.' };
+      if (state.era === 'canal' && edgeIds.length > 1) return { ok: false, reason: 'Na Era dos Canais, construa apenas 1 canal por ação.' };
+      if (state.era === 'rail' && edgeIds.length > 2) return { ok: false, reason: 'Máximo de 2 ferrovias por ação.' };
+      if (p.linksRemaining < edgeIds.length) return { ok: false, reason: 'Sem peças de conexão suficientes.' };
+      if (edgeIds.length === 2 && edgeIds[0] === edgeIds[1]) return { ok: false, reason: 'Selecione duas rotas diferentes.' };
+
+      const e1 = MAP_EDGES.find(e => e.id === edgeIds[0]);
+      if (!e1 || state.links[e1.id]) return { ok: false, reason: 'Primeira rota inválida ou já ocupada.' };
+      if (state.era === 'canal' && !e1.canal) return { ok: false, reason: 'Esta rota não aceita Canal.' };
+      if (state.era === 'rail' && !e1.rail) return { ok: false, reason: 'Esta rota não aceita Ferrovia.' };
+
+      const hasBoard = playerHasAnythingOnBoard(state, playerId);
+      if (hasBoard && !isNodeInPlayerNetwork(state, playerId, e1.a) && !isNodeInPlayerNetwork(state, playerId, e1.b)) {
+        return { ok: false, reason: 'A rota precisa conectar-se à sua rede atual.' };
+      }
+
+      if (state.era === 'canal') {
+        if (p.money < 3) return { ok: false, reason: 'Canal custa £3.' };
+        return { ok: true, totalCost: 3, coalPlan1: [], coalPlan2: [], beerSource: null };
+      }
+
+      // Rail Era
+      const coal1 = planCoalConsumption(state, [e1.a, e1.b], 1, e1.id);
+      if (!coal1.ok) return coal1;
+
+      if (edgeIds.length === 1) {
+        const totalCost = 5 + coal1.marketCost;
+        if (p.money < totalCost) return { ok: false, reason: `Ferrovia custa £${totalCost} e você tem £${p.money}.` };
+        return { ok: true, totalCost, coalPlan1: coal1.plan, coalPlan2: [], beerSource: null };
+      }
+
+      // 2 Rails: £15 + 2 Coal + 1 Beer
+      const e2 = MAP_EDGES.find(e => e.id === edgeIds[1]);
+      if (!e2 || state.links[e2.id] || !e2.rail) return { ok: false, reason: 'Segunda rota inválida ou já ocupada.' };
+      const e2Connected = isNodeInPlayerNetwork(state, playerId, e2.a) || isNodeInPlayerNetwork(state, playerId, e2.b) ||
+                          e2.a === e1.a || e2.a === e1.b || e2.b === e1.a || e2.b === e1.b;
+      if (!e2Connected) return { ok: false, reason: 'A segunda ferrovia precisa conectar-se à sua rede.' };
+
+      // Simulate coal1 consumed for estimating coal2 accurately
+      const simState = clone(state);
+      simState.links[e1.id] = { ownerId: playerId, era: 'rail' };
+      executeCoalPlan(simState, coal1.plan);
+      const coal2 = planCoalConsumption(simState, [e2.a, e2.b], 1, e2.id);
+      if (!coal2.ok) return coal2;
+
+      const beerSources = getAvailableBeerSources(simState, playerId, [e1.a, e1.b, e2.a, e2.b], false);
+      if (beerSources.length === 0) return { ok: false, reason: 'Construir 2 ferrovias exige 1 Cerveja disponível (sua ou conectada).' };
+      const chosenBeer = beerKey ? beerSources.find(b => b.key === beerKey) : beerSources[0];
+      if (!chosenBeer) return { ok: false, reason: 'Fonte de cerveja inválida para 2 ferrovias.' };
+
+      const totalCost = 15 + coal1.marketCost + coal2.marketCost;
+      if (p.money < totalCost) return { ok: false, reason: `2 Ferrovias custam £${totalCost} e você tem £${p.money}.` };
+      return { ok: true, totalCost, coalPlan1: coal1.plan, coalPlan2: coal2.plan, beerSource: chosenBeer };
+    }
+
+    function canDevelop(state, playerId, { cardId, types }) {
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      if (!p.hand.find(c => c.id === cardId)) return { ok: false, reason: 'Carta inválida.' };
+      if (!types || types.length < 1 || types.length > 2) return { ok: false, reason: 'Escolha 1 ou 2 indústrias para desenvolver.' };
+
+      // Check stack availability & noDevelop (Pottery L1/L3)
+      const simCount = {};
+      for (const t of types) {
+        const idx = simCount[t] || 0;
+        const tile = p.mat[t]?.[idx];
+        if (!tile) return { ok: false, reason: `Sem peça de ${INDUSTRY_META[t].name} para desenvolver.` };
+        if (tile.noDevelop) return { ok: false, reason: `Cerâmica Nível ${tile.level} não pode ser desenvolvida (apenas construída).` };
+        simCount[t] = idx + 1;
+      }
+
+      const ironRes = planIronConsumption(state, types.length);
+      if (!ironRes.ok) return ironRes;
+      if (p.money < ironRes.marketCost) return { ok: false, reason: `Ferro no mercado custa £${ironRes.marketCost} e você tem £${p.money}.` };
+      return { ok: true, totalCost: ironRes.marketCost, ironRes };
+    }
+
+    function canSell(state, playerId, { cardId, items, gloucesterDevelopType = null }) {
+      // items: [{ nodeId, slotIdx, beerKeys: [key1, ...] }]
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      if (!p.hand.find(c => c.id === cardId)) return { ok: false, reason: 'Carta inválida.' };
+      if (!items || items.length === 0) return { ok: false, reason: 'Selecione ao menos 1 indústria para vender.' };
+
+      const simState = clone(state);
+      const usedKeys = new Set();
+      let triggeredGloucester = false;
+
+      for (const item of items) {
+        const slot = simState.boardSlots[item.nodeId]?.[item.slotIdx];
+        const tile = slot?.tile;
+        if (!tile || tile.ownerId !== playerId || tile.flipped) {
+          return { ok: false, reason: 'Peça inválida ou já virada.' };
+        }
+        if (!['cotton', 'manuf', 'pottery'].includes(tile.type)) {
+          return { ok: false, reason: 'Apenas Algodão, Manufatura e Cerâmica podem ser vendidos.' };
+        }
+
+        const dist = bfsDistances(simState, [item.nodeId]);
+        const validMerchants = [];
+        for (const [mId, spaces] of Object.entries(simState.merchants)) {
+          if (dist[mId] === undefined) continue;
+          if (spaces.some(sp => sp.demand === tile.type || sp.demand === 'all')) {
+            validMerchants.push(mId);
+          }
+        }
+        if (validMerchants.length === 0) {
+          return { ok: false, reason: `${INDUSTRY_META[tile.type].name} em ${MAP_NODES[item.nodeId].name} não está conectado a um Mercador compatível.` };
+        }
+
+        const reqBeer = tile.beerReq || 0;
+        const chosenKeys = item.beerKeys || [];
+        if (chosenKeys.length !== reqBeer) {
+          return { ok: false, reason: `Venda requer exatamente ${reqBeer} Cerveja(s).` };
+        }
+
+        const availSources = getAvailableBeerSources(simState, playerId, [item.nodeId], true, validMerchants);
+        for (const bk of chosenKeys) {
+          const src = availSources.find(s => s.key === bk);
+          if (!src || src.avail <= 0) {
+            return { ok: false, reason: 'Fonte de cerveja indisponível ou não conectada ao mercador.' };
+          }
+          if (src.kind === 'merchant') {
+            if (usedKeys.has(bk)) return { ok: false, reason: 'Barril de mercador já usado.' };
+            usedKeys.add(bk);
+            simState.merchants[src.nodeId][src.spaceIdx].beer = 0;
+            if (src.bonus === 'develop') triggeredGloucester = true;
+          } else {
+            simState.boardSlots[src.nodeId][src.slotIdx].tile.resources -= 1;
+          }
+        }
+        tile.flipped = true;
+      }
+
+      if (triggeredGloucester && gloucesterDevelopType) {
+        const sp = getPlayer(simState, playerId);
+        const dt = sp.mat[gloucesterDevelopType]?.[0];
+        if (!dt || dt.noDevelop) return { ok: false, reason: 'Peça inválida para desenvolvimento bônus de Gloucester.' };
+      }
+
+      return { ok: true, triggeredGloucester };
+    }
+
+    function canLoan(state, playerId, { cardId }) {
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      if (!p.hand.find(c => c.id === cardId)) return { ok: false, reason: 'Carta inválida.' };
+      const curLevel = spaceToIncomeLevel(p.incomeSpace);
+      if (curLevel - 3 < -10) return { ok: false, reason: 'Não é possível pedir empréstimo: renda cairia abaixo de -10.' };
+      return { ok: true, newLevel: curLevel - 3 };
+    }
+
+    function canScout(state, playerId, { cardIds }) {
+      const p = getPlayer(state, playerId);
+      if (!p) return { ok: false, reason: 'Jogador inválido.' };
+      if (p.hand.some(c => c.wild)) return { ok: false, reason: 'Você não pode usar Explorar se já tiver um Coringa na mão.' };
+      if (!cardIds || cardIds.length !== 3 || new Set(cardIds).size !== 3) {
+        return { ok: false, reason: 'Selecione exatamente 3 cartas da sua mão.' };
+      }
+      for (const cid of cardIds) {
+        if (!p.hand.find(c => c.id === cid)) return { ok: false, reason: 'Carta inválida na seleção.' };
+      }
+      if (state.wildLocationCount <= 0 || state.wildIndustryCount <= 0) {
+        return { ok: false, reason: 'Não há Coringas disponíveis na reserva.' };
+      }
+      return { ok: true };
+    }
+
+    function applyAction(state, playerId, payload) {
+      if (state.phase !== 'playing') return { ok: false, reason: 'A partida já terminou.' };
+      if (state.pendingShortfall) return { ok: false, reason: 'Aguardando liquidação de renda negativa.' };
+      if (getCurrentPlayerId(state) !== playerId) return { ok: false, reason: 'Não é sua vez.' };
+
+      const p = getPlayer(state, playerId);
+      const { type } = payload;
+
+      if (type === 'build') {
+        const chk = canBuild(state, playerId, payload);
+        if (!chk.ok) return chk;
+        const { nodeId, slotIdx, industryType, cardId } = payload;
+        const tileSpec = p.mat[industryType].shift();
+        discardCards(p, [cardId]);
+
+        p.money -= chk.totalCost;
+        p.spentThisRound += chk.totalCost;
+        executeCoalPlan(state, chk.coalRes.plan);
+        executeIronPlan(state, chk.ironRes.plan);
+
+        let resources = 0;
+        if (industryType === 'coal' || industryType === 'iron') resources = tileSpec.cubes;
+        else if (industryType === 'brewery') resources = state.era === 'canal' ? tileSpec.beerCanal : tileSpec.beerRail;
+
+        state.boardSlots[nodeId][slotIdx].tile = {
+          ...tileSpec,
+          ownerId: playerId,
+          resources,
+          flipped: false
+        };
+
+        let bonusText = '';
+        if (industryType === 'coal' && isConnectedToActiveMerchant(state, [nodeId])) {
+          const sold = sellCubesToMarket(state, 'coal', resources);
+          state.boardSlots[nodeId][slotIdx].tile.resources -= sold.sold;
+          p.money += sold.earned;
+          if (sold.sold > 0) bonusText = ` (vendeu ${sold.sold} ao mercado por £${sold.earned})`;
+          if (state.boardSlots[nodeId][slotIdx].tile.resources <= 0) flipBoardTile(state, nodeId, slotIdx);
+        } else if (industryType === 'iron') {
+          const sold = sellCubesToMarket(state, 'iron', resources);
+          state.boardSlots[nodeId][slotIdx].tile.resources -= sold.sold;
+          p.money += sold.earned;
+          if (sold.sold > 0) bonusText = ` (vendeu ${sold.sold} ao mercado por £${sold.earned})`;
+          if (state.boardSlots[nodeId][slotIdx].tile.resources <= 0) flipBoardTile(state, nodeId, slotIdx);
+        }
+
+        addLog(state, `${p.avatar} ${p.name} construiu ${INDUSTRY_META[industryType].name} Nv.${tileSpec.level} em ${MAP_NODES[nodeId].name} (£${chk.totalCost})${bonusText}.`);
+      }
+      else if (type === 'network') {
+        const chk = canNetwork(state, playerId, payload);
+        if (!chk.ok) return chk;
+        discardCards(p, [payload.cardId]);
+        p.money -= chk.totalCost;
+        p.spentThisRound += chk.totalCost;
+        p.linksRemaining -= payload.edgeIds.length;
+
+        state.links[payload.edgeIds[0]] = { ownerId: playerId, era: state.era };
+        if (chk.coalPlan1.length) executeCoalPlan(state, chk.coalPlan1);
+
+        if (payload.edgeIds.length === 2) {
+          state.links[payload.edgeIds[1]] = { ownerId: playerId, era: state.era };
+          if (chk.coalPlan2.length) executeCoalPlan(state, chk.coalPlan2);
+          if (chk.beerSource) {
+            const bSlot = state.boardSlots[chk.beerSource.nodeId][chk.beerSource.slotIdx];
+            bSlot.tile.resources -= 1;
+            if (bSlot.tile.resources <= 0) flipBoardTile(state, chk.beerSource.nodeId, chk.beerSource.slotIdx);
+          }
+        }
+        const names = payload.edgeIds.map(eid => {
+          const e = MAP_EDGES.find(x => x.id === eid);
+          return `${MAP_NODES[e.a].name}–${MAP_NODES[e.b].name}`;
+        }).join(' e ');
+        addLog(state, `${p.avatar} ${p.name} construiu ${state.era === 'canal' ? 'Canal' : 'Ferrovia'}: ${names} (£${chk.totalCost}).`);
+      }
+      else if (type === 'develop') {
+        const chk = canDevelop(state, playerId, payload);
+        if (!chk.ok) return chk;
+        discardCards(p, [payload.cardId]);
+        p.money -= chk.totalCost;
+        p.spentThisRound += chk.totalCost;
+        executeIronPlan(state, chk.ironRes.plan);
+        const removed = payload.types.map(t => {
+          const tile = p.mat[t].shift();
+          return `${INDUSTRY_META[t].name} Nv.${tile.level}`;
+        });
+        addLog(state, `${p.avatar} ${p.name} desenvolveu: ${removed.join(', ')} (£${chk.totalCost}).`);
+      }
+      else if (type === 'sell') {
+        const chk = canSell(state, playerId, payload);
+        if (!chk.ok) return chk;
+        discardCards(p, [payload.cardId]);
+        const soldNames = [];
+        for (const item of payload.items) {
+          const tile = state.boardSlots[item.nodeId][item.slotIdx].tile;
+          const dist = bfsDistances(state, [item.nodeId]);
+          const validMerchants = Object.entries(state.merchants)
+            .filter(([mId, sps]) => dist[mId] !== undefined && sps.some(sp => sp.demand === tile.type || sp.demand === 'all'))
+            .map(([mId]) => mId);
+          const avail = getAvailableBeerSources(state, playerId, [item.nodeId], true, validMerchants);
+          for (const bk of (item.beerKeys || [])) {
+            const src = avail.find(s => s.key === bk);
+            if (src.kind === 'merchant') {
+              state.merchants[src.nodeId][src.spaceIdx].beer = 0;
+              applyMerchantBonus(state, p, src.bonus, payload.gloucesterDevelopType);
+            } else {
+              const bTile = state.boardSlots[src.nodeId][src.slotIdx].tile;
+              bTile.resources -= 1;
+              if (bTile.resources <= 0) flipBoardTile(state, src.nodeId, src.slotIdx);
+            }
+          }
+          flipBoardTile(state, item.nodeId, item.slotIdx);
+          soldNames.push(`${INDUSTRY_META[tile.type].name} (${MAP_NODES[item.nodeId].name})`);
+        }
+        addLog(state, `${p.avatar} ${p.name} vendeu ${soldNames.join(' + ')}.`);
+      }
+      else if (type === 'loan') {
+        const chk = canLoan(state, playerId, payload);
+        if (!chk.ok) return chk;
+        discardCards(p, [payload.cardId]);
+        p.money += 30;
+        p.incomeSpace = maxSpaceForIncomeLevel(chk.newLevel);
+        // Note: Loan does NOT add to spentThisRound!
+        addLog(state, `${p.avatar} ${p.name} pegou Empréstimo de £30 (Renda agora ${chk.newLevel}).`);
+      }
+      else if (type === 'scout') {
+        const chk = canScout(state, playerId, payload);
+        if (!chk.ok) return chk;
+        discardCards(p, payload.cardIds);
+        state.wildLocationCount -= 1;
+        state.wildIndustryCount -= 1;
+        p.hand.push(
+          { id: `wl_${Date.now()}_${Math.random()}`, kind: 'location', target: 'wild', wild: true },
+          { id: `wi_${Date.now()}_${Math.random()}`, kind: 'industry', target: 'wild', wild: true }
+        );
+        addLog(state, `${p.avatar} ${p.name} usou Explorar (descartou 3, pegou 2 Coringas).`);
+      }
+      else if (type === 'pass') {
+        const card = p.hand.find(c => c.id === payload.cardId);
+        if (!card) return { ok: false, reason: 'Selecione 1 carta para descartar ao Passar.' };
+        discardCards(p, [payload.cardId]);
+        addLog(state, `${p.avatar} ${p.name} passou a ação.`);
+      }
+      else {
+        return { ok: false, reason: 'Ação desconhecida.' };
+      }
+
+      advanceTurnOrRound(state);
+      return { ok: true };
+    }
+
+    function discardCards(player, cardIds) {
+      for (const cid of cardIds) {
+        const idx = player.hand.findIndex(c => c.id === cid);
+        if (idx !== -1) {
+          const [card] = player.hand.splice(idx, 1);
+          if (card.wild) {
+            // Wild cards return to wild piles when discarded (handled by returning count on caller? Wait: pass state or handle here)
+            card._returnWild = true;
+          }
+          player.discard.push(card);
+        }
+      }
+    }
+
+    function returnWildsToPiles(state) {
+      for (const p of state.players) {
+        for (let i = p.discard.length - 1; i >= 0; i--) {
+          const c = p.discard[i];
+          if (c.wild) {
+            if (c.kind === 'location') state.wildLocationCount++;
+            else state.wildIndustryCount++;
+            p.discard.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    function applyMerchantBonus(state, player, bonus, gloucesterType) {
+      if (bonus === 'money5') {
+        player.money += 5;
+        addLog(state, `  🎁 Bônus Warrington: +£5 para ${player.name}!`);
+      } else if (bonus === 'vp3') {
+        player.vp += 3;
+        addLog(state, `  🎁 Bônus Nottingham: +3 VP para ${player.name}!`);
+      } else if (bonus === 'vp4') {
+        player.vp += 4;
+        addLog(state, `  🎁 Bônus Shrewsbury: +4 VP para ${player.name}!`);
+      } else if (bonus === 'income2') {
+        player.incomeSpace = Math.min(99, player.incomeSpace + 2);
+        addLog(state, `  🎁 Bônus Oxford: +2 espaços de renda para ${player.name}!`);
+      } else if (bonus === 'develop') {
+        // Free develop 1 tile
+        let chosen = gloucesterType;
+        if (!chosen || !player.mat[chosen]?.[0] || player.mat[chosen][0].noDevelop) {
+          chosen = Object.keys(player.mat).find(t => player.mat[t]?.[0] && !player.mat[t][0].noDevelop);
+        }
+        if (chosen) {
+          const rem = player.mat[chosen].shift();
+          addLog(state, `  🎁 Bônus Gloucester: ${player.name} desenvolveu ${INDUSTRY_META[chosen].name} Nv.${rem.level} grátis!`);
+        }
+      }
+    }
+
+    function addLog(state, msg) {
+      state.log.unshift(msg);
+      if (state.log.length > 60) state.log.length = 60;
+    }
+
+    function advanceTurnOrRound(state) {
+      returnWildsToPiles(state);
+      state.actionsRemaining -= 1;
+      if (state.actionsRemaining > 0 && getPlayer(state, getCurrentPlayerId(state)).hand.length > 0) {
+        return;
+      }
+
+      // Move to next player (skipping anyone with empty hand)
+      state.turnCursor += 1;
+      while (state.turnCursor < state.turnOrder.length && getPlayer(state, getCurrentPlayerId(state)).hand.length === 0) {
+        state.turnCursor += 1;
+      }
+      if (state.turnCursor < state.turnOrder.length) {
+        state.actionsRemaining = (state.era === 'canal' && state.round === 1) ? 1 : 2;
+        return;
+      }
+
+      // End of Round!
+      // 1. Reorder turn order by spentThisRound asc (stable tiebreak)
+      const prevOrder = state.turnOrder.slice();
+      state.turnOrder.sort((aId, bId) => {
+        const pa = getPlayer(state, aId);
+        const pb = getPlayer(state, bId);
+        if (pa.spentThisRound !== pb.spentThisRound) return pa.spentThisRound - pb.spentThisRound;
+        return prevOrder.indexOf(aId) - prevOrder.indexOf(bId);
+      });
+      for (const p of state.players) p.spentThisRound = 0;
+
+      // 2. Income Phase (skipped on final round of Rail Era)
+      const noCardsLeftAfterRound = state.deck.length === 0 && !state.players.some(p => p.hand.length > 0);
+      const isFinalRailRound = state.era === 'rail' && (state.round === state.maxRounds || noCardsLeftAfterRound);
+      if (!isFinalRailRound) {
+        for (const pid of state.turnOrder) {
+          const p = getPlayer(state, pid);
+          const inc = spaceToIncomeLevel(p.incomeSpace);
+          if (inc >= 0) {
+            p.money += inc;
+          } else {
+            const owed = -inc;
+            if (p.money >= owed) {
+              p.money -= owed;
+            } else {
+              // Auto-liquidate cheapest board tiles if needed, then VP penalty
+              let remainingOwed = owed - p.money;
+              p.money = 0;
+              const ownTiles = [];
+              for (const [nId, slots] of Object.entries(state.boardSlots)) {
+                slots.forEach((s, idx) => {
+                  if (s.tile && s.tile.ownerId === pid) {
+                    ownTiles.push({ nodeId: nId, slotIdx: idx, halfCost: Math.floor(s.tile.cost / 2), vp: s.tile.vp });
+                  }
+                });
+              }
+              ownTiles.sort((a, b) => a.vp - b.vp);
+              for (const t of ownTiles) {
+                if (remainingOwed <= 0) break;
+                state.boardSlots[t.nodeId][t.slotIdx].tile = null;
+                remainingOwed -= t.halfCost;
+                addLog(state, `⚠️ ${p.name} liquidou indústria em ${MAP_NODES[t.nodeId].name} por £${t.halfCost} para cobrir renda negativa.`);
+              }
+              if (remainingOwed < 0) {
+                p.money += -remainingOwed;
+              } else if (remainingOwed > 0) {
+                p.vp = Math.max(0, p.vp - remainingOwed);
+                addLog(state, `⚠️ ${p.name} perdeu ${remainingOwed} VP por dívida de renda negativa.`);
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Draw cards up to 8 in new turn order
+      for (const pid of state.turnOrder) {
+        const p = getPlayer(state, pid);
+        while (p.hand.length < 8 && state.deck.length > 0) {
+          p.hand.push(state.deck.shift());
+        }
+      }
+
+      // 4. Advance Round or Era
+      const someoneHasCards = state.players.some(p => p.hand.length > 0);
+      if (state.round < state.maxRounds && someoneHasCards) {
+        state.round += 1;
+        state.turnCursor = 0;
+        while (state.turnCursor < state.turnOrder.length && getPlayer(state, getCurrentPlayerId(state)).hand.length === 0) {
+          state.turnCursor += 1;
+        }
+        state.actionsRemaining = 2;
+        addLog(state, `📣 ${state.era === 'canal' ? 'Era dos Canais' : 'Era das Ferrovias'} — Rodada ${state.round}/${state.maxRounds}.`);
+        return;
+      }
+
+      // End of Era!
+      scoreEra(state);
+      if (state.era === 'canal') {
+        transitionToRailEra(state);
+      } else {
+        finalizeGame(state);
+      }
+    }
+
+    function getNodeLinkPoints(state, nodeId) {
+      const node = MAP_NODES[nodeId];
+      if (node.type === 'merchant') {
+        // Active merchant (with >=1 space) grants 2 link points
+        return state.merchants[nodeId] ? 2 : 0;
+      }
+      let sum = 0;
+      for (const s of (state.boardSlots[nodeId] || [])) {
+        if (s.tile && s.tile.flipped) sum += (s.tile.links || 0);
+      }
+      return sum;
+    }
+
+    function scoreEra(state) {
+      const eraLabel = state.era === 'canal' ? 'Era dos Canais' : 'Era das Ferrovias';
+      addLog(state, `🏁 Pontuação da ${eraLabel}:`);
+      const gained = {};
+      for (const p of state.players) gained[p.id] = { links: 0, tiles: 0 };
+
+      // Score links
+      for (const edge of MAP_EDGES) {
+        const l = state.links[edge.id];
+        if (!l) continue;
+        const pts = getNodeLinkPoints(state, edge.a) + getNodeLinkPoints(state, edge.b);
+        gained[l.ownerId].links += pts;
+      }
+
+      // Score flipped tiles
+      for (const slots of Object.values(state.boardSlots)) {
+        for (const s of slots) {
+          if (s.tile && s.tile.flipped) {
+            gained[s.tile.ownerId].tiles += s.tile.vp;
+          }
+        }
+      }
+
+      for (const p of state.players) {
+        const tot = gained[p.id].links + gained[p.id].tiles;
+        p.vp += tot;
+        if (state.era === 'canal') p.canalVp += tot;
+        else p.railVp += tot;
+        addLog(state, `  • ${p.avatar} ${p.name}: +${tot} VP (Redes: ${gained[p.id].links}, Indústrias: ${gained[p.id].tiles})`);
+      }
+    }
+
+    function transitionToRailEra(state) {
+      // Remove all Level 1 tiles from board
+      for (const slots of Object.values(state.boardSlots)) {
+        for (const s of slots) {
+          if (s.tile && s.tile.level === 1) s.tile = null;
+        }
+      }
+      // Remove all Canal links and return to players
+      for (const eid of Object.keys(state.links)) {
+        const owner = getPlayer(state, state.links[eid].ownerId);
+        if (owner) owner.linksRemaining = Math.min(14, owner.linksRemaining + 1);
+      }
+      state.links = {};
+
+      // Replenish beer barrels on non-blank Merchants
+      for (const spaces of Object.values(state.merchants)) {
+        for (const sp of spaces) {
+          if (sp.demand !== 'blank') sp.beer = 1;
+        }
+      }
+
+      // Gather all non-wild cards from hands & discards, rebuild/shuffle deck
+      let allCards = state.deck.slice();
+      for (const p of state.players) {
+        allCards.push(...p.hand.filter(c => !c.wild), ...p.discard.filter(c => !c.wild));
+        p.hand = [];
+        p.discard = [];
+      }
+      state.wildLocationCount = 4;
+      state.wildIndustryCount = 4;
+      state.deck = shuffle(allCards);
+      for (const p of state.players) {
+        p.hand = state.deck.splice(0, 8);
+        p.discard = state.deck.splice(0, 1);
+      }
+
+      state.era = 'rail';
+      state.round = 1;
+      state.turnCursor = 0;
+      state.actionsRemaining = 2;
+      addLog(state, `🚂 INÍCIO DA ERA DAS FERROVIAS! Peças Nv.1 e Canais removidos, Cervejas reabastecidas.`);
+    }
+
+    function finalizeGame(state) {
+      state.phase = 'gameover';
+      const sorted = state.players.slice().sort((a, b) => {
+        if (b.vp !== a.vp) return b.vp - a.vp;
+        const incA = spaceToIncomeLevel(a.incomeSpace);
+        const incB = spaceToIncomeLevel(b.incomeSpace);
+        if (incB !== incA) return incB - incA;
+        return b.money - a.money;
+      });
+      const top = sorted[0];
+      const topInc = spaceToIncomeLevel(top.incomeSpace);
+      state.winnerIds = sorted
+        .filter(p => p.vp === top.vp && spaceToIncomeLevel(p.incomeSpace) === topInc && p.money === top.money)
+        .map(p => p.id);
+      addLog(state, `🏆 Partida finalizada! Vencedor: ${sorted[0].avatar} ${sorted[0].name} com ${sorted[0].vp} VP!`);
+    }
+
+    // Privacy Filter: NEVER leak other players' hands or draw deck!
+    function sanitizeStateFor(state, viewerId) {
+      const s = clone(state);
+      s.deckCount = s.deck.length;
+      s.deck = []; // hidden from clients
+      s.players = s.players.map(p => {
+        const handCount = p.hand.length;
+        const discardCount = p.discard.length;
+        if (p.id !== viewerId) {
+          p.hand = [];
+          p.discard = [];
+        } else {
+          p.discard = []; // face-down discard stays hidden
+        }
+        p.handCount = handCount;
+        p.discardCount = discardCount;
+        return p;
+      });
+      return s;
+    }
+
+    // Smart Heuristic Bot AI (runs on Host)
+    function chooseBotAction(state, botId) {
+      const p = getPlayer(state, botId);
+      if (!p || p.hand.length === 0) return null;
+
+      // 1. Try Selling if we have unflipped cotton/manuf/pottery
+      for (const card of p.hand) {
+        for (const [nId, slots] of Object.entries(state.boardSlots)) {
+          for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+            const tile = slots[sIdx].tile;
+            if (!tile || tile.ownerId !== botId || tile.flipped) continue;
+            if (!['cotton', 'manuf', 'pottery'].includes(tile.type)) continue;
+            const dist = bfsDistances(state, [nId]);
+            const validMerchants = Object.entries(state.merchants)
+              .filter(([mId, sps]) => dist[mId] !== undefined && sps.some(sp => sp.demand === tile.type || sp.demand === 'all'))
+              .map(([mId]) => mId);
+            if (validMerchants.length === 0) continue;
+            const avail = getAvailableBeerSources(state, botId, [nId], true, validMerchants);
+            const needed = tile.beerReq || 0;
+            if (avail.length >= needed) {
+              const beerKeys = avail.slice(0, needed).map(x => x.key);
+              const payload = { type: 'sell', cardId: card.id, items: [{ nodeId: nId, slotIdx: sIdx, beerKeys }] };
+              if (canSell(state, botId, payload).ok) return payload;
+            }
+          }
+        }
+      }
+
+      // 2. Try Building (prefer Brewery, Coal, Iron, Cotton, Manuf)
+      const buildOrder = ['brewery', 'coal', 'iron', 'manuf', 'cotton', 'pottery'];
+      const candidates = [];
+      for (const card of p.hand) {
+        for (const [nId, slots] of Object.entries(state.boardSlots)) {
+          for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+            for (const ind of buildOrder) {
+              const payload = { type: 'build', cardId: card.id, nodeId: nId, slotIdx: sIdx, industryType: ind };
+              const chk = canBuild(state, botId, payload);
+              if (chk.ok) {
+                let score = chk.tileSpec.vp * 2 + chk.tileSpec.inc;
+                if (ind === 'brewery' || ind === 'coal') score += 6;
+                if (card.wild) score -= 5;
+                candidates.push({ payload, score });
+              }
+            }
+          }
+        }
+      }
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.score - a.score);
+        return candidates[0].payload;
+      }
+
+      // 3. Try Network expansion
+      if (p.linksRemaining > 0) {
+        for (const card of p.hand) {
+          for (const edge of MAP_EDGES) {
+            const payload = { type: 'network', cardId: card.id, edgeIds: [edge.id] };
+            if (canNetwork(state, botId, payload).ok) return payload;
+          }
+        }
+      }
+
+      // 4. Try Loan if low money
+      if (p.money < 12) {
+        const loanPayload = { type: 'loan', cardId: p.hand[0].id };
+        if (canLoan(state, botId, loanPayload).ok) return loanPayload;
+      }
+
+      // 5. Try Develop
+      for (const ind of ['cotton', 'manuf', 'brewery']) {
+        const devPayload = { type: 'develop', cardId: p.hand[0].id, types: [ind] };
+        if (canDevelop(state, botId, devPayload).ok) return devPayload;
+      }
+
+      // 6. Fallback: Pass
+      return { type: 'pass', cardId: p.hand[0].id };
+    }
+
+    return {
+      createNewGame,
+      getPlayer,
+      getCurrentPlayerId,
+      spaceToIncomeLevel,
+      getMarketNextPrice,
+      getAvailableBeerSources,
+      canBuild,
+      canNetwork,
+      canDevelop,
+      canSell,
+      canLoan,
+      canScout,
+      applyAction,
+      sanitizeStateFor,
+      chooseBotAction,
+      bfsDistances
+    };
+  })();
+
+  /* ==========================================================================
+     3. WEB AUDIO API SYNTHESIZER & HAPTICS
+     ========================================================================== */
+  const SoundFX = (() => {
+    let ctx = null;
+    let muted = false;
+
+    function ensureCtx() {
+      if (muted) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function tone(freq, dur = 0.08, type = 'triangle', vol = 0.14, delay = 0) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime + delay;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    return {
+      isMuted: () => muted,
+      setMuted: (m) => { muted = !!m; },
+      click: () => tone(520, 0.045, 'sine', 0.08),
+      error: () => { tone(190, 0.12, 'sawtooth', 0.1); tone(145, 0.15, 'sawtooth', 0.1, 0.09); },
+      build: () => { tone(220, 0.09, 'square', 0.12); tone(330, 0.12, 'triangle', 0.15, 0.06); },
+      link:  () => { tone(392, 0.07, 'triangle', 0.12); tone(523, 0.11, 'triangle', 0.14, 0.06); },
+      coin:  () => { tone(880, 0.07, 'sine', 0.12); tone(1174, 0.14, 'sine', 0.14, 0.06); },
+      sell:  () => { tone(523, 0.08, 'triangle', 0.14); tone(659, 0.08, 'triangle', 0.14, 0.07); tone(784, 0.16, 'triangle', 0.16, 0.14); },
+      turn:  () => { tone(587, 0.1, 'sine', 0.14); tone(880, 0.18, 'sine', 0.16, 0.09); },
+      era:   () => { tone(261, 0.15, 'sawtooth', 0.1); tone(329, 0.15, 'sawtooth', 0.1, 0.13); tone(392, 0.3, 'triangle', 0.15, 0.26); },
+      win:   () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.16, i * 0.11)); },
+      pop:   () => tone(680, 0.06, 'sine', 0.09)
+    };
+  })();
+
+  function vibrate(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  /* ==========================================================================
+     4. STORAGE, ROOM & PEERJS P2P NETWORKING (HOST-AUTHORITATIVE)
+     ========================================================================== */
+  const STORAGE_KEY = 'brass_birmingham_p2p_v1';
+  let localProfile = null;
+  let app = {
+    role: null, // 'host' | 'guest'
+    roomCode: '',
+    peer: null,
+    hostConn: null,        // guest -> host DataConnection
+    guestConns: new Map(), // host -> Map<playerId, DataConnection>
+    lobbyPlayers: [],      // host truth for lobby
+    masterState: null,     // host truth for game
+    viewState: null,       // sanitized state rendered on screen
+    isOnline: true,
+    reconnectTimer: null,
+    reconnectAttempt: 0,
+    heartbeatTimer: null,
+    botTimer: null,
+    logsAndChat: [],       // chat messages
+    unreadChat: false,
+    wizard: null,          // interactive action builder state
+    panZoom: { x: 0, y: 0, scale: 1 }
+  };
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.playerId) return parsed;
+      }
+    } catch (_) {}
+    const fresh = {
+      playerId: 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
+      nickname: '',
+      avatar: '🎩',
+      lastRoomCode: '',
+      lastRole: '',
+      muted: false
+    };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch (_) {}
+    return fresh;
+  }
+  localProfile = loadProfile();
+
+  function saveProfile(p = localProfile) {
+    localProfile = p;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (_) {}
+  }
+
+  function genRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function hostPeerId(code) {
+    return `brass-bham-${code}-host`;
+  }
+
+  function cleanupNetwork() {
+    if (app.reconnectTimer) { clearTimeout(app.reconnectTimer); app.reconnectTimer = null; }
+    if (app.heartbeatTimer) { clearInterval(app.heartbeatTimer); app.heartbeatTimer = null; }
+    if (app.botTimer) { clearTimeout(app.botTimer); app.botTimer = null; }
+    if (app.hostConn) { try { app.hostConn.close(); } catch (_) {} app.hostConn = null; }
+    for (const c of app.guestConns.values()) { try { c.close(); } catch (_) {} }
+    app.guestConns.clear();
+    if (app.peer) { try { app.peer.destroy(); } catch (_) {} app.peer = null; }
+  }
+
+  function createRoomAsHost(code = genRoomCode()) {
+    cleanupNetwork();
+    app.role = 'host';
+    app.roomCode = code;
+    localProfile.lastRoomCode = code;
+    localProfile.lastRole = 'host';
+    saveProfile();
+
+    app.lobbyPlayers = [{
+      id: localProfile.playerId,
+      name: localProfile.nickname || 'Anfitrião',
+      avatar: localProfile.avatar,
+      isHost: true,
+      isBot: false,
+      online: true
+    }];
+    app.masterState = null;
+    app.viewState = null;
+
+    showScreen('lobby');
+    renderLobby();
+    setConnectionStatus(false, 'Conectando...');
+
+    const peer = new Peer(hostPeerId(code), { debug: 1 });
+    app.peer = peer;
+
+    peer.on('open', () => {
+      app.isOnline = true;
+      setConnectionStatus(true, '● Online (Host)');
+      toast(`Sala ${code} pronta!`);
+      startHeartbeat();
+    });
+
+    peer.on('connection', (conn) => {
+      handleIncomingGuestConnection(conn);
+    });
+
+    peer.on('disconnected', () => {
+      app.isOnline = false;
+      setConnectionStatus(false, 'Reconectando...');
+      try { peer.reconnect(); } catch (_) {}
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id') {
+        toast('Código em uso, gerando outro...', true);
+        createRoomAsHost(genRoomCode());
+      } else {
+        setConnectionStatus(false, 'Instável');
+      }
+    });
+  }
+
+  function handleIncomingGuestConnection(conn) {
+    let boundPlayerId = null;
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'HELLO') {
+        const pid = msg.playerId;
+        const name = (msg.nickname || 'Jogador').slice(0, 14);
+        const avatar = AVATARS.includes(msg.avatar) ? msg.avatar : '🎩';
+        boundPlayerId = pid;
+
+        const existingLobby = app.lobbyPlayers.find(lp => lp.id === pid);
+        if (app.masterState) {
+          // Game already started: only allow players already in this match to reconnect!
+          const inMatch = Engine.getPlayer(app.masterState, pid);
+          if (!inMatch) {
+            conn.send({ type: 'ERROR', message: 'A partida já começou nesta sala.' });
+            setTimeout(() => { try { conn.close(); } catch (_) {} }, 250);
+            return;
+          }
+          if (existingLobby) {
+            existingLobby.online = true;
+            existingLobby.name = name;
+            existingLobby.avatar = avatar;
+          }
+          app.guestConns.set(pid, conn);
+          pushStateToAll();
+          toast(`${avatar} ${name} reconectou!`);
+        } else {
+          if (existingLobby) {
+            existingLobby.online = true;
+            existingLobby.name = name;
+            existingLobby.avatar = avatar;
+          } else {
+            if (app.lobbyPlayers.length >= 4) {
+              conn.send({ type: 'ERROR', message: 'Sala cheia (máximo 4 jogadores).' });
+              setTimeout(() => { try { conn.close(); } catch (_) {} }, 250);
+              return;
+            }
+            app.lobbyPlayers.push({
+              id: pid, name, avatar, isHost: false, isBot: false, online: true
+            });
+          }
+          app.guestConns.set(pid, conn);
+          broadcastLobby();
+        }
+      }
+      else if (msg.type === 'PING') {
+        conn.send({ type: 'PONG' });
+      }
+      else if (msg.type === 'ACTION' && boundPlayerId && app.masterState) {
+        const res = Engine.applyAction(app.masterState, boundPlayerId, msg.payload);
+        if (!res.ok) {
+          conn.send({ type: 'ACTION_REJECTED', reason: res.reason });
+        } else {
+          pushStateToAll();
+          scheduleBotTurnIfNeeded();
+        }
+      }
+      else if (msg.type === 'REACTION' && boundPlayerId) {
+        broadcastAll({ type: 'REACTION', emoji: msg.emoji, fromName: msg.fromName });
+      }
+      else if (msg.type === 'CHAT' && boundPlayerId) {
+        const entry = { from: msg.fromName, avatar: msg.avatar, text: String(msg.text || '').slice(0, 120), ts: Date.now() };
+        app.logsAndChat.unshift(entry);
+        broadcastAll({ type: 'CHAT', entry });
+        onChatReceived();
+      }
+    });
+
+    conn.on('close', () => {
+      if (!boundPlayerId) return;
+      if (app.guestConns.get(boundPlayerId) === conn) {
+        app.guestConns.delete(boundPlayerId);
+        const lp = app.lobbyPlayers.find(p => p.id === boundPlayerId);
+        if (lp) lp.online = false;
+        if (app.masterState) pushStateToAll();
+        else broadcastLobby();
+      }
+    });
+  }
+
+  function joinRoomAsGuest(code) {
+    cleanupNetwork();
+    const cleanCode = code.trim().toUpperCase();
+    if (cleanCode.length !== 4) {
+      toast('Digite um código de sala com 4 letras/números.', true);
+      SoundFX.error();
+      return;
+    }
+
+    app.role = 'guest';
+    app.roomCode = cleanCode;
+    localProfile.lastRoomCode = cleanCode;
+    localProfile.lastRole = 'guest';
+    saveProfile();
+
+    showScreen('lobby');
+    renderLobby();
+    setConnectionStatus(false, 'Conectando...');
+
+    const peer = new Peer(undefined, { debug: 1 });
+    app.peer = peer;
+
+    peer.on('open', () => {
+      connectToHost(cleanCode);
+    });
+
+    peer.on('disconnected', () => {
+      setConnectionStatus(false, 'Reconectando...');
+      scheduleGuestReconnect();
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'peer-unavailable') {
+        toast(`Sala ${cleanCode} não encontrada.`, true);
+        SoundFX.error();
+        setConnectionStatus(false, 'Sala offline');
+      } else {
+        scheduleGuestReconnect();
+      }
+    });
+  }
+
+  function connectToHost(code) {
+    if (!app.peer || app.peer.destroyed) return;
+    if (app.hostConn) { try { app.hostConn.close(); } catch (_) {} }
+
+    const conn = app.peer.connect(hostPeerId(code), { reliable: true });
+    app.hostConn = conn;
+
+    conn.on('open', () => {
+      app.reconnectAttempt = 0;
+      app.isOnline = true;
+      setConnectionStatus(true, '● Online');
+      conn.send({
+        type: 'HELLO',
+        playerId: localProfile.playerId,
+        nickname: localProfile.nickname || 'Jogador',
+        avatar: localProfile.avatar
+      });
+      startHeartbeat();
+    });
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'LOBBY') {
+        app.lobbyPlayers = msg.players;
+        app.masterState = null;
+        app.viewState = null;
+        showScreen('lobby');
+        renderLobby();
+      } else if (msg.type === 'STATE') {
+        app.lobbyPlayers = msg.lobbyPlayers || app.lobbyPlayers;
+        applyReceivedState(msg.state);
+      } else if (msg.type === 'ACTION_REJECTED') {
+        SoundFX.error();
+        toast(msg.reason || 'Ação inválida.', true);
+      } else if (msg.type === 'REACTION') {
+        spawnFloatingReaction(msg.emoji, msg.fromName);
+      } else if (msg.type === 'CHAT') {
+        app.logsAndChat.unshift(msg.entry);
+        onChatReceived();
+      } else if (msg.type === 'ERROR') {
+        SoundFX.error();
+        toast(msg.message, true);
+        cleanupNetwork();
+        showScreen('home');
+      }
+    });
+
+    conn.on('close', () => {
+      app.isOnline = false;
+      setConnectionStatus(false, 'Desconectado');
+      scheduleGuestReconnect();
+    });
+  }
+
+  function scheduleGuestReconnect() {
+    if (app.role !== 'guest' || !app.roomCode) return;
+    if (app.reconnectTimer) return;
+    const delay = Math.min(8000, 1000 * Math.pow(1.6, app.reconnectAttempt++));
+    app.reconnectTimer = setTimeout(() => {
+      app.reconnectTimer = null;
+      if (app.role === 'guest' && app.roomCode) {
+        if (!app.peer || app.peer.destroyed) joinRoomAsGuest(app.roomCode);
+        else {
+          if (app.peer.disconnected) try { app.peer.reconnect(); } catch (_) {}
+          connectToHost(app.roomCode);
+        }
+      }
+    }, delay);
+  }
+
+  function startHeartbeat() {
+    if (app.heartbeatTimer) clearInterval(app.heartbeatTimer);
+    app.heartbeatTimer = setInterval(() => {
+      if (app.role === 'guest' && app.hostConn && app.hostConn.open) {
+        try { app.hostConn.send({ type: 'PING' }); } catch (_) {}
+      }
+    }, 10000);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && app.role === 'guest' && (!app.hostConn || !app.hostConn.open)) {
+      app.reconnectAttempt = 0;
+      connectToHost(app.roomCode);
+    }
+  });
+  window.addEventListener('online', () => {
+    if (app.role === 'guest' && (!app.hostConn || !app.hostConn.open)) {
+      app.reconnectAttempt = 0;
+      connectToHost(app.roomCode);
+    }
+  });
+
+  function broadcastAll(msg) {
+    if (msg.type === 'REACTION') spawnFloatingReaction(msg.emoji, msg.fromName);
+    for (const conn of app.guestConns.values()) {
+      if (conn.open) try { conn.send(msg); } catch (_) {}
+    }
+  }
+
+  function broadcastLobby() {
+    renderLobby();
+    for (const conn of app.guestConns.values()) {
+      if (conn.open) try { conn.send({ type: 'LOBBY', players: app.lobbyPlayers }); } catch (_) {}
+    }
+  }
+
+  function pushStateToAll() {
+    if (!app.masterState) return;
+    const hostView = Engine.sanitizeStateFor(app.masterState, localProfile.playerId);
+    applyReceivedState(hostView);
+    for (const [pid, conn] of app.guestConns.entries()) {
+      if (conn.open) {
+        try {
+          conn.send({
+            type: 'STATE',
+            lobbyPlayers: app.lobbyPlayers,
+            state: Engine.sanitizeStateFor(app.masterState, pid)
+          });
+        } catch (_) {}
+      }
+    }
+  }
+
+  function sendPlayerAction(payload) {
+    if (app.role === 'host') {
+      const res = Engine.applyAction(app.masterState, localProfile.playerId, payload);
+      if (!res.ok) {
+        SoundFX.error();
+        toast(res.reason, true);
+        return false;
+      }
+      pushStateToAll();
+      scheduleBotTurnIfNeeded();
+      return true;
+    } else if (app.hostConn && app.hostConn.open) {
+      app.hostConn.send({ type: 'ACTION', payload });
+      return true;
+    } else {
+      SoundFX.error();
+      toast('Sem conexão com o Anfitrião. Tentando reconectar...', true);
+      return false;
+    }
+  }
+
+  function scheduleBotTurnIfNeeded() {
+    if (app.role !== 'host' || !app.masterState || app.masterState.phase !== 'playing') return;
+    const curId = Engine.getCurrentPlayerId(app.masterState);
+    const cur = Engine.getPlayer(app.masterState, curId);
+    if (!cur || !cur.isBot) return;
+
+    if (app.botTimer) clearTimeout(app.botTimer);
+    app.botTimer = setTimeout(() => {
+      if (!app.masterState || app.masterState.phase !== 'playing') return;
+      const pid = Engine.getCurrentPlayerId(app.masterState);
+      const act = Engine.chooseBotAction(app.masterState, pid);
+      if (act) {
+        Engine.applyAction(app.masterState, pid, act);
+        pushStateToAll();
+        scheduleBotTurnIfNeeded();
+      }
+    }, 850);
+  }
+
+  /* ==========================================================================
+     5. STATE TRANSITIONS, UI RENDERING & WIZARD
+     ========================================================================== */
+  let prevTurnOwnerId = null;
+  let prevEra = null;
+
+  function applyReceivedState(newState) {
+    app.viewState = newState;
+    app.wizard = null;
+
+    const curId = Engine.getCurrentPlayerId(newState);
+    if (newState.phase === 'gameover') {
+      showScreen('gameover');
+      renderGameOver();
+      SoundFX.win();
+      vibrate([80, 60, 120]);
+      prevTurnOwnerId = null;
+      return;
+    }
+
+    showScreen('game');
+    if (prevEra && prevEra !== newState.era) {
+      SoundFX.era();
+      toast('🚂 Era das Ferrovias começou!');
+    }
+    prevEra = newState.era;
+
+    if (curId === localProfile.playerId && prevTurnOwnerId !== localProfile.playerId) {
+      SoundFX.turn();
+      vibrate([40, 40, 60]);
+      toast('🎯 É a sua vez de jogar!');
+    }
+    prevTurnOwnerId = curId;
+
+    renderGame();
+  }
+
+  function showScreen(name) {
+    for (const s of ['home', 'lobby', 'game', 'gameover']) {
+      document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+    }
+  }
+
+  function setConnectionStatus(ok, text) {
+    const lp = document.getElementById('lobby-conn-pill');
+    const gp = document.getElementById('game-conn-dot');
+    [lp, gp].forEach(el => {
+      if (!el) return;
+      el.textContent = text;
+      el.className = ok
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 shrink-0'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-950/70 border border-amber-600/50 text-amber-300 shrink-0';
+    });
+  }
+
+  function toast(msg, isError = false) {
+    const c = document.getElementById('toast-container');
+    const div = document.createElement('div');
+    div.className = `px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xl border backdrop-blur text-center sheet-in ${
+      isError
+        ? 'bg-red-950/90 border-red-500/70 text-red-100'
+        : 'bg-[#211b15]/95 border-[#d4a24c]/70 text-[#f3ead8]'
+    }`;
+    div.textContent = msg;
+    c.appendChild(div);
+    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity 0.25s'; }, 2400);
+    setTimeout(() => div.remove(), 2700);
+  }
+
+  function spawnFloatingReaction(emoji, fromName) {
+    SoundFX.pop();
+    const layer = document.getElementById('reaction-layer');
+    const wrap = document.createElement('div');
+    wrap.className = 'emoji-float absolute bottom-24 flex flex-col items-center';
+    wrap.style.left = `${15 + Math.random() * 70}%`;
+    wrap.innerHTML = `<span class="text-3xl drop-shadow">${emoji}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-black/70 text-amber-200 font-semibold">${escapeHtml(fromName || '')}</span>`;
+    layer.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 2300);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  /* ---------- Render Lobby ---------- */
+  function renderLobby() {
+    document.getElementById('lobby-room-code').textContent = app.roomCode;
+    document.getElementById('lobby-player-count').textContent = app.lobbyPlayers.length;
+    const list = document.getElementById('lobby-players-list');
+    list.innerHTML = app.lobbyPlayers.map((p, idx) => {
+      const col = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+      return `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#16120e] border border-[#3d3020]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-3 h-3 rounded-full shrink-0" style="background:${col.hex}"></span>
+            <span class="text-xl">${p.avatar}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-[#f3ead8] truncate">
+                ${escapeHtml(p.name)} ${p.id === localProfile.playerId ? '<span class="text-[10px] text-amber-400">(Você)</span>' : ''}
+              </div>
+              <div class="text-[10px] text-[#a69882]">${p.isHost ? 'Anfitrião' : p.isBot ? 'Bot IA' : 'Convidado'}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-semibold ${p.online !== false ? 'text-emerald-400' : 'text-amber-400'}">
+            ${p.online !== false ? '● Pronto' : '○ Reconectando'}
+          </span>
+        </div>
+      `;
+    }).join('');
+
+    const isHost = app.role === 'host';
+    document.getElementById('lobby-host-controls').classList.toggle('hidden', !isHost);
+    document.getElementById('lobby-guest-wait').classList.toggle('hidden', isHost);
+
+    if (isHost) {
+      const startBtn = document.getElementById('btn-start-game');
+      startBtn.disabled = app.lobbyPlayers.length < 2;
+      document.getElementById('btn-add-bot').disabled = app.lobbyPlayers.length >= 4;
+      document.getElementById('btn-remove-bot').disabled = !app.lobbyPlayers.some(p => p.isBot);
+    }
+  }
+
+  /* ---------- Render Game HUD, Map, Hand, Actions ---------- */
+  function renderGame() {
+    const s = app.viewState;
+    if (!s) return;
+
+    // Top HUD
+    const eraBadge = document.getElementById('hud-era-badge');
+    if (s.era === 'canal') {
+      eraBadge.textContent = 'Canais';
+      eraBadge.className = 'px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-cyan-950/80 border border-cyan-500/50 text-cyan-200 shrink-0';
+    } else {
+      eraBadge.textContent = 'Ferrovias';
+      eraBadge.className = 'px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-amber-950/90 border border-amber-500/60 text-amber-200 shrink-0';
+    }
+    document.getElementById('hud-round').textContent = s.round;
+    document.getElementById('hud-max-rounds').textContent = s.maxRounds;
+    document.getElementById('hud-deck-count').textContent = s.deckCount ?? 0;
+
+    // Market pill
+    document.getElementById('pill-coal-price').textContent = `£${Engine.getMarketNextPrice(s.coalMarket, COAL_MARKET_PRICES, 8)}`;
+    document.getElementById('pill-iron-price').textContent = `£${Engine.getMarketNextPrice(s.ironMarket, IRON_MARKET_PRICES, 6)}`;
+
+    // Players Strip (in current turn order)
+    const curId = Engine.getCurrentPlayerId(s);
+    const strip = document.getElementById('hud-players');
+    strip.innerHTML = s.turnOrder.map(pid => {
+      const p = Engine.getPlayer(s, pid);
+      const col = PLAYER_COLORS[p.colorIdx];
+      const isTurn = pid === curId;
+      const inc = Engine.spaceToIncomeLevel(p.incomeSpace);
+      const lp = app.lobbyPlayers.find(x => x.id === pid);
+      const offline = lp && lp.online === false;
+      return `
+        <div data-pid="${pid}" class="player-pill shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl border cursor-pointer ${
+          isTurn ? 'bg-[#332719] border-[#f0c46d] turn-glow' : 'bg-[#211b15] border-[#3d3020]'
+        } ${offline ? 'opacity-50' : ''}">
+          <span class="w-2 h-2 rounded-full" style="background:${col.hex}"></span>
+          <span class="text-sm leading-none">${p.avatar}</span>
+          <div class="leading-tight text-[10px]">
+            <div class="font-bold text-[#f3ead8] truncate max-w-[54px]">${escapeHtml(p.name)}</div>
+            <div class="text-[#c5b59d] flex gap-1">
+              <span class="text-amber-300 font-semibold">£${p.money}</span>
+              <span>R:${inc >= 0 ? '+' + inc : inc}</span>
+              <span class="text-emerald-300 font-semibold">${p.vp}★</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    strip.querySelectorAll('.player-pill').forEach(el => {
+      el.onclick = () => openPlayerMatModal(el.dataset.pid);
+    });
+
+    // Turn Banner & Action Buttons
+    const isMyTurn = curId === localProfile.playerId;
+    const curPlayer = Engine.getPlayer(s, curId);
+    const banner = document.getElementById('turn-banner');
+    if (isMyTurn) {
+      banner.textContent = `🎯 SUA VEZ — Ações restantes: ${s.actionsRemaining}`;
+      banner.className = 'flex-1 py-1 px-2.5 rounded-lg text-xs font-bold text-center truncate bg-amber-500/20 border border-[#f0c46d] text-[#f0c46d]';
+    } else {
+      banner.textContent = `⏳ Vez de ${curPlayer.avatar} ${curPlayer.name} (${s.actionsRemaining} ação)`;
+      banner.className = 'flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold text-center truncate bg-[#241d15] border border-[#4d3b22] text-[#c5b59d]';
+    }
+
+    const myPlayer = Engine.getPlayer(s, localProfile.playerId);
+    const hasWild = myPlayer && myPlayer.hand.some(c => c.wild);
+    document.querySelectorAll('.act-btn').forEach(btn => {
+      const act = btn.dataset.action;
+      let dis = !isMyTurn || !myPlayer || myPlayer.hand.length === 0;
+      if (act === 'scout' && (hasWild || (myPlayer && myPlayer.hand.length < 3) || s.wildLocationCount <= 0 || s.wildIndustryCount <= 0)) dis = true;
+      if (act === 'loan' && myPlayer && Engine.spaceToIncomeLevel(myPlayer.incomeSpace) - 3 < -10) dis = true;
+      if (act === 'network' && myPlayer && myPlayer.linksRemaining <= 0) dis = true;
+      btn.disabled = dis;
+    });
+
+    renderMap();
+    renderHand();
+    renderWizard();
+  }
+
+  function renderHand() {
+    const s = app.viewState;
+    const me = Engine.getPlayer(s, localProfile.playerId);
+    const cont = document.getElementById('hand-container');
+    if (!me) { cont.innerHTML = ''; return; }
+
+    const selectedCardId = app.wizard?.cardId;
+    const selectedMulti = app.wizard?.cardIds || [];
+
+    cont.innerHTML = me.hand.map(c => {
+      const isSelected = selectedCardId === c.id || selectedMulti.includes(c.id);
+      let title = '';
+      let sub = '';
+      let accent = '#d4a24c';
+      let icon = '🃏';
+
+      if (c.wild) {
+        if (c.kind === 'location') {
+          title = 'Coringa Local';
+          sub = 'Qualquer Cidade';
+          accent = '#e0912a';
+          icon = '🗺️';
+        } else {
+          title = 'Coringa Ind.';
+          sub = 'Qualquer Indústria';
+          accent = '#9b6bc2';
+          icon = '✨';
+        }
+      } else if (c.kind === 'location') {
+        const node = MAP_NODES[c.target];
+        title = node.name;
+        sub = 'Carta de Local';
+        accent = node.region || '#d4a24c';
+        icon = '📍';
+      } else {
+        const im = INDUSTRY_META[c.target];
+        title = im.name;
+        sub = 'Na sua Rede';
+        accent = im.color;
+        icon = im.icon;
+      }
+
+      return `
+        <button data-cid="${c.id}" class="hand-card shrink-0 w-[94px] rounded-xl p-1.5 flex flex-col justify-between text-left border transition-transform ${
+          isSelected
+            ? 'bg-[#3a2c1c] border-[#f0c46d] -translate-y-1 shadow-lg shadow-amber-900/50'
+            : 'bg-[#221b15] border-[#4d3b22]'
+        }" style="border-top: 3px solid ${accent}; min-height:68px;">
+          <div class="flex items-center justify-between">
+            <span class="text-sm leading-none">${icon}</span>
+            ${c.wild ? '<span class="text-[9px] px-1 rounded bg-amber-500/30 text-amber-200 font-bold">WILD</span>' : ''}
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-[#f3ead8] leading-tight truncate">${escapeHtml(title)}</div>
+            <div class="text-[9px] text-[#a69882] truncate">${sub}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    cont.querySelectorAll('.hand-card').forEach(btn => {
+      btn.onclick = () => onCardClicked(btn.dataset.cid);
+    });
+  }
+
+  /* ---------- Interactive SVG Map Rendering ---------- */
+  function renderMap() {
+    const s = app.viewState;
+    const edgesLayer = document.getElementById('layer-edges');
+    const nodesLayer = document.getElementById('layer-nodes');
+    const isNetworkWizard = app.wizard?.type === 'network' && app.wizard?.cardId;
+    const selectedEdges = app.wizard?.edgeIds || [];
+
+    // Edges
+    let edgesHtml = '';
+    for (const edge of MAP_EDGES) {
+      const na = MAP_NODES[edge.a];
+      const nb = MAP_NODES[edge.b];
+      const link = s.links[edge.id];
+      const isValidForEra = s.era === 'canal' ? edge.canal : edge.rail;
+      const isSelected = selectedEdges.includes(edge.id);
+
+      let stroke = isValidForEra ? '#4e4132' : '#2a231c';
+      let width = isValidForEra ? 6 : 2.5;
+      let dash = edge.canal && !edge.rail ? '6,4' : (!edge.canal && edge.rail ? '3,3' : 'none');
+
+      if (link) {
+        const owner = Engine.getPlayer(s, link.ownerId);
+        stroke = PLAYER_COLORS[owner.colorIdx].hex;
+        width = link.era === 'rail' ? 7 : 6;
+        dash = link.era === 'rail' ? 'none' : '8,3';
+      }
+
+      const mx = (na.x + nb.x) / 2;
+      const my = (na.y + nb.y) / 2;
+
+      edgesHtml += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${dash}" opacity="${link ? 0.95 : 0.72}" />`;
+
+      if (link && link.era === 'rail') {
+        edgesHtml += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="#14100c" stroke-width="2" stroke-dasharray="4,5" />`;
+      }
+
+      // Selection / clickable pill in center of edge
+      if (!link && isValidForEra) {
+        let canClick = false;
+        if (isNetworkWizard) {
+          canClick = true;
+        }
+        edgesHtml += `
+          <g class="map-edge-hit" data-edge="${edge.id}">
+            <line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="transparent" stroke-width="26" />
+            <circle cx="${mx}" cy="${my}" r="${isSelected ? 11 : (isNetworkWizard ? 9 : 5)}"
+              fill="${isSelected ? '#34d399' : '#1b1611'}"
+              stroke="${isSelected ? '#ffffff' : (isNetworkWizard ? '#f0c46d' : '#6e5227')}"
+              stroke-width="${isSelected || isNetworkWizard ? 2.5 : 1.2}"
+              class="${isNetworkWizard && !isSelected ? 'selectable-pulse' : ''}" />
+          </g>
+        `;
+      }
+    }
+    edgesLayer.innerHTML = edgesHtml;
+
+    // Nodes
+    let nodesHtml = '';
+    for (const node of Object.values(MAP_NODES)) {
+      if (node.type === 'merchant') {
+        const spaces = s.merchants[node.id];
+        if (!spaces) {
+          // Inactive merchant in 2p/3p
+          nodesHtml += `
+            <g transform="translate(${node.x},${node.y})" opacity="0.35">
+              <rect x="-42" y="-18" width="84" height="36" rx="8" fill="#17130f" stroke="#5e4724" stroke-dasharray="3,3" />
+              <text x="0" y="4" text-anchor="middle" fill="#a69882" font-size="10" font-weight="600">${node.name}</text>
+            </g>
+          `;
+          continue;
+        }
+        const totalW = spaces.length * 26 + 10;
+        let spHtml = '';
+        spaces.forEach((sp, i) => {
+          const sx = -totalW / 2 + 18 + i * 26;
+          const fill = sp.demand === 'blank' ? '#262018' : sp.demand === 'all' ? '#d4a24c' : INDUSTRY_META[sp.demand].color;
+          const icon = sp.demand === 'blank' ? '—' : sp.demand === 'all' ? '★' : INDUSTRY_META[sp.demand].icon;
+          spHtml += `<rect x="${sx - 10}" y="-8" width="20" height="20" rx="4" fill="${fill}" stroke="#12100e" stroke-width="1.2" />`;
+          spHtml += `<text x="${sx}" y="6" text-anchor="middle" font-size="11" fill="#12100e">${icon}</text>`;
+          if (sp.beer > 0) {
+            spHtml += `<circle cx="${sx + 9}" cy="-9" r="7" fill="#e0912a" stroke="#12100e" stroke-width="1" />`;
+            spHtml += `<text x="${sx + 9}" y="-6" text-anchor="middle" font-size="9">🍺</text>`;
+          }
+        });
+        nodesHtml += `
+          <g transform="translate(${node.x},${node.y})">
+            <rect x="${-totalW / 2 - 4}" y="-26" width="${totalW + 8}" height="52" rx="10" fill="#1e1812" stroke="#d4a24c" stroke-width="1.8" />
+            <text x="0" y="-12" text-anchor="middle" fill="#f0c46d" font-size="10" font-weight="700">${node.name} (${node.bonusText})</text>
+            ${spHtml}
+          </g>
+        `;
+        continue;
+      }
+
+      // City or Farm Brewery
+      const slots = s.boardSlots[node.id];
+      const slotSize = 26;
+      const gap = 4;
+      const boxW = Math.max(76, slots.length * (slotSize + gap) + 12);
+      const boxH = 48;
+      const startX = -((slots.length * slotSize + (slots.length - 1) * gap) / 2);
+
+      let slotsHtml = '';
+      slots.forEach((slot, idx) => {
+        const sx = startX + idx * (slotSize + gap);
+        const sy = -4;
+        const isBuildTarget = app.wizard?.type === 'build' && app.wizard?.cardId;
+        const isSellTarget = app.wizard?.type === 'sell' && app.wizard?.cardId && slot.tile && slot.tile.ownerId === localProfile.playerId && !slot.tile.flipped && ['cotton','manuf','pottery'].includes(slot.tile.type);
+
+        if (slot.tile) {
+          const t = slot.tile;
+          const owner = Engine.getPlayer(s, t.ownerId);
+          const col = PLAYER_COLORS[owner.colorIdx];
+          const im = INDUSTRY_META[t.type];
+          const isSelSell = isSellTarget && app.wizard.sellItems?.some(it => it.nodeId === node.id && it.slotIdx === idx);
+
+          slotsHtml += `
+            <g class="map-node-hit" data-node="${node.id}" data-slot="${idx}">
+              <rect x="${sx}" y="${sy}" width="${slotSize}" height="${slotSize}" rx="5"
+                fill="${t.flipped ? col.hex : im.color}"
+                stroke="${isSelSell ? '#34d399' : (t.flipped ? '#f0c46d' : col.hex)}"
+                stroke-width="${isSelSell ? 3 : 2.2}" />
+              <text x="${sx + slotSize / 2}" y="${sy + 14}" text-anchor="middle" font-size="12" fill="${t.flipped ? '#fff' : im.text}">${im.icon}</text>
+              <text x="${sx + 5}" y="${sy + 23}" font-size="8" font-weight="800" fill="${t.flipped ? '#fff' : im.text}">L${t.level}</text>
+              ${!t.flipped && t.resources > 0 ? `
+                <circle cx="${sx + slotSize - 2}" cy="${sy + 2}" r="7" fill="#12100e" stroke="#f0c46d" stroke-width="1" />
+                <text x="${sx + slotSize - 2}" y="${sy + 5}" text-anchor="middle" font-size="9" font-weight="800" fill="#f0c46d">${t.resources}</text>
+              ` : ''}
+              ${t.flipped ? `<text x="${sx + slotSize - 4}" y="${sy + 23}" text-anchor="end" font-size="8" font-weight="800" fill="#fef08a">${t.vp}★</text>` : ''}
+            </g>
+          `;
+        } else {
+          const icons = slot.allowed.map(a => INDUSTRY_META[a].icon).join('');
+          slotsHtml += `
+            <g class="map-node-hit" data-node="${node.id}" data-slot="${idx}">
+              <rect x="${sx}" y="${sy}" width="${slotSize}" height="${slotSize}" rx="5"
+                fill="#16120e" stroke="${isBuildTarget ? '#f0c46d' : '#6e5227'}" stroke-width="${isBuildTarget ? 2 : 1.2}"
+                class="${isBuildTarget ? 'selectable-pulse' : ''}" />
+              <text x="${sx + slotSize / 2}" y="${sy + 16}" text-anchor="middle" font-size="${slot.allowed.length > 1 ? 9 : 12}">${icons}</text>
+            </g>
+          `;
+        }
+      });
+
+      nodesHtml += `
+        <g transform="translate(${node.x},${node.y})">
+          <rect x="${-boxW / 2}" y="-22" width="${boxW}" height="${boxH}" rx="9" fill="#1d1813" stroke="${node.region || '#786240'}" stroke-width="1.8" />
+          <text x="0" y="-9" text-anchor="middle" fill="#f3ead8" font-size="10.5" font-weight="700">${node.name}</text>
+          ${slotsHtml}
+        </g>
+      `;
+    }
+    nodesLayer.innerHTML = nodesHtml;
+
+    // Bind SVG clicks
+    edgesLayer.querySelectorAll('.map-edge-hit').forEach(el => {
+      el.onclick = (ev) => { ev.stopPropagation(); onMapEdgeClicked(el.dataset.edge); };
+    });
+    nodesLayer.querySelectorAll('.map-node-hit').forEach(el => {
+      el.onclick = (ev) => { ev.stopPropagation(); onMapSlotClicked(el.dataset.node, Number(el.dataset.slot)); };
+    });
+  }
+
+  /* ==========================================================================
+     6. GUIDED ACTION WIZARD (TOUCH-FIRST FLOW)
+     ========================================================================== */
+  function startWizard(actionType) {
+    SoundFX.click();
+    app.wizard = { type: actionType, cardId: null, cardIds: [], edgeIds: [], sellItems: [], devTypes: [] };
+    if (actionType === 'scout') app.wizard.step = 'pickCards';
+    renderGame();
+  }
+
+  function cancelWizard() {
+    SoundFX.click();
+    app.wizard = null;
+    renderGame();
+  }
+
+  function onCardClicked(cardId) {
+    const s = app.viewState;
+    if (!s || Engine.getCurrentPlayerId(s) !== localProfile.playerId) return;
+    SoundFX.click();
+
+    if (!app.wizard) {
+      // Auto-start build if clicking a card directly without picking an action first
+      app.wizard = { type: 'build', cardId, cardIds: [], edgeIds: [], sellItems: [], devTypes: [] };
+      renderGame();
+      return;
+    }
+
+    if (app.wizard.type === 'scout') {
+      const idx = app.wizard.cardIds.indexOf(cardId);
+      if (idx !== -1) app.wizard.cardIds.splice(idx, 1);
+      else if (app.wizard.cardIds.length < 3) app.wizard.cardIds.push(cardId);
+      renderGame();
+      return;
+    }
+
+    app.wizard.cardId = cardId;
+
+    if (app.wizard.type === 'loan') {
+      const chk = Engine.canLoan(s, localProfile.playerId, { cardId });
+      if (!chk.ok) { SoundFX.error(); toast(chk.reason, true); app.wizard.cardId = null; }
+    }
+    renderGame();
+  }
+
+  function onMapEdgeClicked(edgeId) {
+    if (!app.wizard || app.wizard.type !== 'network' || !app.wizard.cardId) return;
+    const s = app.viewState;
+    SoundFX.click();
+
+    const idx = app.wizard.edgeIds.indexOf(edgeId);
+    if (idx !== -1) {
+      app.wizard.edgeIds.splice(idx, 1);
+      renderGame();
+      return;
+    }
+
+    const nextEdges = [...app.wizard.edgeIds, edgeId];
+    const chk = Engine.canNetwork(s, localProfile.playerId, { cardId: app.wizard.cardId, edgeIds: nextEdges });
+    if (!chk.ok) {
+      SoundFX.error();
+      toast(chk.reason, true);
+      return;
+    }
+    app.wizard.edgeIds = nextEdges;
+    renderGame();
+  }
+
+  function onMapSlotClicked(nodeId, slotIdx) {
+    const s = app.viewState;
+    if (!app.wizard || !app.wizard.cardId) {
+      // Inspect city modal if not in wizard
+      openCityInspectModal(nodeId);
+      return;
+    }
+
+    if (app.wizard.type === 'build') {
+      const slot = s.boardSlots[nodeId][slotIdx];
+      const validTypes = slot.allowed.filter(t => Engine.canBuild(s, localProfile.playerId, {
+        cardId: app.wizard.cardId, nodeId, slotIdx, industryType: t
+      }).ok);
+
+      if (validTypes.length === 0) {
+        // Show exact reason for first allowed type
+        const err = Engine.canBuild(s, localProfile.playerId, {
+          cardId: app.wizard.cardId, nodeId, slotIdx, industryType: slot.allowed[0]
+        });
+        SoundFX.error();
+        toast(err.reason || 'Não é possível construir aqui com esta carta.', true);
+        return;
+      }
+      if (validTypes.length === 1) {
+        SoundFX.build();
+        vibrate(25);
+        sendPlayerAction({ type: 'build', cardId: app.wizard.cardId, nodeId, slotIdx, industryType: validTypes[0] });
+      } else {
+        openPickIndustryForSlotModal(nodeId, slotIdx, validTypes);
+      }
+    }
+    else if (app.wizard.type === 'sell') {
+      const tile = s.boardSlots[nodeId][slotIdx]?.tile;
+      if (!tile || tile.ownerId !== localProfile.playerId || tile.flipped || !['cotton','manuf','pottery'].includes(tile.type)) {
+        SoundFX.error();
+        toast('Selecione uma sua indústria de Algodão, Manufatura ou Cerâmica não virada.', true);
+        return;
+      }
+      const existingIdx = app.wizard.sellItems.findIndex(it => it.nodeId === nodeId && it.slotIdx === slotIdx);
+      if (existingIdx !== -1) {
+        app.wizard.sellItems.splice(existingIdx, 1);
+        renderGame();
+        return;
+      }
+      // Check merchant connection and beer
+      const dist = Engine.bfsDistances(s, [nodeId]);
+      const validMerchants = Object.entries(s.merchants)
+        .filter(([mId, sps]) => dist[mId] !== undefined && sps.some(sp => sp.demand === tile.type || sp.demand === 'all'))
+        .map(([mId]) => mId);
+      if (validMerchants.length === 0) {
+        SoundFX.error();
+        toast('Esta indústria não está conectada a nenhum Mercador compatível.', true);
+        return;
+      }
+      const availBeer = Engine.getAvailableBeerSources(s, localProfile.playerId, [nodeId], true, validMerchants);
+      const req = tile.beerReq || 0;
+      if (req === 0) {
+        app.wizard.sellItems.push({ nodeId, slotIdx, beerKeys: [] });
+        renderGame();
+      } else if (availBeer.length < req) {
+        SoundFX.error();
+        toast(`Esta venda exige ${req} Cerveja(s), mas não há suficiente conectada.`, true);
+      } else if (availBeer.length === req && req === 1) {
+        app.wizard.sellItems.push({ nodeId, slotIdx, beerKeys: [availBeer[0].key] });
+        renderGame();
+      } else {
+        openPickBeerForSellModal(nodeId, slotIdx, req, availBeer);
+      }
+    }
+  }
+
+  function renderWizard() {
+    const wizEl = document.getElementById('action-wizard');
+    const titleEl = document.getElementById('wizard-title');
+    const descEl = document.getElementById('wizard-desc');
+    const confirmBtn = document.getElementById('wizard-confirm');
+    const extraEl = document.getElementById('wizard-extra');
+
+    const w = app.wizard;
+    if (!w) {
+      wizEl.classList.add('hidden');
+      return;
+    }
+    wizEl.classList.remove('hidden');
+    confirmBtn.classList.add('hidden');
+    extraEl.classList.add('hidden');
+    extraEl.innerHTML = '';
+
+    const s = app.viewState;
+    const pid = localProfile.playerId;
+
+    if (w.type === 'scout') {
+      titleEl.textContent = `🃏 Explorar (${w.cardIds.length}/3 cartas)`;
+      descEl.textContent = 'Toque em 3 cartas da sua mão para trocar por 1 Coringa Local + 1 Coringa Indústria.';
+      if (w.cardIds.length === 3) {
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.textContent = 'Confirmar Troca';
+        confirmBtn.onclick = () => {
+          SoundFX.coin();
+          sendPlayerAction({ type: 'scout', cardIds: w.cardIds });
+        };
+      }
+      return;
+    }
+
+    if (!w.cardId) {
+      const labels = {
+        build: ['🏭 Construir Indústria', '1º: Toque em uma carta da sua mão abaixo.'],
+        network: ['🛤️ Expandir Rede', '1º: Toque em qualquer carta da mão para descartar.'],
+        develop: ['⚙️ Desenvolver Indústrias', '1º: Toque em qualquer carta da mão para descartar.'],
+        sell: ['🍺 Vender Mercadorias', '1º: Toque em qualquer carta da mão para descartar.'],
+        loan: ['💷 Empréstimo (£30)', 'Toque em qualquer carta para receber £30 e cair 3 níveis de renda.'],
+        pass: ['⏭️ Passar Ação', 'Toque em 1 carta para descartá-la sem fazer nada.']
+      };
+      titleEl.textContent = labels[w.type][0];
+      descEl.textContent = labels[w.type][1];
+      return;
+    }
+
+    // Card selected!
+    if (w.type === 'build') {
+      titleEl.textContent = '🏭 Construir — Passo 2/2';
+      descEl.textContent = 'Toque em um espaço piscando no mapa para construir (ou substituir).';
+    }
+    else if (w.type === 'network') {
+      titleEl.textContent = s.era === 'canal' ? '🚢 Construir Canal (£3)' : `🚂 Construir Ferrovia (${w.edgeIds.length}/2)`;
+      if (w.edgeIds.length === 0) {
+        descEl.textContent = 'Toque em um círculo pulsante entre duas cidades no mapa.';
+      } else {
+        const chk = Engine.canNetwork(s, pid, { cardId: w.cardId, edgeIds: w.edgeIds });
+        descEl.textContent = s.era === 'rail' && w.edgeIds.length === 1
+          ? `1 Ferrovia pronta (£${chk.totalCost}). Toque outra rota para 2 Ferrovias ou confirme.`
+          : `Pronto para construir (£${chk.totalCost}).`;
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.textContent = `Confirmar (£${chk.totalCost})`;
+        confirmBtn.onclick = () => {
+          SoundFX.link();
+          vibrate(25);
+          sendPlayerAction({ type: 'network', cardId: w.cardId, edgeIds: w.edgeIds });
+        };
+      }
+    }
+    else if (w.type === 'develop') {
+      const p = Engine.getPlayer(s, pid);
+      titleEl.textContent = `⚙️ Desenvolver (${w.devTypes.length}/2 peças)`;
+      descEl.textContent = 'Escolha 1 ou 2 indústrias para remover o menor nível (1 Ferro por peça).';
+      extraEl.classList.remove('hidden');
+      extraEl.innerHTML = `<div class="grid grid-cols-3 gap-1.5">${
+        Object.keys(INDUSTRY_META).map(t => {
+          const cnt = w.devTypes.filter(x => x === t).length;
+          const nextTile = p.mat[t]?.[cnt];
+          const disabled = !nextTile || nextTile.noDevelop || w.devTypes.length >= 2;
+          return `<button data-dev="${t}" ${disabled ? 'disabled' : ''} class="dev-pick brass-btn py-1.5 px-2 rounded-lg bg-[#2a2219] border border-[#6e5227] text-[11px] font-semibold flex items-center justify-between">
+            <span>${INDUSTRY_META[t].icon} ${INDUSTRY_META[t].short}</span>
+            <span class="text-amber-300">${nextTile ? 'L' + nextTile.level : '—'}</span>
+          </button>`;
+        }).join('')
+      }</div>`;
+      extraEl.querySelectorAll('.dev-pick').forEach(b => {
+        b.onclick = () => {
+          SoundFX.click();
+          w.devTypes.push(b.dataset.dev);
+          renderWizard();
+        };
+      });
+      if (w.devTypes.length > 0) {
+        const chk = Engine.canDevelop(s, pid, { cardId: w.cardId, types: w.devTypes });
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.textContent = chk.ok ? `Confirmar (£${chk.totalCost})` : 'Inválido';
+        confirmBtn.disabled = !chk.ok;
+        confirmBtn.onclick = () => {
+          SoundFX.build();
+          sendPlayerAction({ type: 'develop', cardId: w.cardId, types: w.devTypes });
+        };
+      }
+    }
+    else if (w.type === 'sell') {
+      titleEl.textContent = `🍺 Vender (${w.sellItems.length} selecionada(s))`;
+      descEl.textContent = 'Toque nas suas indústrias (Algodão/Manuf./Cerâmica) no mapa e confirme.';
+      if (w.sellItems.length > 0) {
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.textContent = `Vender (${w.sellItems.length})`;
+        confirmBtn.onclick = () => {
+          const chk = Engine.canSell(s, pid, { cardId: w.cardId, items: w.sellItems });
+          if (!chk.ok) { SoundFX.error(); toast(chk.reason, true); return; }
+          if (chk.triggeredGloucester) {
+            openGloucesterBonusModal(w.cardId, w.sellItems);
+          } else {
+            SoundFX.sell();
+            vibrate(35);
+            sendPlayerAction({ type: 'sell', cardId: w.cardId, items: w.sellItems });
+          }
+        };
+      }
+    }
+    else if (w.type === 'loan') {
+      titleEl.textContent = '💷 Confirmar Empréstimo';
+      descEl.textContent = 'Receber +£30 agora e recuar 3 níveis de renda.';
+      confirmBtn.classList.remove('hidden');
+      confirmBtn.textContent = 'Pegar £30';
+      confirmBtn.onclick = () => {
+        SoundFX.coin();
+        sendPlayerAction({ type: 'loan', cardId: w.cardId });
+      };
+    }
+    else if (w.type === 'pass') {
+      titleEl.textContent = '⏭️ Confirmar Passar';
+      descEl.textContent = 'Descartar a carta selecionada e encerrar esta ação.';
+      confirmBtn.classList.remove('hidden');
+      confirmBtn.textContent = 'Passar';
+      confirmBtn.onclick = () => {
+        SoundFX.click();
+        sendPlayerAction({ type: 'pass', cardId: w.cardId });
+      };
+    }
+  }
+
+  /* ==========================================================================
+     7. MODALS & DRAWERS (MARKETS, PLAYER MATS, LOG/CHAT, RULES, PICKERS)
+     ========================================================================== */
+  function openModal(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.add('hidden');
+  }
+
+  function openPickIndustryForSlotModal(nodeId, slotIdx, validTypes) {
+    const s = app.viewState;
+    const pid = localProfile.playerId;
+    const html = validTypes.map(t => {
+      const chk = Engine.canBuild(s, pid, { cardId: app.wizard.cardId, nodeId, slotIdx, industryType: t });
+      const im = INDUSTRY_META[t];
+      const sp = chk.tileSpec;
+      return `
+        <button data-t="${t}" class="pick-ind-btn brass-btn w-full p-3 rounded-xl bg-[#241d16] border border-[#6e5227] flex items-center justify-between text-left">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${im.icon}</span>
+            <div>
+              <div class="font-bold text-[#f3ead8]">${im.name} Nível ${sp.level}</div>
+              <div class="text-xs text-[#a69882]">${sp.vp} VP • +${sp.inc} Renda • ${sp.links} Conex.</div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-sm">£${chk.totalCost}</span>
+        </button>
+      `;
+    }).join('');
+    openModal(`Construir em ${MAP_NODES[nodeId].name}`, html);
+    document.querySelectorAll('.pick-ind-btn').forEach(b => {
+      b.onclick = () => {
+        closeModal();
+        SoundFX.build();
+        vibrate(25);
+        sendPlayerAction({ type: 'build', cardId: app.wizard.cardId, nodeId, slotIdx, industryType: b.dataset.t });
+      };
+    });
+  }
+
+  function openPickBeerForSellModal(nodeId, slotIdx, req, availBeer) {
+    const chosen = new Set();
+    const renderBody = () => {
+      const html = `
+        <p class="text-xs text-[#c5b59d]">Selecione <strong>${req}</strong> fonte(s) de cerveja:</p>
+        <div class="space-y-2">
+          ${availBeer.map(b => `
+            <button data-bk="${b.key}" class="beer-pick brass-btn w-full p-2.5 rounded-xl border text-left flex items-center justify-between ${
+              chosen.has(b.key) ? 'bg-amber-600/30 border-[#f0c46d]' : 'bg-[#211b15] border-[#4d3b22]'
+            }">
+              <span>🍺 ${escapeHtml(b.label)}</span>
+              <span class="text-xs text-amber-300">Disp: ${b.avail}</span>
+            </button>
+          `).join('')}
+        </div>
+        <button id="btn-beer-ok" ${chosen.size !== req ? 'disabled' : ''} class="brass-btn w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">
+          Confirmar Cerveja (${chosen.size}/${req})
+        </button>
+      `;
+      openModal(`Cerveja para ${MAP_NODES[nodeId].name}`, html);
+      document.querySelectorAll('.beer-pick').forEach(btn => {
+        btn.onclick = () => {
+          const k = btn.dataset.bk;
+          if (chosen.has(k)) chosen.delete(k);
+          else if (chosen.size < req) chosen.add(k);
+          renderBody();
+        };
+      });
+      const okBtn = document.getElementById('btn-beer-ok');
+      if (okBtn) okBtn.onclick = () => {
+        closeModal();
+        app.wizard.sellItems.push({ nodeId, slotIdx, beerKeys: Array.from(chosen) });
+        renderGame();
+      };
+    };
+    renderBody();
+  }
+
+  function openGloucesterBonusModal(cardId, sellItems) {
+    const s = app.viewState;
+    const p = Engine.getPlayer(s, localProfile.playerId);
+    const valid = Object.keys(INDUSTRY_META).filter(t => p.mat[t]?.[0] && !p.mat[t][0].noDevelop);
+    if (valid.length === 0) {
+      SoundFX.sell();
+      sendPlayerAction({ type: 'sell', cardId, items: sellItems });
+      return;
+    }
+    const html = `
+      <p class="text-xs text-amber-200">Você usou a cerveja de Gloucester! Escolha 1 indústria para desenvolver GRÁTIS:</p>
+      <div class="grid grid-cols-2 gap-2">
+        ${valid.map(t => `
+          <button data-gt="${t}" class="glouc-btn brass-btn p-2.5 rounded-xl bg-[#241d15] border border-[#6e5227] text-left">
+            <div class="font-bold text-[#f3ead8]">${INDUSTRY_META[t].icon} ${INDUSTRY_META[t].name}</div>
+            <div class="text-xs text-amber-300">Remove Nível ${p.mat[t][0].level}</div>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    openModal('🎁 Bônus de Gloucester', html);
+    document.querySelectorAll('.glouc-btn').forEach(b => {
+      b.onclick = () => {
+        closeModal();
+        SoundFX.sell();
+        sendPlayerAction({ type: 'sell', cardId, items: sellItems, gloucesterDevelopType: b.dataset.gt });
+      };
+    });
+  }
+
+  function openMarketsModal() {
+    const s = app.viewState;
+    const renderBar = (arr, prices, overflow, emoji, label) => {
+      let rows = '';
+      for (let i = 0; i < prices.length; i += 2) {
+        rows += `
+          <div class="flex flex-col items-center p-1.5 rounded-lg bg-[#16120e] border border-[#3d3020]">
+            <div class="text-[10px] text-[#a69882] font-bold">£${prices[i]}</div>
+            <div class="flex gap-1 mt-1">
+              <span class="text-sm">${arr[i] ? emoji : '▫️'}</span>
+              <span class="text-sm">${arr[i + 1] ? emoji : '▫️'}</span>
+            </div>
+          </div>
+        `;
+      }
+      const nextP = Engine.getMarketNextPrice(arr, prices, overflow);
+      return `
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="font-bold text-[#f0c46d]">${label}</span>
+            <span class="text-xs text-amber-300">Próxima compra: £${nextP} (Ilimitado £${overflow})</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1">${rows}</div>
+        </div>
+      `;
+    };
+    openModal('Mercados de Recursos', `
+      ${renderBar(s.coalMarket, COAL_MARKET_PRICES, 8, '⬛', 'Mercado de Carvão')}
+      <div class="border-t border-[#3d3020] pt-3">
+        ${renderBar(s.ironMarket, IRON_MARKET_PRICES, 6, '⬜', 'Mercado de Ferro')}
+      </div>
+      <p class="text-[11px] text-[#a69882]">Carvão do mercado exige conexão com um Mercador ativo. Ferro pode ser comprado a qualquer momento.</p>
+    `);
+  }
+
+  function openPlayerMatModal(playerId = localProfile.playerId) {
+    const s = app.viewState;
+    const p = Engine.getPlayer(s, playerId) || s.players[0];
+    const inc = Engine.spaceToIncomeLevel(p.incomeSpace);
+    const tabs = s.players.map(pl => `
+      <button data-tab="${pl.id}" class="mat-tab brass-btn px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+        pl.id === p.id ? 'bg-[#3b2e1e] border-[#f0c46d] text-[#f0c46d]' : 'bg-[#1a1510] border-[#3d3020] text-[#a69882]'
+      }">${pl.avatar} ${escapeHtml(pl.name)}</button>
+    `).join('');
+
+    const mats = Object.keys(INDUSTRY_META).map(t => {
+      const im = INDUSTRY_META[t];
+      const stack = p.mat[t];
+      const next = stack[0];
+      return `
+        <div class="p-2.5 rounded-xl bg-[#18130f] border border-[#3d3020] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${im.icon}</span>
+            <div>
+              <div class="font-bold text-xs text-[#f3ead8]">${im.name} <span class="text-[#a69882]">(${stack.length} rest.)</span></div>
+              ${next ? `<div class="text-[11px] text-amber-200/90">Próx: Nv.${next.level} • £${next.cost} ${next.coal ? '• ⬛' + next.coal : ''} ${next.iron ? '• ⬜' + next.iron : ''} • ${next.vp}★</div>`
+                     : '<div class="text-[11px] text-emerald-400">Todas construídas!</div>'}
+            </div>
+          </div>
+          ${next?.canalOnly ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/50">Só Canal</span>' : ''}
+          ${next?.railOnly ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/50">Só Ferrovia</span>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    openModal(`Tabuleiro Individual`, `
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">${tabs}</div>
+      <div class="grid grid-cols-4 gap-1.5 text-center text-xs bg-[#16120e] p-2 rounded-xl border border-[#3d3020]">
+        <div><div class="text-[#a69882] text-[10px]">Dinheiro</div><div class="font-bold text-amber-300">£${p.money}</div></div>
+        <div><div class="text-[#a69882] text-[10px]">Renda</div><div class="font-bold text-[#f3ead8]">${inc >= 0 ? '+' + inc : inc}</div></div>
+        <div><div class="text-[#a69882] text-[10px]">Pontos</div><div class="font-bold text-emerald-300">${p.vp} VP</div></div>
+        <div><div class="text-[#a69882] text-[10px]">Conexões</div><div class="font-bold text-[#f3ead8]">${p.linksRemaining}/14</div></div>
+      </div>
+      <div class="space-y-1.5">${mats}</div>
+    `);
+    document.querySelectorAll('.mat-tab').forEach(b => {
+      b.onclick = () => openPlayerMatModal(b.dataset.tab);
+    });
+  }
+
+  function openCityInspectModal(nodeId) {
+    const s = app.viewState;
+    const node = MAP_NODES[nodeId];
+    if (!node || !s.boardSlots[nodeId]) return;
+    const slots = s.boardSlots[nodeId];
+    const html = slots.map((slot, i) => {
+      if (slot.tile) {
+        const t = slot.tile;
+        const owner = Engine.getPlayer(s, t.ownerId);
+        return `
+          <div class="p-2.5 rounded-xl bg-[#18130f] border border-[#4d3b22] flex justify-between items-center">
+            <div>
+              <div class="font-bold text-[#f3ead8]">${INDUSTRY_META[t.type].icon} ${INDUSTRY_META[t.type].name} Nv.${t.level}</div>
+              <div class="text-xs text-[#a69882]">Dono: ${owner.avatar} ${escapeHtml(owner.name)} • ${t.flipped ? '✅ Virada' : `⏳ Recursos: ${t.resources}`}</div>
+            </div>
+            <span class="text-xs font-bold text-amber-300">${t.vp}★</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="p-2.5 rounded-xl bg-[#14100d] border border-[#2e2418] text-xs text-[#a69882]">
+          Espaço ${i + 1}: Aceita ${slot.allowed.map(a => INDUSTRY_META[a].icon + ' ' + INDUSTRY_META[a].name).join(' ou ')}
+        </div>
+      `;
+    }).join('');
+    openModal(node.name, html);
+  }
+
+  function openLogAndChatModal() {
+    app.unreadChat = false;
+    document.getElementById('chat-unread-dot').classList.add('hidden');
+    const s = app.viewState;
+    const chatHtml = app.logsAndChat.slice(0, 20).map(c =>
+      `<div class="text-xs bg-[#261f18] p-2 rounded-lg border border-[#4a3922]"><strong>${c.avatar} ${escapeHtml(c.from)}:</strong> ${escapeHtml(c.text)}</div>`
+    ).join('');
+    const logHtml = (s?.log || []).map(l => `<div class="text-xs text-[#d4c4aa] py-1 border-b border-[#2b2218]">${escapeHtml(l)}</div>`).join('');
+
+    openModal('Log & Mini-Chat', `
+      <div class="flex gap-2">
+        <input id="chat-input" type="text" maxlength="120" placeholder="Mensagem rápida..." class="flex-1 h-11 px-3 rounded-xl bg-[#12100e] border border-[#523f22] text-sm text-[#f3ead8]" />
+        <button id="chat-send" class="brass-btn px-4 rounded-xl bg-amber-600 text-[#12100e] font-bold text-xs">Enviar</button>
+      </div>
+      ${chatHtml ? `<div class="space-y-1 max-h-32 overflow-y-auto">${chatHtml}</div>` : ''}
+      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300/80 pt-1">Histórico da Partida</div>
+      <div class="max-h-56 overflow-y-auto">${logHtml}</div>
+    `);
+    const send = () => {
+      const inp = document.getElementById('chat-input');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const entry = { from: localProfile.nickname || 'Jogador', avatar: localProfile.avatar, text: txt, ts: Date.now() };
+      if (app.role === 'host') {
+        app.logsAndChat.unshift(entry);
+        broadcastAll({ type: 'CHAT', entry });
+      } else if (app.hostConn?.open) {
+        app.hostConn.send({ type: 'CHAT', fromName: entry.from, avatar: entry.avatar, text: txt });
+      }
+      inp.value = '';
+      openLogAndChatModal();
+    };
+    document.getElementById('chat-send').onclick = send;
+  }
+
+  function onChatReceived() {
+    app.unreadChat = true;
+    document.getElementById('chat-unread-dot')?.classList.remove('hidden');
+    SoundFX.pop();
+  }
+
+  function openRulesModal() {
+    openModal('Regras Oficiais — Brass: Birmingham', `
+      <div class="space-y-2.5 text-xs text-[#d4c4aa] leading-relaxed">
+        <p><strong class="text-[#f0c46d]">Objetivo:</strong> Somar mais Pontos de Vitória (VP) ao final de 2 eras: <strong>Era dos Canais</strong> e <strong>Era das Ferrovias</strong>.</p>
+        <p><strong class="text-[#f0c46d]">Turnos:</strong> Na Rodada 1 da Era dos Canais, cada jogador faz <strong>1 ação</strong>. Em todas as outras rodadas, <strong>2 ações</strong>. A ordem do turno da próxima rodada vai de quem gastou <em>menos</em> £ para quem gastou <em>mais</em>.</p>
+        <p><strong class="text-[#f0c46d]">Ações (1 carta por ação):</strong></p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Construir:</strong> Carta de Local constrói naquela cidade; Carta de Indústria constrói na sua rede.</li>
+          <li><strong>Rede:</strong> Canal (£3). Ferrovia (£5 + 1 Carvão) ou 2 Ferrovias (£15 + 2 Carvão + 1 Cerveja).</li>
+          <li><strong>Desenvolver:</strong> Paga 1 Ferro por peça para remover 1 ou 2 peças do menor nível do seu tabuleiro.</li>
+          <li><strong>Vender:</strong> Vira Algodão, Manufatura ou Cerâmica conectado a um Mercador compatível usando Cerveja.</li>
+          <li><strong>Empréstimo:</strong> +£30 imediatos, recua 3 níveis de renda (mín. -10).</li>
+          <li><strong>Explorar (Coringa):</strong> Descarta 3 cartas e pega 1 Coringa Local + 1 Coringa Indústria (proibido se já tiver Coringa).</li>
+        </ul>
+        <p><strong class="text-[#f0c46d]">Carvão vs Ferro:</strong> Carvão usa a mina conectada mais próxima (ou Mercado se conectado a um Mercador). Ferro usa qualquer Siderúrgica no mapa (ou Mercado sem precisar de conexão).</p>
+        <p><strong class="text-[#f0c46d]">Fim da Era dos Canais:</strong> Pontua redes e indústrias viradas. Todas as indústrias <strong>Nível 1</strong> e todos os <strong>Canais</strong> são removidos do mapa! Peças Nv.2+ permanecem e pontuam novamente na Era das Ferrovias.</p>
+      </div>
+    `);
+  }
+
+  /* ---------- Render Game Over ---------- */
+  function renderGameOver() {
+    const s = app.viewState;
+    if (!s) return;
+    const sorted = s.players.slice().sort((a, b) => {
+      if (b.vp !== a.vp) return b.vp - a.vp;
+      const ia = Engine.spaceToIncomeLevel(a.incomeSpace), ib = Engine.spaceToIncomeLevel(b.incomeSpace);
+      if (ib !== ia) return ib - ia;
+      return b.money - a.money;
+    });
+    const winner = sorted[0];
+    document.getElementById('gameover-winner-sub').textContent = `Campeão: ${winner.avatar} ${winner.name} com ${winner.vp} VP!`;
+
+    const medals = ['🥇', '🥈', '🥉', '4º'];
+    document.getElementById('gameover-podium').innerHTML = sorted.map((p, idx) => {
+      const inc = Engine.spaceToIncomeLevel(p.incomeSpace);
+      const isWin = s.winnerIds.includes(p.id);
+      return `
+        <div class="brass-card rounded-2xl p-3 flex items-center justify-between ${isWin ? 'border-amber-400 bg-amber-950/20' : ''}">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${medals[idx]}</span>
+            <div>
+              <div class="font-bold text-sm text-[#f3ead8]">${p.avatar} ${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-[#a69882]">Canais: ${p.canalVp}★ • Ferrovias: ${p.railVp}★ • Renda: ${inc >= 0 ? '+' + inc : inc} • £${p.money}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="font-display text-xl font-extrabold text-[#f0c46d]">${p.vp}</div>
+            <div class="text-[10px] text-[#a69882]">VP</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const isHost = app.role === 'host';
+    document.getElementById('btn-play-again').classList.toggle('hidden', !isHost);
+    document.getElementById('gameover-wait-host').classList.toggle('hidden', isHost);
+  }
+
+  /* ==========================================================================
+     8. PAN & PINCH-ZOOM FOR MOBILE SVG MAP
+     ========================================================================== */
+  function setupMapPanZoom() {
+    const svg = document.getElementById('map-svg');
+    const vp = document.getElementById('map-viewport');
+    const pointers = new Map();
+    let startPan = null;
+    let startPinch = null;
+
+    function applyTransform() {
+      const { x, y, scale } = app.panZoom;
+      vp.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${scale.toFixed(3)})`);
+    }
+
+    function resetZoom() {
+      app.panZoom = { x: 0, y: 0, scale: 1 };
+      applyTransform();
+    }
+
+    document.getElementById('btn-zoom-in').onclick = () => {
+      app.panZoom.scale = Math.min(2.6, app.panZoom.scale * 1.22);
+      applyTransform();
+    };
+    document.getElementById('btn-zoom-out').onclick = () => {
+      app.panZoom.scale = Math.max(0.75, app.panZoom.scale / 1.22);
+      applyTransform();
+    };
+    document.getElementById('btn-zoom-reset').onclick = resetZoom;
+
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      app.panZoom.scale = Math.max(0.75, Math.min(2.6, app.panZoom.scale * factor));
+      applyTransform();
+    }, { passive: false });
+
+    svg.addEventListener('pointerdown', (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        startPan = { px: e.clientX, py: e.clientY, x: app.panZoom.x, y: app.panZoom.y };
+        startPinch = null;
+      } else if (pointers.size === 2) {
+        const [p1, p2] = Array.from(pointers.values());
+        startPinch = {
+          dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+          scale: app.panZoom.scale
+        };
+      }
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size === 1 && startPan) {
+        const rect = svg.getBoundingClientRect();
+        const dx = (e.clientX - startPan.px) * (1100 / Math.max(1, rect.width));
+        const dy = (e.clientY - startPan.py) * (760 / Math.max(1, rect.height));
+        app.panZoom.x = Math.max(-450, Math.min(450, startPan.x + dx));
+        app.panZoom.y = Math.max(-350, Math.min(350, startPan.y + dy));
+        applyTransform();
+      } else if (pointers.size === 2 && startPinch) {
+        const [p1, p2] = Array.from(pointers.values());
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        app.panZoom.scale = Math.max(0.75, Math.min(2.6, startPinch.scale * (dist / Math.max(1, startPinch.dist))));
+        applyTransform();
+      }
+    });
+
+    const endPtr = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) startPinch = null;
+      if (pointers.size === 0) startPan = null;
+    };
+    svg.addEventListener('pointerup', endPtr);
+    svg.addEventListener('pointercancel', endPtr);
+  }
+
+  /* ==========================================================================
+     9. INITIALIZATION & EVENT BINDINGS
+     ========================================================================== */
+  function initUI() {
+    SoundFX.setMuted(localProfile.muted);
+    const updateMuteUI = () => {
+      const m = SoundFX.isMuted();
+      document.getElementById('btn-home-mute').textContent = m ? '🔇 Som: OFF' : '🔊 Som: ON';
+      document.getElementById('btn-game-mute').textContent = m ? '🔇' : '🔊';
+    };
+    updateMuteUI();
+
+    const toggleMute = () => {
+      SoundFX.setMuted(!SoundFX.isMuted());
+      localProfile.muted = SoundFX.isMuted();
+      saveProfile();
+      updateMuteUI();
+      if (!SoundFX.isMuted()) SoundFX.click();
+    };
+    document.getElementById('btn-home-mute').onclick = toggleMute;
+    document.getElementById('btn-game-mute').onclick = toggleMute;
+
+    // Nickname & Avatars
+    const nickInput = document.getElementById('input-nickname');
+    nickInput.value = localProfile.nickname || '';
+    nickInput.addEventListener('input', () => {
+      localProfile.nickname = nickInput.value.trim();
+      saveProfile();
+    });
+
+    const picker = document.getElementById('avatar-picker');
+    const renderAvatars = () => {
+      picker.innerHTML = AVATARS.map(av => `
+        <button data-av="${av}" class="av-btn brass-btn rounded-xl text-2xl flex items-center justify-center border ${
+          localProfile.avatar === av ? 'bg-amber-600/30 border-[#f0c46d]' : 'bg-[#15110d] border-[#423420]'
+        }">${av}</button>
+      `).join('');
+      picker.querySelectorAll('.av-btn').forEach(b => {
+        b.onclick = () => {
+          SoundFX.click();
+          localProfile.avatar = b.dataset.av;
+          saveProfile();
+          renderAvatars();
+        };
+      });
+    };
+    renderAvatars();
+
+    // URL ?room=XXXX prefill
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomParam = urlParams.get('room');
+    if (roomParam) {
+      document.getElementById('input-room-code').value = roomParam.toUpperCase().slice(0, 4);
+    }
+
+    if (localProfile.lastRoomCode && localProfile.lastRole === 'guest') {
+      const rb = document.getElementById('reconnect-banner');
+      rb.classList.remove('hidden');
+      document.getElementById('reconnect-banner-text').textContent = `Sala ${localProfile.lastRoomCode} como ${localProfile.nickname || 'Jogador'}`;
+      document.getElementById('btn-quick-reconnect').onclick = () => joinRoomAsGuest(localProfile.lastRoomCode);
+    }
+
+    document.getElementById('btn-create-room').onclick = () => {
+      SoundFX.click();
+      localProfile.nickname = nickInput.value.trim() || 'Magnata';
+      saveProfile();
+      createRoomAsHost();
+    };
+
+    document.getElementById('btn-join-room').onclick = () => {
+      SoundFX.click();
+      localProfile.nickname = nickInput.value.trim() || 'Jogador';
+      saveProfile();
+      joinRoomAsGuest(document.getElementById('input-room-code').value);
+    };
+
+    document.getElementById('btn-leave-lobby').onclick = () => {
+      SoundFX.click();
+      cleanupNetwork();
+      showScreen('home');
+    };
+
+    document.getElementById('btn-copy-invite').onclick = async () => {
+      SoundFX.click();
+      const url = `${location.origin}${location.pathname}?room=${app.roomCode}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('Link de convite copiado!');
+      } catch (_) {
+        toast(`Código da sala: ${app.roomCode}`);
+      }
+    };
+
+    document.getElementById('btn-add-bot').onclick = () => {
+      if (app.role !== 'host' || app.lobbyPlayers.length >= 4) return;
+      SoundFX.click();
+      const idx = app.lobbyPlayers.filter(p => p.isBot).length + 1;
+      app.lobbyPlayers.push({
+        id: 'bot_' + Date.now() + '_' + idx,
+        name: `Autômato ${idx}`,
+        avatar: '🤖',
+        isHost: false,
+        isBot: true,
+        online: true
+      });
+      broadcastLobby();
+    };
+
+    document.getElementById('btn-remove-bot').onclick = () => {
+      if (app.role !== 'host') return;
+      SoundFX.click();
+      const idx = [...app.lobbyPlayers].reverse().findIndex(p => p.isBot);
+      if (idx !== -1) {
+        app.lobbyPlayers.splice(app.lobbyPlayers.length - 1 - idx, 1);
+        broadcastLobby();
+      }
+    };
+
+    document.getElementById('btn-start-game').onclick = () => {
+      if (app.role !== 'host' || app.lobbyPlayers.length < 2) return;
+      SoundFX.era();
+      app.masterState = Engine.createNewGame(app.lobbyPlayers);
+      pushStateToAll();
+      scheduleBotTurnIfNeeded();
+    };
+
+    document.getElementById('btn-play-again').onclick = () => {
+      if (app.role !== 'host') return;
+      SoundFX.era();
+      app.masterState = Engine.createNewGame(app.lobbyPlayers);
+      pushStateToAll();
+      scheduleBotTurnIfNeeded();
+    };
+
+    document.getElementById('btn-gameover-home').onclick = () => {
+      cleanupNetwork();
+      showScreen('home');
+    };
+
+    // Action buttons
+    document.querySelectorAll('.act-btn').forEach(btn => {
+      btn.onclick = () => startWizard(btn.dataset.action);
+    });
+    document.getElementById('wizard-cancel').onclick = cancelWizard;
+
+    // Modals & Drawers
+    document.getElementById('modal-close').onclick = closeModal;
+    document.getElementById('modal-backdrop').onclick = (e) => {
+      if (e.target === document.getElementById('modal-backdrop')) closeModal();
+    };
+    document.getElementById('btn-open-markets').onclick = () => { SoundFX.click(); openMarketsModal(); };
+    document.getElementById('btn-open-mats').onclick = () => { SoundFX.click(); openPlayerMatModal(); };
+    document.getElementById('btn-open-log').onclick = () => { SoundFX.click(); openLogAndChatModal(); };
+    document.getElementById('btn-home-rules').onclick = () => { SoundFX.click(); openRulesModal(); };
+    document.getElementById('btn-game-rules').onclick = () => { SoundFX.click(); openRulesModal(); };
+
+    // Reactions
+    document.getElementById('btn-game-react').onclick = () => {
+      SoundFX.click();
+      document.getElementById('reaction-bar').classList.toggle('hidden');
+    };
+    document.querySelectorAll('.react-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.getElementById('reaction-bar').classList.add('hidden');
+        const emoji = btn.dataset.emoji;
+        const fromName = localProfile.nickname || 'Jogador';
+        if (app.role === 'host') broadcastAll({ type: 'REACTION', emoji, fromName });
+        else if (app.hostConn?.open) app.hostConn.send({ type: 'REACTION', emoji, fromName });
+      };
+    });
+
+    setupMapPanZoom();
+  }
+
+  window.__BRASS_ENGINE__ = { Engine, MAP_NODES, MAP_EDGES, COAL_MARKET_PRICES, IRON_MARKET_PRICES };
+  window.addEventListener('DOMContentLoaded', initUI);
+})();
+</script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

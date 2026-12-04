@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Truco Raiz — Multiplayer Mobile</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-center: #14532d;
+      --felt-mid: #0f3f22;
+      --felt-edge: #072212;
+      --wood-dark: #2a1810;
+      --wood-mid: #46281a;
+      --gold: #f59e0b;
+      --gold-light: #fde68a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--wood-dark);
+      color: #f8fafc;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', serif;
+    }
+
+    /* Mesa de Feltro com Borda de Madeira */
+    .table-felt {
+      background:
+        radial-gradient(circle at 50% 45%, rgba(22, 101, 52, 0.92) 0%, rgba(15, 63, 34, 0.96) 55%, rgba(6, 30, 16, 1) 100%);
+      position: relative;
+      box-shadow: inset 0 0 60px rgba(0,0,0,0.75);
+    }
+    .table-felt::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0);
+      background-size: 16px 16px;
+      pointer-events: none;
+    }
+
+    .wood-frame {
+      background: linear-gradient(145deg, #4e2d1e 0%, #2c170e 50%, #1d0e08 100%);
+      border: 2px solid rgba(245, 158, 11, 0.35);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    /* Cartas Clássicas */
+    .playing-card {
+      background: linear-gradient(160deg, #ffffff 0%, #f8f4e8 100%);
+      border-radius: 10px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(0,0,0,0.12);
+      position: relative;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+      color: #111827;
+    }
+    .playing-card.suit-red {
+      color: #dc2626;
+    }
+    .playing-card.is-manilha {
+      box-shadow: 0 0 0 2.5px #f59e0b, 0 0 18px rgba(245, 158, 11, 0.7), 0 8px 16px rgba(0,0,0,0.5);
+      background: linear-gradient(160deg, #fffdf5 0%, #fef3c7 100%);
+    }
+    .playing-card.selected {
+      transform: translateY(-22px) scale(1.06) !important;
+      box-shadow: 0 14px 26px rgba(0,0,0,0.6), 0 0 0 3px #fbbf24;
+      z-index: 30 !important;
+    }
+
+    /* Verso da Carta */
+    .card-back {
+      background:
+        repeating-linear-gradient(45deg, #7f1d1d 0px, #7f1d1d 5px, #991b1b 5px, #991b1b 10px);
+      border: 3px solid #fef3c7;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      position: relative;
+    }
+    .card-back::after {
+      content: "✦";
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(253, 230, 138, 0.45);
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(253, 230, 138, 0.65);
+      font-size: 1rem;
+    }
+
+    /* Animações */
+    @keyframes dealIn {
+      from { opacity: 0; transform: translateY(-40px) scale(0.7) rotate(-10deg); }
+      to { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+    }
+    .anim-deal {
+      animation: dealIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes playToTable {
+      from { opacity: 0; transform: scale(1.25) translateY(30px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .anim-table-card {
+      animation: playToTable 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    @keyframes trucoShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-6px, -4px) rotate(-1deg); }
+      30% { transform: translate(6px, 4px) rotate(1deg); }
+      45% { transform: translate(-5px, 3px) rotate(-0.8deg); }
+      60% { transform: translate(5px, -3px) rotate(0.8deg); }
+      75% { transform: translate(-3px, 2px) rotate(0deg); }
+    }
+    .anim-shake {
+      animation: trucoShake 0.45s ease-in-out;
+    }
+
+    @keyframes turnPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.8); }
+      50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
+    }
+    .active-turn-ring {
+      animation: turnPulse 1.5s infinite;
+      border-color: #fbbf24 !important;
+    }
+
+    @keyframes floatEmoji {
+      0% { opacity: 0; transform: translateY(20px) scale(0.5); }
+      15% { opacity: 1; transform: translateY(0) scale(1.25); }
+      80% { opacity: 1; transform: translateY(-75px) scale(1); }
+      100% { opacity: 0; transform: translateY(-110px) scale(0.8); }
+    }
+    .floating-emoji {
+      position: fixed;
+      pointer-events: none;
+      z-index: 90;
+      font-size: 2.4rem;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+      animation: floatEmoji 2.2s ease-out forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0.7; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -10px;
+      width: 10px;
+      height: 16px;
+      z-index: 80;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    /* Botão Dourado Truco */
+    .btn-gold {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #1c1008;
+      box-shadow: 0 4px 0 #92400e, 0 6px 14px rgba(0,0,0,0.45);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-gold:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #92400e, 0 2px 6px rgba(0,0,0,0.45);
+    }
+    .btn-gold:disabled {
+      opacity: 0.4;
+      filter: grayscale(0.7);
+      box-shadow: none;
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 0 #064e3b, 0 6px 12px rgba(0,0,0,0.35);
+    }
+    .btn-emerald:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #064e3b;
+    }
+
+    .btn-crimson {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 0 #7f1d1d, 0 6px 12px rgba(0,0,0,0.35);
+    }
+    .btn-crimson:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7f1d1d;
+    }
+
+    /* Scrollbar discreta apenas dentro de modais/listas */
+    .thin-scroll::-webkit-scrollbar { width: 4px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.35); border-radius: 4px; }
+  </style>
+</head>
+<body class="w-full h-[100dvh] flex flex-col overflow-hidden">
+
+  <!-- TOAST / NOTIFICAÇÃO GLOBAL -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- BADGE DE MODO DE REDE (DISCRETO) -->
+  <div id="network-badge" class="hidden fixed bottom-1.5 right-2 z-50 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 border border-amber-500/30 text-amber-200 pointer-events-none">
+    P2P Online
+  </div>
+
+  <!-- ==================== 1. TELA INICIAL ==================== -->
+  <section id="screen-home" class="w-full h-full table-felt flex flex-col items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md wood-frame rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <!-- Cabeçalho -->
+      <div class="text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/80 border border-amber-500/40 text-amber-300 text-xs font-bold tracking-wider uppercase mb-2">
+          <span>♠ ♥ ♦ ♣</span> Mesa Clássica Online
+        </div>
+        <h1 class="font-display text-4xl sm:text-5xl font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 drop-shadow">
+          TRUCO RAIZ
+        </h1>
+        <p class="text-xs text-amber-100/75 mt-1">Paulista & Mineiro • 1v1 ou 2v2 • Tempo Real</p>
+      </div>
+
+      <!-- Reconexão Rápida -->
+      <div id="reconnect-banner" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl p-3 flex items-center justify-between gap-2">
+        <div class="text-xs">
+          <div class="font-bold text-amber-300">Sessão anterior encontrada</div>
+          <div id="reconnect-info" class="text-amber-100/80">Sala XXXX</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btn-quick-reconnect" class="px-3 py-2 rounded-lg btn-gold text-xs font-extrabold min-h-[40px]">Reconectar</button>
+          <button id="btn-clear-session" class="px-2.5 py-2 rounded-lg bg-black/40 text-amber-200/70 text-xs min-h-[40px]">✕</button>
+        </div>
+      </div>
+
+      <!-- Apelido -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-amber-200/80 mb-1.5">Seu Apelido</label>
+        <input id="input-name" type="text" maxlength="14" placeholder="Ex: Zé do Zap"
+          class="w-full px-4 py-3 rounded-xl bg-black/45 border border-amber-500/35 text-white placeholder-amber-100/35 font-semibold text-base focus:outline-none focus:border-amber-400" />
+      </div>
+
+      <!-- Avatares -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-amber-200/80 mb-1.5">Escolha seu Avatar</label>
+        <div id="avatar-grid" class="grid grid-cols-8 gap-1.5"></div>
+      </div>
+
+      <!-- Criar Sala -->
+      <button id="btn-create-room" class="w-full py-3.5 rounded-xl btn-gold font-extrabold text-base tracking-wide uppercase min-h-[50px]">
+        🃏 Criar Nova Sala
+      </button>
+
+      <!-- Divisor -->
+      <div class="flex items-center gap-3 my-0.5">
+        <div class="flex-1 h-px bg-amber-500/25"></div>
+        <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200/50">ou entre com código</span>
+        <div class="flex-1 h-px bg-amber-500/25"></div>
+      </div>
+
+      <!-- Entrar na Sala -->
+      <div class="flex gap-2">
+        <input id="input-room-code" type="text" maxlength="4" placeholder="ABCD"
+          class="w-32 px-3 py-3 rounded-xl bg-black/45 border border-amber-500/35 text-center font-display text-xl font-black tracking-[0.25em] uppercase text-amber-300 placeholder-amber-100/25 focus:outline-none focus:border-amber-400" />
+        <button id="btn-join-room" class="flex-1 py-3 rounded-xl btn-emerald font-extrabold text-sm uppercase tracking-wide min-h-[50px]">
+          Entrar na Sala
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. SALA DE ESPERA (LOBBY) ==================== -->
+  <section id="screen-lobby" class="hidden w-full h-full table-felt flex flex-col p-3 sm:p-4 overflow-hidden">
+    <div class="w-full max-w-md mx-auto h-full flex flex-col gap-3">
+      <!-- Header Lobby -->
+      <div class="wood-frame rounded-2xl p-3.5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-amber-200/70 font-bold">Código da Sala</div>
+          <div id="lobby-room-code" class="font-display text-3xl font-black tracking-[0.2em] text-amber-400 leading-none mt-0.5">----</div>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-copy-link" class="px-3.5 py-2.5 rounded-xl btn-gold text-xs font-extrabold min-h-[44px] flex items-center gap-1.5">
+            <span>🔗</span> Copiar Link
+          </button>
+          <button id="btn-leave-lobby" class="px-3 py-2.5 rounded-xl bg-black/45 border border-red-500/40 text-red-300 text-xs font-bold min-h-[44px]">
+            Sair
+          </button>
+        </div>
+      </div>
+
+      <!-- Configurações da Partida -->
+      <div class="wood-frame rounded-2xl p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-200/80">Regras da Mesa</span>
+          <span id="lobby-host-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Aguardando Host</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="text-[10px] text-amber-100/60 mb-1 font-semibold">Variante</div>
+            <div class="grid grid-cols-2 gap-1 bg-black/40 p-1 rounded-xl">
+              <button data-cfg-mode="paulista" class="cfg-mode-btn py-2 rounded-lg text-xs font-bold min-h-[38px]">Paulista</button>
+              <button data-cfg-mode="mineiro" class="cfg-mode-btn py-2 rounded-lg text-xs font-bold min-h-[38px]">Mineiro</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] text-amber-100/60 mb-1 font-semibold">Formato</div>
+            <div class="grid grid-cols-2 gap-1 bg-black/40 p-1 rounded-xl">
+              <button data-cfg-format="2" class="cfg-format-btn py-2 rounded-lg text-xs font-bold min-h-[38px]">1 vs 1</button>
+              <button data-cfg-format="4" class="cfg-format-btn py-2 rounded-lg text-xs font-bold min-h-[38px]">2 vs 2</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista de Jogadores -->
+      <div class="flex-1 wood-frame rounded-2xl p-3.5 flex flex-col min-h-0">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-200/80">
+            Jogadores (<span id="lobby-player-count">0/2</span>)
+          </span>
+          <button id="btn-add-bot" class="hidden px-3 py-1.5 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white text-xs font-bold min-h-[36px]">
+            + Adicionar Bot
+          </button>
+        </div>
+
+        <div id="lobby-players-list" class="flex-1 overflow-y-auto thin-scroll flex flex-col gap-2 pr-0.5"></div>
+      </div>
+
+      <!-- Ação Iniciar (Host) -->
+      <div id="lobby-host-actions" class="hidden">
+        <button id="btn-start-game" disabled class="w-full py-3.5 rounded-xl btn-gold font-extrabold text-base uppercase tracking-wider min-h-[52px]">
+          🎴 Iniciar Partida
+        </button>
+      </div>
+      <div id="lobby-guest-wait" class="hidden text-center py-3 rounded-xl bg-black/35 border border-amber-500/20 text-xs text-amber-200/80 font-semibold">
+        Aguardando o Host iniciar a partida...
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. TELA DA PARTIDA ==================== -->
+  <section id="screen-game" class="hidden w-full h-full table-felt flex flex-col justify-between overflow-hidden relative">
+
+    <!-- BARRA SUPERIOR COMPACTA -->
+    <header class="w-full px-2.5 pt-2 pb-1.5 bg-gradient-to-b from-black/75 to-transparent flex items-center justify-between gap-1.5 z-20 shrink-0">
+      <!-- Placar -->
+      <div class="flex items-center gap-2 bg-black/55 border border-amber-500/35 rounded-xl px-2.5 py-1.5">
+        <div class="text-center leading-tight">
+          <div class="text-[9px] font-bold uppercase text-emerald-300">Nós</div>
+          <div id="score-us" class="font-display text-lg font-black text-white">0</div>
+        </div>
+        <div class="text-amber-500/60 font-bold text-xs">×</div>
+        <div class="text-center leading-tight">
+          <div class="text-[9px] font-bold uppercase text-rose-300">Eles</div>
+          <div id="score-them" class="font-display text-lg font-black text-white">0</div>
+        </div>
+      </div>
+
+      <!-- Centro: Vazas + Valor da Mão -->
+      <div class="flex flex-col items-center gap-1">
+        <div id="hand-value-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold tracking-wide">
+          Valendo 1
+        </div>
+        <div id="tricks-dots" class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-white/15 border border-white/30"></span>
+          <span class="w-3 h-3 rounded-full bg-white/15 border border-white/30"></span>
+          <span class="w-3 h-3 rounded-full bg-white/15 border border-white/30"></span>
+        </div>
+      </div>
+
+      <!-- Controles Topo -->
+      <div class="flex items-center gap-1">
+        <button id="btn-rules" aria-label="Regras" class="w-9 h-9 rounded-xl bg-black/50 border border-amber-500/30 flex items-center justify-center text-amber-200 text-sm font-bold">?</button>
+        <button id="btn-mute" aria-label="Som" class="w-9 h-9 rounded-xl bg-black/50 border border-amber-500/30 flex items-center justify-center text-amber-200 text-sm">🔊</button>
+        <button id="btn-exit-game" aria-label="Sair" class="w-9 h-9 rounded-xl bg-black/50 border border-red-500/35 flex items-center justify-center text-red-300 text-xs font-bold">✕</button>
+      </div>
+    </header>
+
+    <!-- BANNER DE STATUS / MÃO DE FERRO / SINAL -->
+    <div id="game-status-banner" class="w-full px-3 flex justify-center z-20 shrink-0 min-h-[24px]">
+      <div id="status-pill" class="px-3 py-0.5 rounded-full bg-black/55 border border-white/15 text-[11px] font-bold text-amber-100 truncate max-w-[92%]">
+        Preparando mesa...
+      </div>
+    </div>
+
+    <!-- ÁREA CENTRAL DA MESA -->
+    <main class="flex-1 w-full relative flex flex-col justify-between px-2 py-1 min-h-0">
+
+      <!-- JOGADOR DO TOPO (Adversário no 1v1 ou Parceiro no 2v2) -->
+      <div id="seat-top" class="flex flex-col items-center justify-start z-10 shrink-0"></div>
+
+      <!-- MEIO DA MESA (Laterais no 2v2 + Centro com Vira e Cartas Jogadas) -->
+      <div class="flex-1 w-full flex items-center justify-between relative min-h-0 my-1">
+        <!-- Lateral Esquerda (2v2) -->
+        <div id="seat-left" class="w-16 sm:w-20 flex flex-col items-center justify-center z-10 shrink-0"></div>
+
+        <!-- Centro: Vira + Cartas da Vaza -->
+        <div class="flex-1 h-full flex flex-col items-center justify-center relative">
+          <!-- Baralho + Vira -->
+          <div id="vira-area" class="absolute top-0 right-0 sm:right-2 flex items-center gap-1 bg-black/35 p-1 rounded-lg border border-amber-500/25">
+            <div class="card-back w-7 h-10 !border-2 !rounded-md"></div>
+            <div id="vira-card-slot"></div>
+          </div>
+
+          <!-- Cartas Jogadas na Vaza Atual -->
+          <div id="table-played-cards" class="relative w-48 h-36 sm:w-56 sm:h-40 flex items-center justify-center"></div>
+        </div>
+
+        <!-- Lateral Direita (2v2) -->
+        <div id="seat-right" class="w-16 sm:w-20 flex flex-col items-center justify-center z-10 shrink-0"></div>
+      </div>
+
+    </main>
+
+    <!-- ÁREA INFERIOR DO JOGADOR LOCAL -->
+    <footer class="w-full px-2.5 pb-2.5 pt-1 bg-gradient-to-t from-black/85 via-black/55 to-transparent flex flex-col gap-2 z-20 shrink-0">
+
+      <!-- Ações Contextuais da Carta Selecionada (Jogar / Esconder) -->
+      <div id="card-action-bar" class="hidden justify-center gap-2.5">
+        <button id="btn-play-open" class="px-5 py-2.5 rounded-xl btn-emerald font-extrabold text-sm min-h-[44px] flex items-center gap-1.5">
+          <span>🃏</span> Jogar Aberta
+        </button>
+        <button id="btn-play-hidden" class="px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-400/40 text-amber-200 font-bold text-sm min-h-[44px] flex items-center gap-1.5">
+          <span>🙈</span> Esconder
+        </button>
+      </div>
+
+      <!-- Leque de Cartas do Jogador -->
+      <div id="player-hand" class="w-full flex items-end justify-center gap-2 sm:gap-3 min-h-[118px] sm:min-h-[128px] pt-2"></div>
+
+      <!-- Barra de Controles: Reações, Sinal (2v2) e Botão TRUCO -->
+      <div class="w-full max-w-md mx-auto flex items-center justify-between gap-2">
+        <!-- Reações -->
+        <div class="flex items-center gap-1">
+          <button id="btn-toggle-reactions" class="w-11 h-11 rounded-xl bg-black/55 border border-amber-500/30 flex items-center justify-center text-lg">😀</button>
+          <button id="btn-toggle-signal" class="hidden px-2.5 h-11 rounded-xl bg-indigo-950/80 border border-indigo-400/40 text-indigo-200 text-xs font-bold flex items-center gap-1">
+            <span>😉</span> Sinal
+          </button>
+        </div>
+
+        <!-- Info do Jogador Local -->
+        <div id="local-player-tag" class="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-black/45 border border-white/10 min-w-0">
+          <span id="local-avatar" class="text-base">🤠</span>
+          <span id="local-name" class="text-xs font-bold truncate">Você</span>
+        </div>
+
+        <!-- Botão Dinâmico de TRUCO -->
+        <button id="btn-call-truco" disabled class="px-4 h-11 rounded-xl btn-gold font-display font-black text-sm tracking-wider uppercase min-w-[116px]">
+          TRUCO!
+        </button>
+      </div>
+    </footer>
+
+    <!-- POPOVER DE REAÇÕES RÁPIDAS -->
+    <div id="reactions-popover" class="hidden fixed bottom-20 left-3 z-40 wood-frame rounded-2xl p-2 flex gap-1.5">
+      <button data-emoji="🔥" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">🔥</button>
+      <button data-emoji="😂" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">😂</button>
+      <button data-emoji="😱" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">😱</button>
+      <button data-emoji="🃏" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">🃏</button>
+      <button data-emoji="👑" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">👑</button>
+      <button data-emoji="🍺" class="reaction-btn w-11 h-11 rounded-xl bg-black/40 text-2xl flex items-center justify-center active:scale-90">🍺</button>
+    </div>
+
+    <!-- POPOVER DE SINAL SECRETO (2v2) -->
+    <div id="signal-popover" class="hidden fixed bottom-20 left-3 right-3 max-w-sm mx-auto z-40 wood-frame rounded-2xl p-3">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-300 mb-2 flex justify-between">
+        <span>😉 Sinal Secreto pro Parceiro</span>
+        <button id="btn-close-signal" class="text-amber-200/70">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button data-sig="ZAP ♣" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-amber-400/40 text-xs font-extrabold text-amber-300">ZAP ♣</button>
+        <button data-sig="COPAS ♥" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-rose-400/40 text-xs font-extrabold text-rose-300">COPAS ♥</button>
+        <button data-sig="ESPADILHA ♠" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-slate-400/40 text-xs font-extrabold text-slate-200">ESPADA ♠</button>
+        <button data-sig="OUROS ♦" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-amber-300/40 text-xs font-extrabold text-amber-200">OUROS ♦</button>
+        <button data-sig="TRÊS (3)" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-emerald-400/40 text-xs font-extrabold text-emerald-300">TRÊS (3)</button>
+        <button data-sig="NADA / FRACO" class="signal-btn py-2.5 rounded-xl bg-black/45 border border-white/20 text-xs font-bold text-slate-300">NADA 💨</button>
+      </div>
+    </div>
+
+    <!-- BANNER DE SINAL RECEBIDO DO PARCEIRO -->
+    <div id="partner-signal-toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-indigo-950/95 border-2 border-indigo-400 shadow-2xl text-center">
+      <div class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">Sinal do Parceiro</div>
+      <div id="partner-signal-text" class="text-base font-black text-white">ZAP ♣</div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. TELA DE FIM DE JOGO ==================== -->
+  <section id="screen-gameover" class="hidden w-full h-full table-felt flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-md wood-frame rounded-2xl p-6 text-center flex flex-col gap-4 z-10">
+      <div id="gameover-trophy" class="text-6xl">🏆</div>
+      <div>
+        <div id="gameover-subtitle" class="text-xs font-bold uppercase tracking-widest text-amber-300">Fim de Partida</div>
+        <h2 id="gameover-title" class="font-display text-3xl font-black text-white mt-1">VITÓRIA!</h2>
+        <p id="gameover-winners" class="text-sm text-amber-100/80 mt-1"></p>
+      </div>
+
+      <div class="bg-black/45 rounded-xl p-4 border border-amber-500/30 flex items-center justify-center gap-6">
+        <div>
+          <div class="text-xs font-bold text-emerald-300 uppercase">Nós</div>
+          <div id="final-score-us" class="font-display text-4xl font-black text-white">12</div>
+        </div>
+        <div class="text-2xl text-amber-500/60 font-bold">×</div>
+        <div>
+          <div class="text-xs font-bold text-rose-300 uppercase">Eles</div>
+          <div id="final-score-them" class="font-display text-4xl font-black text-white">0</div>
+        </div>
+      </div>
+
+      <div id="gameover-stats" class="grid grid-cols-3 gap-2 text-xs">
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-amber-200/60">Mãos</div>
+          <div id="stat-hands" class="text-lg font-extrabold text-white">0</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-amber-200/60">Trucos</div>
+          <div id="stat-trucos" class="text-lg font-extrabold text-amber-300">0</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-amber-200/60">Fugas</div>
+          <div id="stat-folds" class="text-lg font-extrabold text-rose-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2 mt-1">
+        <button id="btn-play-again" class="hidden w-full py-3.5 rounded-xl btn-gold font-extrabold text-base uppercase min-h-[50px]">
+          🔄 Jogar Novamente
+        </button>
+        <button id="btn-back-lobby" class="w-full py-3 rounded-xl bg-black/50 border border-amber-500/35 text-amber-200 font-bold text-sm min-h-[46px]">
+          Voltar ao Lobby
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL DRAMÁTICO DE TRUCO ==================== -->
+  <div id="modal-truco" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-truco-box" class="w-full max-w-sm wood-frame rounded-2xl p-5 text-center flex flex-col gap-4 border-2 border-amber-400">
+      <div class="text-xs font-bold uppercase tracking-widest text-amber-300" id="truco-caller-label">Adversário pediu</div>
+      <div id="truco-call-title" class="font-display text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500 drop-shadow">
+        TRUCO!
+      </div>
+      <div id="truco-call-sub" class="text-sm text-amber-100/90 font-semibold">Valendo 3 tentos</div>
+
+      <div id="truco-response-buttons" class="flex flex-col gap-2.5 mt-1">
+        <button id="btn-truco-accept" class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-base uppercase min-h-[50px]">
+          ✅ Aceitar
+        </button>
+        <button id="btn-truco-raise" class="w-full py-3.5 rounded-xl btn-gold font-extrabold text-base uppercase min-h-[50px]">
+          🔥 Aumentar (SEIS!)
+        </button>
+        <button id="btn-truco-fold" class="w-full py-3 rounded-xl btn-crimson font-extrabold text-sm uppercase min-h-[46px]">
+          🏃 Correr
+        </button>
+      </div>
+      <div id="truco-wait-msg" class="hidden text-xs text-amber-200/80 font-semibold py-2">
+        Aguardando resposta...
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE MÃO DE 11 / MÃO DE 10 ==================== -->
+  <div id="modal-mao11" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm wood-frame rounded-2xl p-5 text-center flex flex-col gap-3 border-2 border-amber-400">
+      <div id="mao11-title" class="font-display text-2xl font-black text-amber-300">MÃO DE 11!</div>
+      <p id="mao11-desc" class="text-xs text-amber-100/85">Analise suas cartas e decida se vai jogar valendo 3 tentos ou correr (dando 1 ao rival).</p>
+
+      <div class="bg-black/40 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-amber-200/70 font-bold mb-1.5">Suas Cartas</div>
+        <div id="mao11-my-cards" class="flex justify-center gap-2"></div>
+      </div>
+
+      <div id="mao11-partner-box" class="hidden bg-black/40 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold mb-1.5">Cartas do Parceiro</div>
+        <div id="mao11-partner-cards" class="flex justify-center gap-2"></div>
+      </div>
+
+      <div id="mao11-actions" class="grid grid-cols-2 gap-2.5 mt-1">
+        <button id="btn-mao11-play" class="py-3.5 rounded-xl btn-emerald font-extrabold text-sm uppercase min-h-[50px]">
+          🃏 Jogar!
+        </button>
+        <button id="btn-mao11-fold" class="py-3.5 rounded-xl btn-crimson font-extrabold text-sm uppercase min-h-[50px]">
+          🏃 Correr
+        </button>
+      </div>
+      <div id="mao11-wait" class="hidden text-xs text-amber-200/80 font-semibold py-2">
+        Aguardando decisão da dupla...
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE REGRAS RÁPIDAS ==================== -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md wood-frame rounded-2xl p-5 max-h-[82dvh] flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-black text-amber-300">Regras do Truco</h3>
+        <button id="btn-close-rules" class="w-9 h-9 rounded-lg bg-black/45 text-amber-200 font-bold">✕</button>
+      </div>
+      <div class="overflow-y-auto thin-scroll text-xs text-amber-50/90 space-y-2.5 pr-1 leading-relaxed">
+        <p><strong class="text-amber-300">Ordem das Cartas:</strong> 3 &gt; 2 &gt; A &gt; K &gt; J &gt; Q &gt; 7 &gt; 6 &gt; 5 &gt; 4.</p>
+        <p><strong class="text-amber-300">Truco Paulista:</strong> A carta <em>Vira</em> define a Manilha (próxima carta na ordem). Força das Manilhas: <strong>♣ Zap &gt; ♥ Copas &gt; ♠ Espadilha &gt; ♦ Ouros</strong>. Mão vale 1 (Truco 3, Seis 6, Nove 9, Doze 12).</p>
+        <p><strong class="text-amber-300">Truco Mineiro:</strong> Manilhas fixas: <strong>4♣ &gt; 7♥ &gt; A♠ &gt; 7♦</strong>. Mão vale 2 (Truco 4, Seis 6, Dez 10, Doze 12).</p>
+        <p><strong class="text-amber-300">Empates (Cangou):</strong> Empate na 1ª vaza decide quem ganhar a 2ª. Se ganhou a 1ª e empatou a 2ª ou 3ª, leva quem ganhou a 1ª.</p>
+        <p><strong class="text-amber-300">Carta Coberta:</strong> A partir da 2ª vaza você pode esconder a carta (força 0).</p>
+        <p><strong class="text-amber-300">Mão de 11 / 10:</strong> A dupla vê as cartas do parceiro e decide se joga ou corre. Proibido pedir Truco.</p>
+        <p><strong class="text-amber-300">Mão de Ferro (11×11 ou 10×10):</strong> Todos jogam no escuro! Quem ganhar a mão vence a partida.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT PRINCIPAL ==================== -->
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. UTILITÁRIOS, CONSTANTES E ÁUDIO PROCEDURAL (WEB AUDIO API)
+    ========================================================================= */
+    const AVATARS = ['🤠', '😎', '🃏', '🦊', '🦁', '🍺', '👑', '🔥'];
+    const RANKS = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
+    const SUITS = ['♦', '♠', '♥', '♣']; // Ordem crescente de força das manilhas no Paulista
+    const PEER_PREFIX = 'truco-br-v1-';
+    const STORAGE_KEY = 'truco_raiz_session_v1';
+
+    const $ = (id) => document.getElementById(id);
+
+    function randomId(len = 8) {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      let out = '';
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function vibrate(pattern) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = $('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900/95 border-amber-400/50 text-amber-100',
+        success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
+        error: 'bg-red-950/95 border-red-400/60 text-red-100'
+      };
+      el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl text-center transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    // Sintetizador Web Audio API (sem arquivos externos)
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, duration, type = 'sine', vol = 0.12, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      playCard() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        // Ruído curto para simular carta batendo na mesa
+        const bufferSize = this.ctx.sampleRate * 0.06;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 900;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.25;
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+        this.tone(150, 0.05, 'triangle', 0.14);
+      },
+      shuffle() {
+        for (let i = 0; i < 4; i++) {
+          this.tone(240 + i * 35, 0.035, 'triangle', 0.06, i * 0.055);
+        }
+      },
+      turnAlert() {
+        this.tone(520, 0.09, 'sine', 0.08, 0);
+        this.tone(680, 0.12, 'sine', 0.09, 0.08);
+      },
+      trucoImpact() {
+        this.tone(110, 0.35, 'sawtooth', 0.18, 0);
+        this.tone(165, 0.32, 'square', 0.12, 0.05);
+        this.tone(220, 0.4, 'sawtooth', 0.14, 0.1);
+      },
+      win() {
+        [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.12, i * 0.09));
+      },
+      lose() {
+        [392, 349, 311, 261].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.1, i * 0.1));
+      },
+      signal() {
+        this.tone(880, 0.07, 'sine', 0.06, 0);
+        this.tone(1100, 0.08, 'sine', 0.06, 0.08);
+      }
+    };
+
+    /* =========================================================================
+       2. CAMADA DE REDE HÍBRIDA (PEERJS P2P + FALLBACK BROADCASTCHANNEL)
+    ========================================================================= */
+    function canUseWebSockets() {
+      try {
+        return typeof WebSocket !== 'undefined' && typeof Peer !== 'undefined';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    class NetworkManager {
+      constructor() {
+        this.mode = 'peerjs'; // 'peerjs' | 'local'
+        this.isHost = false;
+        this.roomCode = '';
+        this.peer = null;
+        this.conns = new Map(); // host: playerId -> DataConnection
+        this.hostConn = null;   // client: DataConnection to host
+        this.bc = null;         // BroadcastChannel fallback
+        this.onMessage = null;  // (senderId, msg) => void
+        this.onClientDisconnect = null;
+        this.onHostDisconnect = null;
+      }
+
+      updateBadge() {
+        const badge = $('network-badge');
+        badge.classList.remove('hidden');
+        badge.textContent = this.mode === 'peerjs' ? '🌐 P2P Online' : '⚡ Local / Multi-Aba';
+      }
+
+      destroy() {
+        try { if (this.hostConn) this.hostConn.close(); } catch (_) {}
+        this.conns.forEach(c => { try { c.close(); } catch (_) {} });
+        this.conns.clear();
+        try { if (this.peer) this.peer.destroy(); } catch (_) {}
+        try { if (this.bc) this.bc.close(); } catch (_) {}
+        this.peer = null;
+        this.hostConn = null;
+        this.bc = null;
+      }
+
+      async startHost(roomCode) {
+        this.destroy();
+        this.isHost = true;
+        this.roomCode = roomCode;
+
+        if (!canUseWebSockets()) {
+          return this._startLocalHost(roomCode);
+        }
+
+        return new Promise((resolve) => {
+          let settled = false;
+          const fallbackTimer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              showToast('PeerJS indisponível. Usando Modo Local (Multi-Aba).', 'info');
+              resolve(this._startLocalHost(roomCode));
+            }
+          }, 5000);
+
+          try {
+            const peer = new Peer(PEER_PREFIX + roomCode, { debug: 0 });
+            this.peer = peer;
+
+            peer.on('open', () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(fallbackTimer);
+              this.mode = 'peerjs';
+              this.updateBadge();
+              resolve(true);
+            });
+
+            peer.on('connection', (conn) => {
+              conn.on('data', (data) => {
+                if (data && data.senderId) {
+                  this.conns.set(data.senderId, conn);
+                  if (this.onMessage) this.onMessage(data.senderId, data);
+                }
+              });
+              conn.on('close', () => {
+                for (const [pid, c] of this.conns.entries()) {
+                  if (c === conn) {
+                    this.conns.delete(pid);
+                    if (this.onClientDisconnect) this.onClientDisconnect(pid);
+                  }
+                }
+              });
+            });
+
+            peer.on('error', () => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(fallbackTimer);
+                showToast('Conexão P2P bloqueada. Ativando Modo Local.', 'info');
+                resolve(this._startLocalHost(roomCode));
+              }
+            });
+          } catch (_) {
+            if (!settled) {
+              settled = true;
+              clearTimeout(fallbackTimer);
+              resolve(this._startLocalHost(roomCode));
+            }
+          }
+        });
+      }
+
+      _startLocalHost(roomCode) {
+        this.mode = 'local';
+        this.bc = new BroadcastChannel(PEER_PREFIX + roomCode);
+        this.bc.onmessage = (ev) => {
+          const data = ev.data;
+          if (data && data.to === 'HOST' && this.onMessage) {
+            this.onMessage(data.senderId, data);
+          }
+        };
+        this.updateBadge();
+        return true;
+      }
+
+      async joinRoom(roomCode, myPlayerId) {
+        this.destroy();
+        this.isHost = false;
+        this.roomCode = roomCode;
+
+        if (!canUseWebSockets()) {
+          return this._joinLocal(roomCode, myPlayerId);
+        }
+
+        return new Promise((resolve) => {
+          let settled = false;
+          const fallbackTimer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              resolve(this._joinLocal(roomCode, myPlayerId));
+            }
+          }, 5500);
+
+          try {
+            const peer = new Peer(undefined, { debug: 0 });
+            this.peer = peer;
+
+            peer.on('open', () => {
+              const conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+              this.hostConn = conn;
+
+              conn.on('open', () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(fallbackTimer);
+                this.mode = 'peerjs';
+                this.updateBadge();
+                resolve(true);
+              });
+
+              conn.on('data', (data) => {
+                if (this.onMessage) this.onMessage('HOST', data);
+              });
+
+              conn.on('close', () => {
+                if (this.onHostDisconnect) this.onHostDisconnect();
+              });
+
+              conn.on('error', () => {
+                if (!settled) {
+                  settled = true;
+                  clearTimeout(fallbackTimer);
+                  resolve(this._joinLocal(roomCode, myPlayerId));
+                }
+              });
+            });
+
+            peer.on('error', () => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(fallbackTimer);
+                resolve(this._joinLocal(roomCode, myPlayerId));
+              }
+            });
+          } catch (_) {
+            if (!settled) {
+              settled = true;
+              clearTimeout(fallbackTimer);
+              resolve(this._joinLocal(roomCode, myPlayerId));
+            }
+          }
+        });
+      }
+
+      _joinLocal(roomCode, myPlayerId) {
+        this.mode = 'local';
+        this.bc = new BroadcastChannel(PEER_PREFIX + roomCode);
+        this.bc.onmessage = (ev) => {
+          const data = ev.data;
+          if (data && (data.to === myPlayerId || data.to === 'ALL') && this.onMessage) {
+            this.onMessage('HOST', data);
+          }
+        };
+        this.updateBadge();
+        return true;
+      }
+
+      sendToHost(senderId, payload) {
+        const msg = { ...payload, senderId, to: 'HOST' };
+        if (this.mode === 'peerjs' && this.hostConn && this.hostConn.open) {
+          this.hostConn.send(msg);
+        } else if (this.mode === 'local' && this.bc) {
+          this.bc.postMessage(msg);
+        }
+      }
+
+      sendToClient(playerId, payload) {
+        if (this.mode === 'peerjs') {
+          const conn = this.conns.get(playerId);
+          if (conn && conn.open) conn.send(payload);
+        } else if (this.mode === 'local' && this.bc) {
+          this.bc.postMessage({ ...payload, to: playerId });
+        }
+      }
+    }
+
+    /* =========================================================================
+       3. MOTOR DE REGRAS DO TRUCO (HOST-AUTORITATIVO)
+    ========================================================================= */
+    class TrucoHostEngine {
+      constructor(roomCode, hostPlayer, onStateBroadcast) {
+        this.roomCode = roomCode;
+        this.onStateBroadcast = onStateBroadcast;
+        this.botTimer = null;
+        this.nextHandTimer = null;
+
+        this.state = {
+          phase: 'lobby', // 'lobby' | 'mao11' | 'playing' | 'gameover'
+          config: {
+            mode: 'paulista', // 'paulista' | 'mineiro'
+            maxPlayers: 2     // 2 | 4
+          },
+          players: [
+            { id: hostPlayer.id, name: hostPlayer.name, avatar: hostPlayer.avatar, isHost: true, isBot: false, team: 0, online: true }
+          ],
+          scores: [0, 0],
+          dealerIndex: 0,
+          turnIndex: 0,
+          trickStarterIndex: 0,
+          vira: null,
+          manilhaRank: null,
+          hands: {},          // playerId -> Card[]
+          tableCards: [],     // { playerId, card, hidden }
+          trickResults: [],   // array of 0 | 1 | 'TIE'
+          handValue: 1,
+          trucoLevel: 0,      // índice na tabela de apostas
+          lastRaiseTeam: null,
+          trucoPending: null, // { byPlayerId, byTeam, targetTeam, proposedValue, acceptValue }
+          isMao11: false,
+          mao11Team: null,
+          isMaoFerro: false,
+          statusText: 'Aguardando jogadores...',
+          stats: { hands: 0, trucos: 0, folds: 0 },
+          winnerTeam: null
+        };
+      }
+
+      getBetLadder() {
+        return this.state.config.mode === 'mineiro' ? [2, 4, 6, 10, 12] : [1, 3, 6, 9, 12];
+      }
+
+      getBetLabel(val) {
+        const map = { 3: 'TRUCO!', 4: 'TRUCO!', 6: 'SEIS!', 9: 'NOVE!', 10: 'DEZ!', 12: 'DOZE!' };
+        return map[val] || `${val} TENTOS!`;
+      }
+
+      getMao11Score() {
+        return this.state.config.mode === 'mineiro' ? 10 : 11;
+      }
+
+      // ---- GERENCIAMENTO DO LOBBY ----
+      addOrReconnectPlayer(p) {
+        const existing = this.state.players.find(x => x.id === p.id);
+        if (existing) {
+          existing.online = true;
+          existing.name = p.name;
+          existing.avatar = p.avatar;
+          this.broadcast();
+          return { ok: true };
+        }
+        if (this.state.phase !== 'lobby') {
+          return { ok: false, error: 'A partida já está em andamento.' };
+        }
+        if (this.state.players.length >= this.state.config.maxPlayers) {
+          return { ok: false, error: 'A sala está cheia.' };
+        }
+        // Balanceia time automaticamente
+        const t0 = this.state.players.filter(x => x.team === 0).length;
+        const t1 = this.state.players.filter(x => x.team === 1).length;
+        const team = t0 <= t1 ? 0 : 1;
+        this.state.players.push({
+          id: p.id, name: p.name, avatar: p.avatar,
+          isHost: false, isBot: false, team, online: true
+        });
+        this.broadcast();
+        return { ok: true };
+      }
+
+      markOffline(playerId) {
+        const p = this.state.players.find(x => x.id === playerId);
+        if (p) {
+          p.online = false;
+          this.broadcast();
+        }
+      }
+
+      setConfig(partial) {
+        if (this.state.phase !== 'lobby') return;
+        if (partial.mode) this.state.config.mode = partial.mode;
+        if (partial.maxPlayers) {
+          this.state.config.maxPlayers = partial.maxPlayers;
+          // Remove bots excedentes se reduziu de 4 para 2
+          while (this.state.players.length > this.state.config.maxPlayers) {
+            const botIdx = this.state.players.findIndex(p => p.isBot);
+            if (botIdx !== -1) this.state.players.splice(botIdx, 1);
+            else break;
+          }
+          // Rebalanceia times
+          this.state.players.forEach((p, i) => { p.team = i % 2; });
+        }
+        this.broadcast();
+      }
+
+      togglePlayerTeam(playerId) {
+        if (this.state.phase !== 'lobby') return;
+        const p = this.state.players.find(x => x.id === playerId);
+        if (!p) return;
+        const targetTeam = p.team === 0 ? 1 : 0;
+        const maxPerTeam = this.state.config.maxPlayers / 2;
+        if (this.state.players.filter(x => x.team === targetTeam).length < maxPerTeam) {
+          p.team = targetTeam;
+          this.broadcast();
+        }
+      }
+
+      addBot() {
+        if (this.state.phase !== 'lobby') return;
+        if (this.state.players.length >= this.state.config.maxPlayers) return;
+        const botNames = ['Bot Tião', 'Bot Chicão', 'Bot Zé', 'Bot Tonho'];
+        const botAvatars = ['🤖', '🦊', '🦁', '🤠'];
+        const idx = this.state.players.filter(p => p.isBot).length;
+        const t0 = this.state.players.filter(x => x.team === 0).length;
+        const t1 = this.state.players.filter(x => x.team === 1).length;
+        this.state.players.push({
+          id: 'bot_' + randomId(5),
+          name: botNames[idx % botNames.length],
+          avatar: botAvatars[idx % botAvatars.length],
+          isHost: false,
+          isBot: true,
+          team: t0 <= t1 ? 0 : 1,
+          online: true
+        });
+        this.broadcast();
+      }
+
+      removeBot(botId) {
+        if (this.state.phase !== 'lobby') return;
+        this.state.players = this.state.players.filter(p => p.id !== botId);
+        this.broadcast();
+      }
+
+      // ---- INÍCIO DA PARTIDA ----
+      startMatch() {
+        if (this.state.players.length !== this.state.config.maxPlayers) return;
+        // Ordena assentos intercalando times: [T0, T1] ou [T0, T1, T0, T1]
+        const team0 = this.state.players.filter(p => p.team === 0);
+        const team1 = this.state.players.filter(p => p.team === 1);
+        if (team0.length !== team1.length) {
+          // Corrige automaticamente se times estiverem desiguais
+          this.state.players.forEach((p, i) => { p.team = i % 2; });
+        } else {
+          const ordered = [];
+          for (let i = 0; i < team0.length; i++) {
+            ordered.push(team0[i], team1[i]);
+          }
+          this.state.players = ordered;
+        }
+
+        this.state.scores = [0, 0];
+        this.state.dealerIndex = Math.floor(Math.random() * this.state.players.length);
+        this.state.stats = { hands: 0, trucos: 0, folds: 0 };
+        this.state.winnerTeam = null;
+        this.startNewHand();
+      }
+
+      backToLobby() {
+        clearTimeout(this.botTimer);
+        clearTimeout(this.nextHandTimer);
+        this.state.phase = 'lobby';
+        this.state.statusText = 'Aguardando jogadores...';
+        this.broadcast();
+      }
+
+      // ---- NOVA MÃO ----
+      startNewHand() {
+        clearTimeout(this.botTimer);
+        clearTimeout(this.nextHandTimer);
+
+        const s = this.state;
+        s.stats.hands++;
+        s.dealerIndex = (s.dealerIndex + 1) % s.players.length;
+        s.trickStarterIndex = (s.dealerIndex + 1) % s.players.length;
+        s.turnIndex = s.trickStarterIndex;
+        s.tableCards = [];
+        s.trickResults = [];
+        s.trucoLevel = 0;
+        s.handValue = this.getBetLadder()[0];
+        s.lastRaiseTeam = null;
+        s.trucoPending = null;
+
+        // Cria e embaralha baralho de 40 cartas
+        const deck = [];
+        for (const r of RANKS) {
+          for (const suit of SUITS) {
+            deck.push({ id: r + suit, rank: r, suit });
+          }
+        }
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+
+        // Distribui 3 cartas para cada jogador
+        s.hands = {};
+        for (const p of s.players) {
+          s.hands[p.id] = [deck.pop(), deck.pop(), deck.pop()];
+        }
+
+        // Define Vira e Manilha (Paulista)
+        if (s.config.mode === 'paulista') {
+          s.vira = deck.pop();
+          const viraIdx = RANKS.indexOf(s.vira.rank);
+          s.manilhaRank = RANKS[(viraIdx + 1) % RANKS.length];
+        } else {
+          s.vira = null;
+          s.manilhaRank = null;
+        }
+
+        // Verifica Mão de Ferro / Mão de 11 (ou 10 no Mineiro)
+        const target11 = this.getMao11Score();
+        const t0At11 = s.scores[0] >= target11;
+        const t1At11 = s.scores[1] >= target11;
+
+        if (t0At11 && t1At11) {
+          s.isMaoFerro = true;
+          s.isMao11 = false;
+          s.mao11Team = null;
+          s.phase = 'playing';
+          s.statusText = '⚔️ MÃO DE FERRO! Todos jogam no escuro!';
+          this.broadcast({ fx: 'shuffle' });
+          this.scheduleBotIfNeeded();
+        } else if (t0At11 || t1At11) {
+          s.isMaoFerro = false;
+          s.isMao11 = true;
+          s.mao11Team = t0At11 ? 0 : 1;
+          s.phase = 'mao11';
+          const label = s.config.mode === 'mineiro' ? 'Mão de 10' : 'Mão de 11';
+          s.statusText = `🔥 ${label}! Decidindo se vai jogar...`;
+          this.broadcast({ fx: 'shuffle' });
+          this.scheduleBotIfNeeded();
+        } else {
+          s.isMaoFerro = false;
+          s.isMao11 = false;
+          s.mao11Team = null;
+          s.phase = 'playing';
+          const starter = s.players[s.turnIndex];
+          s.statusText = `Vez de ${starter.name}`;
+          this.broadcast({ fx: 'shuffle' });
+          this.scheduleBotIfNeeded();
+        }
+      }
+
+      // ---- FORÇA DAS CARTAS ----
+      isManilha(card) {
+        if (!card) return false;
+        if (this.state.config.mode === 'paulista') {
+          return card.rank === this.state.manilhaRank;
+        }
+        // Mineiro: 4♣, 7♥, A♠, 7♦
+        return (
+          (card.rank === '4' && card.suit === '♣') ||
+          (card.rank === '7' && card.suit === '♥') ||
+          (card.rank === 'A' && card.suit === '♠') ||
+          (card.rank === '7' && card.suit === '♦')
+        );
+      }
+
+      getCardPower(card, hidden = false) {
+        if (hidden || !card) return 0;
+        if (this.state.config.mode === 'paulista') {
+          if (card.rank === this.state.manilhaRank) {
+            return 100 + SUITS.indexOf(card.suit); // ♦=100, ♠=101, ♥=102, ♣=103
+          }
+          return RANKS.indexOf(card.rank) + 1; // 4=1 ... 3=10
+        } else {
+          if (card.rank === '4' && card.suit === '♣') return 103;
+          if (card.rank === '7' && card.suit === '♥') return 102;
+          if (card.rank === 'A' && card.suit === '♠') return 101;
+          if (card.rank === '7' && card.suit === '♦') return 100;
+          return RANKS.indexOf(card.rank) + 1;
+        }
+      }
+
+      // ---- DECISÃO DA MÃO DE 11 / 10 ----
+      handleMao11Decision(playerId, accept) {
+        const s = this.state;
+        if (s.phase !== 'mao11') return;
+        const p = s.players.find(x => x.id === playerId);
+        if (!p || p.team !== s.mao11Team) return;
+
+        if (accept) {
+          s.handValue = this.getBetLadder()[1]; // 3 no Paulista, 4 no Mineiro
+          s.phase = 'playing';
+          const starter = s.players[s.turnIndex];
+          s.statusText = `Aceitaram a mão! Valendo ${s.handValue}. Vez de ${starter.name}`;
+          this.broadcast({ fx: 'truco' });
+          this.scheduleBotIfNeeded();
+        } else {
+          // Correu: adversário ganha valor base (1 ou 2)
+          const winnerTeam = s.mao11Team === 0 ? 1 : 0;
+          const pts = this.getBetLadder()[0];
+          s.stats.folds++;
+          this.awardHand(winnerTeam, pts, `${p.name} correu na mão especial! +${pts} para o rival.`);
+        }
+      }
+
+      // ---- JOGAR CARTA ----
+      handlePlayCard(playerId, cardId, hidden = false) {
+        const s = this.state;
+        if (s.phase !== 'playing' || s.trucoPending) return;
+        const currentPlayer = s.players[s.turnIndex];
+        if (!currentPlayer || currentPlayer.id !== playerId) return;
+
+        const hand = s.hands[playerId];
+        const idx = hand.findIndex(c => c.id === cardId);
+        if (idx === -1) return;
+
+        // Carta escondida só permitida na 2ª e 3ª vaza (e nunca na Mão de Ferro)
+        const allowHidden = s.trickResults.length >= 1 && !s.isMaoFerro;
+        const finalHidden = allowHidden ? Boolean(hidden) : false;
+
+        const [card] = hand.splice(idx, 1);
+        s.tableCards.push({ playerId, team: currentPlayer.team, card, hidden: finalHidden });
+
+        // Se todos jogaram nesta vaza, resolve a vaza
+        if (s.tableCards.length === s.players.length) {
+          this.broadcast({ fx: 'card' });
+          clearTimeout(this.nextHandTimer);
+          this.nextHandTimer = setTimeout(() => this.resolveTrick(), 950);
+        } else {
+          s.turnIndex = (s.turnIndex + 1) % s.players.length;
+          s.statusText = `Vez de ${s.players[s.turnIndex].name}`;
+          this.broadcast({ fx: 'card' });
+          this.scheduleBotIfNeeded();
+        }
+      }
+
+      // ---- RESOLUÇÃO DA VAZA E REGRAS DE EMPATE (CANGOU/MELOU) ----
+      resolveTrick() {
+        const s = this.state;
+        let maxPower = -1;
+        let bestEntries = [];
+
+        for (const entry of s.tableCards) {
+          const power = this.getCardPower(entry.card, entry.hidden);
+          if (power > maxPower) {
+            maxPower = power;
+            bestEntries = [entry];
+          } else if (power === maxPower) {
+            bestEntries.push(entry);
+          }
+        }
+
+        // Verifica se houve empate entre times diferentes
+        const winningTeams = [...new Set(bestEntries.map(e => e.team))];
+        let trickWinner;
+        let nextStarterId;
+
+        if (winningTeams.length > 1) {
+          trickWinner = 'TIE';
+          nextStarterId = s.players[s.trickStarterIndex].id;
+        } else {
+          trickWinner = winningTeams[0];
+          nextStarterId = bestEntries[0].playerId;
+        }
+
+        s.trickResults.push(trickWinner);
+        s.tableCards = [];
+
+        // Verifica se a mão terminou
+        const r = s.trickResults;
+        let handWinner = null;
+
+        if (r.length === 2) {
+          if (r[0] === 'TIE' && r[1] !== 'TIE') handWinner = r[1];
+          else if (r[0] !== 'TIE' && (r[1] === r[0] || r[1] === 'TIE')) handWinner = r[0];
+        } else if (r.length === 3) {
+          if (r[2] !== 'TIE') handWinner = r[2];
+          else if (r[0] !== 'TIE') handWinner = r[0];
+          else handWinner = 'TIE';
+        }
+
+        if (handWinner !== null) {
+          if (handWinner === 'TIE') {
+            s.statusText = 'Empate nas 3 vazas! Ninguém pontua.';
+            this.broadcast();
+            this.nextHandTimer = setTimeout(() => this.startNewHand(), 1700);
+          } else {
+            const pts = s.isMaoFerro ? 12 : s.handValue;
+            this.awardHand(handWinner, pts, `Mão vencida! +${s.isMaoFerro ? 'VITÓRIA' : pts + ' tento(s)'}`);
+          }
+        } else {
+          // Próxima vaza
+          const nextIdx = s.players.findIndex(p => p.id === nextStarterId);
+          s.trickStarterIndex = nextIdx >= 0 ? nextIdx : s.trickStarterIndex;
+          s.turnIndex = s.trickStarterIndex;
+          s.statusText = trickWinner === 'TIE'
+            ? `Cangou! Vez de ${s.players[s.turnIndex].name}`
+            : `Vez de ${s.players[s.turnIndex].name}`;
+          this.broadcast();
+          this.scheduleBotIfNeeded();
+        }
+      }
+
+      awardHand(winnerTeam, points, message) {
+        const s = this.state;
+        s.scores[winnerTeam] = Math.min(12, s.scores[winnerTeam] + points);
+        s.statusText = message;
+
+        if (s.scores[winnerTeam] >= 12) {
+          s.phase = 'gameover';
+          s.winnerTeam = winnerTeam;
+          this.broadcast({ fx: 'gameover' });
+        } else {
+          this.broadcast({ fx: 'handwin' });
+          this.nextHandTimer = setTimeout(() => this.startNewHand(), 1800);
+        }
+      }
+
+      // ---- CHAMADA E RESPOSTA DE TRUCO ----
+      canCallTruco(playerId) {
+        const s = this.state;
+        if (s.phase !== 'playing' || s.isMao11 || s.isMaoFerro || s.trucoPending) return false;
+        const p = s.players.find(x => x.id === playerId);
+        if (!p) return false;
+        if (s.players[s.turnIndex].id !== playerId) return false;
+        if (s.lastRaiseTeam === p.team) return false;
+        const ladder = this.getBetLadder();
+        return s.trucoLevel < ladder.length - 1;
+      }
+
+      handleCallTruco(playerId) {
+        if (!this.canCallTruco(playerId)) return;
+        const s = this.state;
+        const p = s.players.find(x => x.id === playerId);
+        const ladder = this.getBetLadder();
+        const proposedValue = ladder[s.trucoLevel + 1];
+
+        s.trucoPending = {
+          byPlayerId: p.id,
+          byName: p.name,
+          byTeam: p.team,
+          targetTeam: p.team === 0 ? 1 : 0,
+          proposedValue,
+          acceptValue: s.handValue
+        };
+        s.statusText = `🔥 ${p.name} pediu ${this.getBetLabel(proposedValue)}`;
+        this.broadcast({ fx: 'truco' });
+        this.scheduleBotIfNeeded();
+      }
+
+      handleTrucoResponse(playerId, action) {
+        const s = this.state;
+        if (!s.trucoPending) return;
+        const p = s.players.find(x => x.id === playerId);
+        if (!p || p.team !== s.trucoPending.targetTeam) return;
+
+        const ladder = this.getBetLadder();
+
+        if (action === 'accept') {
+          s.trucoLevel++;
+          s.handValue = s.trucoPending.proposedValue;
+          s.lastRaiseTeam = s.trucoPending.byTeam;
+          s.trucoPending = null;
+          s.stats.trucos++;
+          s.statusText = `✅ Aceito! Valendo ${s.handValue} tentos. Vez de ${s.players[s.turnIndex].name}`;
+          this.broadcast({ fx: 'truco' });
+          this.scheduleBotIfNeeded();
+        } else if (action === 'fold') {
+          const winnerTeam = s.trucoPending.byTeam;
+          const pts = s.trucoPending.acceptValue;
+          s.trucoPending = null;
+          s.stats.folds++;
+          this.awardHand(winnerTeam, pts, `🏃 ${p.name} correu! +${pts} tento(s).`);
+        } else if (action === 'raise') {
+          // Aumenta para o próximo nível (ex: pediu Seis!)
+          const nextIdx = s.trucoLevel + 2;
+          if (nextIdx >= ladder.length) return;
+          s.trucoLevel++;
+          s.handValue = s.trucoPending.proposedValue;
+          const nextProposed = ladder[nextIdx];
+          s.stats.trucos++;
+          s.trucoPending = {
+            byPlayerId: p.id,
+            byName: p.name,
+            byTeam: p.team,
+            targetTeam: p.team === 0 ? 1 : 0,
+            proposedValue: nextProposed,
+            acceptValue: s.handValue
+          };
+          s.statusText = `🔥 ${p.name} retrucou: ${this.getBetLabel(nextProposed)}`;
+          this.broadcast({ fx: 'truco' });
+          this.scheduleBotIfNeeded();
+        }
+      }
+
+      // ---- IA DOS BOTS ----
+      scheduleBotIfNeeded() {
+        clearTimeout(this.botTimer);
+        const s = this.state;
+
+        if (s.phase === 'mao11') {
+          const bot = s.players.find(p => p.isBot && p.team === s.mao11Team);
+          const hasHumanInTeam = s.players.some(p => !p.isBot && p.team === s.mao11Team);
+          if (bot && !hasHumanInTeam) {
+            this.botTimer = setTimeout(() => {
+              const strength = this.evaluateHandStrength(bot.id);
+              this.handleMao11Decision(bot.id, strength >= 18);
+            }, 1300);
+          }
+          return;
+        }
+
+        if (s.phase !== 'playing') return;
+
+        if (s.trucoPending) {
+          const targetBot = s.players.find(p => p.isBot && p.team === s.trucoPending.targetTeam);
+          const hasHumanInTarget = s.players.some(p => !p.isBot && p.team === s.trucoPending.targetTeam);
+          if (targetBot && !hasHumanInTarget) {
+            this.botTimer = setTimeout(() => this.botRespondTruco(targetBot), 1200);
+          }
+          return;
+        }
+
+        const current = s.players[s.turnIndex];
+        if (current && current.isBot) {
+          this.botTimer = setTimeout(() => this.botTakeTurn(current), 950);
+        }
+      }
+
+      evaluateHandStrength(playerId) {
+        const hand = this.state.hands[playerId] || [];
+        let score = 0;
+        for (const c of hand) {
+          const p = this.getCardPower(c, false);
+          if (p >= 100) score += 16;     // Manilha
+          else if (p === 10) score += 9; // 3
+          else if (p === 9) score += 6;  // 2
+          else if (p === 8) score += 4;  // A
+          else score += 1;
+        }
+        return score;
+      }
+
+      botRespondTruco(bot) {
+        const s = this.state;
+        const strength = this.evaluateHandStrength(bot.id);
+        const ladder = this.getBetLadder();
+        const canRaise = s.trucoLevel + 2 < ladder.length;
+
+        if (strength >= 24 && canRaise && Math.random() < 0.65) {
+          this.handleTrucoResponse(bot.id, 'raise');
+        } else if (strength >= 14 || Math.random() < 0.25) {
+          this.handleTrucoResponse(bot.id, 'accept');
+        } else {
+          this.handleTrucoResponse(bot.id, 'fold');
+        }
+      }
+
+      botTakeTurn(bot) {
+        const s = this.state;
+        const hand = s.hands[bot.id];
+        if (!hand || hand.length === 0) return;
+
+        // Avalia pedir Truco
+        const strength = this.evaluateHandStrength(bot.id);
+        if (this.canCallTruco(bot.id) && (strength >= 22 || (strength >= 15 && Math.random() < 0.14))) {
+          this.handleCallTruco(bot.id);
+          return;
+        }
+
+        // Estratégia de escolha de carta
+        const sorted = [...hand].sort((a, b) => this.getCardPower(a) - this.getCardPower(b));
+        let chosen = sorted[0];
+        let playHidden = false;
+
+        if (s.tableCards.length === 0) {
+          // Abrindo a vaza: joga carta forte na 1ª vaza
+          chosen = s.trickResults.length === 0 ? sorted[sorted.length - 1] : sorted[0];
+        } else {
+          // Analisa quem está ganhando na mesa
+          let best = s.tableCards[0];
+          let bestPow = this.getCardPower(best.card, best.hidden);
+          for (const tc of s.tableCards) {
+            const pow = this.getCardPower(tc.card, tc.hidden);
+            if (pow > bestPow) { bestPow = pow; best = tc; }
+          }
+
+          if (best.team === bot.team && bestPow >= 9) {
+            // Parceiro já está fazendo com carta forte: joga a mais fraca
+            chosen = sorted[0];
+          } else {
+            // Tenta matar com a menor carta vencedora
+            const killer = sorted.find(c => this.getCardPower(c) > bestPow);
+            if (killer) {
+              chosen = killer;
+            } else {
+              chosen = sorted[0];
+              if (s.trickResults.length >= 1 && !s.isMaoFerro && Math.random() < 0.35) {
+                playHidden = true;
+              }
+            }
+          }
+        }
+
+        this.handlePlayCard(bot.id, chosen.id, playHidden);
+      }
+
+      // ---- MONTAGEM DE PAYLOAD SANITIZADO (PRIVACIDADE REAL) ----
+      buildViewForPlayer(viewerId) {
+        const s = this.state;
+        const viewer = s.players.find(p => p.id === viewerId);
+        const myTeam = viewer ? viewer.team : 0;
+
+        // Mão própria (oculta na Mão de Ferro!)
+        let myHand = [];
+        if (s.hands[viewerId]) {
+          myHand = s.hands[viewerId].map(c =>
+            s.isMaoFerro
+              ? { id: c.id, hiddenSelf: true }
+              : { ...c, isManilha: this.isManilha(c) }
+          );
+        }
+
+        // Cartas do parceiro (SOMENTE na Mão de 11 / 10 para a dupla envolvida)
+        let partnerHand = null;
+        if (s.phase === 'mao11' && viewer && viewer.team === s.mao11Team && s.config.maxPlayers === 4) {
+          const partner = s.players.find(p => p.team === viewer.team && p.id !== viewerId);
+          if (partner && s.hands[partner.id]) {
+            partnerHand = s.hands[partner.id].map(c => ({ ...c, isManilha: this.isManilha(c) }));
+          }
+        }
+
+        return {
+          roomCode: this.roomCode,
+          phase: s.phase,
+          config: s.config,
+          players: s.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            isHost: p.isHost,
+            isBot: p.isBot,
+            team: p.team,
+            online: p.online,
+            cardCount: (s.hands[p.id] || []).length
+          })),
+          scores: s.scores,
+          myTeam,
+          turnPlayerId: s.players[s.turnIndex] ? s.players[s.turnIndex].id : null,
+          vira: s.vira,
+          manilhaRank: s.manilhaRank,
+          myHand,
+          partnerHand,
+          tableCards: s.tableCards.map(tc => ({
+            playerId: tc.playerId,
+            team: tc.team,
+            hidden: tc.hidden,
+            card: tc.hidden ? null : { ...tc.card, isManilha: this.isManilha(tc.card) }
+          })),
+          trickResults: s.trickResults,
+          handValue: s.handValue,
+          canCallTruco: this.canCallTruco(viewerId),
+          nextTrucoLabel: this.getBetLabel(this.getBetLadder()[s.trucoLevel + 1]),
+          trucoPending: s.trucoPending ? {
+            ...s.trucoPending,
+            label: this.getBetLabel(s.trucoPending.proposedValue),
+            canRaise: s.trucoLevel + 2 < this.getBetLadder().length,
+            raiseLabel: this.getBetLabel(this.getBetLadder()[s.trucoLevel + 2])
+          } : null,
+          isMao11: s.isMao11,
+          mao11Team: s.mao11Team,
+          isMaoFerro: s.isMaoFerro,
+          allowHideCard: s.trickResults.length >= 1 && !s.isMaoFerro,
+          statusText: s.statusText,
+          stats: s.stats,
+          winnerTeam: s.winnerTeam
+        };
+      }
+
+      broadcast(meta = {}) {
+        if (this.onStateBroadcast) this.onStateBroadcast(meta);
+      }
+    }
+
+    /* =========================================================================
+       4. CONTROLADOR DO APLICATIVO & RENDERIZAÇÃO DA UI
+    ========================================================================= */
+    const App = {
+      net: new NetworkManager(),
+      hostEngine: null,
+      me: {
+        id: localStorage.getItem('truco_player_id') || ('p_' + randomId(8)),
+        name: localStorage.getItem('truco_player_name') || '',
+        avatar: localStorage.getItem('truco_player_avatar') || AVATARS[0]
+      },
+      viewState: null,
+      selectedCardId: null,
+      lastTapTime: 0,
+      lastTapCardId: null,
+      lastTurnPlayerId: null,
+
+      init() {
+        localStorage.setItem('truco_player_id', this.me.id);
+        this.renderAvatarPicker();
+        this.bindUIEvents();
+        this.checkUrlAndSession();
+        this.setupVisibilityReconnect();
+      },
+
+      renderAvatarPicker() {
+        const grid = $('avatar-grid');
+        grid.innerHTML = '';
+        AVATARS.forEach(av => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = av;
+          btn.className = `h-11 rounded-xl text-xl flex items-center justify-center border transition-all ${
+            this.me.avatar === av
+              ? 'bg-amber-500/30 border-amber-400 scale-105'
+              : 'bg-black/35 border-white/10'
+          }`;
+          btn.onclick = () => {
+            this.me.avatar = av;
+            localStorage.setItem('truco_player_avatar', av);
+            this.renderAvatarPicker();
+          };
+          grid.appendChild(btn);
+        });
+        $('input-name').value = this.me.name;
+      },
+
+      checkUrlAndSession() {
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam && roomParam.length === 4) {
+          $('input-room-code').value = roomParam.toUpperCase();
+          $('btn-join-room').classList.add('ring-2', 'ring-amber-300');
+        }
+
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && saved.roomCode && !saved.isHost) {
+            $('reconnect-info').textContent = `Sala ${saved.roomCode} como ${saved.name}`;
+            $('reconnect-banner').classList.remove('hidden');
+          }
+        } catch (_) {}
+      },
+
+      saveSession(roomCode, isHost) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            playerId: this.me.id,
+            name: this.me.name,
+            avatar: this.me.avatar,
+            roomCode,
+            isHost
+          }));
+        } catch (_) {}
+      },
+
+      clearSession() {
+        localStorage.removeItem(STORAGE_KEY);
+        $('reconnect-banner').classList.add('hidden');
+      },
+
+      setupVisibilityReconnect() {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && this.viewState && !this.net.isHost) {
+            if (this.net.mode === 'peerjs' && (!this.net.hostConn || !this.net.hostConn.open)) {
+              showToast('Reconectando à sala...', 'info');
+              this.joinRoom(this.viewState.roomCode);
+            }
+          }
+        });
+      },
+
+      validateName() {
+        const name = $('input-name').value.trim();
+        if (!name) {
+          showToast('Digite seu apelido primeiro!', 'error');
+          $('input-name').focus();
+          return false;
+        }
+        this.me.name = name;
+        localStorage.setItem('truco_player_name', name);
+        return true;
+      },
+
+      // ---- CRIAR / ENTRAR NA SALA ----
+      async createRoom() {
+        if (!this.validateName()) return;
+        SoundFX.init();
+        const code = generateRoomCode();
+        showToast('Criando mesa...', 'info');
+
+        await this.net.startHost(code);
+        this.hostEngine = new TrucoHostEngine(code, this.me, (meta) => this.broadcastFromHost(meta));
+
+        this.net.onMessage = (senderId, msg) => this.handleHostReceive(senderId, msg);
+        this.net.onClientDisconnect = (pid) => this.hostEngine && this.hostEngine.markOffline(pid);
+
+        this.saveSession(code, true);
+        this.broadcastFromHost();
+      },
+
+      async joinRoom(codeOverride) {
+        if (!this.validateName()) return;
+        SoundFX.init();
+        const code = (codeOverride || $('input-room-code').value).trim().toUpperCase();
+        if (code.length !== 4) {
+          showToast('Digite o código de 4 letras da sala.', 'error');
+          return;
+        }
+        showToast(`Entrando na sala ${code}...`, 'info');
+
+        await this.net.joinRoom(code, this.me.id);
+        this.net.onMessage = (_, msg) => this.handleClientReceive(msg);
+        this.net.onHostDisconnect = () => {
+          showToast('Conexão com o Host perdida. Tentando reconectar...', 'error');
+        };
+
+        this.saveSession(code, false);
+        this.net.sendToHost(this.me.id, {
+          type: 'JOIN',
+          player: { id: this.me.id, name: this.me.name, avatar: this.me.avatar }
+        });
+      },
+
+      // ---- COMUNICAÇÃO HOST <-> CLIENTES ----
+      broadcastFromHost(meta = {}) {
+        if (!this.hostEngine) return;
+        for (const p of this.hostEngine.state.players) {
+          if (p.isBot) continue;
+          const view = this.hostEngine.buildViewForPlayer(p.id);
+          if (p.id === this.me.id) {
+            this.handleClientReceive({ type: 'STATE', view, meta });
+          } else {
+            this.net.sendToClient(p.id, { type: 'STATE', view, meta });
+          }
+        }
+      },
+
+      handleHostReceive(senderId, msg) {
+        if (!this.hostEngine) return;
+        switch (msg.type) {
+          case 'JOIN': {
+            const res = this.hostEngine.addOrReconnectPlayer(msg.player);
+            if (!res.ok) {
+              this.net.sendToClient(senderId, { type: 'ERROR', message: res.error });
+            }
+            break;
+          }
+          case 'TOGGLE_TEAM':
+            this.hostEngine.togglePlayerTeam(senderId);
+            break;
+          case 'PLAY_CARD':
+            this.hostEngine.handlePlayCard(senderId, msg.cardId, msg.hidden);
+            break;
+          case 'CALL_TRUCO':
+            this.hostEngine.handleCallTruco(senderId);
+            break;
+          case 'TRUCO_RESP':
+            this.hostEngine.handleTrucoResponse(senderId, msg.action);
+            break;
+          case 'MAO11_RESP':
+            this.hostEngine.handleMao11Decision(senderId, msg.accept);
+            break;
+          case 'REACTION':
+            this.relayReaction(msg.emoji);
+            break;
+          case 'SIGNAL':
+            this.relaySecretSignal(senderId, msg.signal);
+            break;
+        }
+      },
+
+      relayReaction(emoji) {
+        this.spawnFloatingEmoji(emoji);
+        if (!this.hostEngine) return;
+        for (const p of this.hostEngine.state.players) {
+          if (!p.isBot && p.id !== this.me.id) {
+            this.net.sendToClient(p.id, { type: 'REACTION', emoji });
+          }
+        }
+      },
+
+      relaySecretSignal(senderId, signal) {
+        if (!this.hostEngine) return;
+        const sender = this.hostEngine.state.players.find(p => p.id === senderId);
+        if (!sender) return;
+        const partner = this.hostEngine.state.players.find(p => p.team === sender.team && p.id !== senderId);
+        if (!partner || partner.isBot) return;
+        if (partner.id === this.me.id) {
+          this.showPartnerSignal(signal);
+        } else {
+          this.net.sendToClient(partner.id, { type: 'SIGNAL', signal });
+        }
+      },
+
+      sendAction(payload) {
+        if (this.net.isHost) {
+          this.handleHostReceive(this.me.id, payload);
+        } else {
+          this.net.sendToHost(this.me.id, payload);
+        }
+      },
+
+      handleClientReceive(msg) {
+        if (msg.type === 'ERROR') {
+          showToast(msg.message, 'error');
+          return;
+        }
+        if (msg.type === 'REACTION') {
+          this.spawnFloatingEmoji(msg.emoji);
+          return;
+        }
+        if (msg.type === 'SIGNAL') {
+          this.showPartnerSignal(msg.signal);
+          return;
+        }
+        if (msg.type === 'STATE') {
+          this.viewState = msg.view;
+          this.handleAudioAndHaptics(msg.view, msg.meta || {});
+          this.render();
+        }
+      },
+
+      handleAudioAndHaptics(view, meta) {
+        if (meta.fx === 'card') {
+          SoundFX.playCard();
+          vibrate(20);
+        } else if (meta.fx === 'shuffle') {
+          SoundFX.shuffle();
+        } else if (meta.fx === 'truco') {
+          SoundFX.trucoImpact();
+          vibrate([60, 40, 80]);
+          const gameScreen = $('screen-game');
+          gameScreen.classList.remove('anim-shake');
+          void gameScreen.offsetWidth;
+          gameScreen.classList.add('anim-shake');
+        } else if (meta.fx === 'gameover') {
+          if (view.winnerTeam === view.myTeam) {
+            SoundFX.win();
+            vibrate([80, 50, 80, 50, 150]);
+            this.launchConfetti();
+          } else {
+            SoundFX.lose();
+          }
+        }
+
+        // Alerta quando chega a vez do jogador
+        if (view.phase === 'playing' && view.turnPlayerId === this.me.id && this.lastTurnPlayerId !== this.me.id) {
+          SoundFX.turnAlert();
+          vibrate(35);
+        }
+        this.lastTurnPlayerId = view.turnPlayerId;
+      },
+
+      // ---- RENDERIZAÇÃO DAS TELAS ----
+      showScreen(name) {
+        ['home', 'lobby', 'game', 'gameover'].forEach(s => {
+          $('screen-' + s).classList.toggle('hidden', s !== name);
+        });
+      },
+
+      render() {
+        const v = this.viewState;
+        if (!v) return;
+
+        if (v.phase === 'lobby') {
+          this.showScreen('lobby');
+          this.renderLobby(v);
+        } else if (v.phase === 'playing' || v.phase === 'mao11') {
+          this.showScreen('game');
+          this.renderGame(v);
+        } else if (v.phase === 'gameover') {
+          this.showScreen('gameover');
+          this.renderGameOver(v);
+        }
+      },
+
+      renderLobby(v) {
+        $('lobby-room-code').textContent = v.roomCode;
+        $('lobby-player-count').textContent = `${v.players.length}/${v.config.maxPlayers}`;
+        $('lobby-host-badge').textContent = this.net.isHost ? 'Você é o Host' : 'Configurado pelo Host';
+
+        // Botões de configuração
+        document.querySelectorAll('.cfg-mode-btn').forEach(btn => {
+          const active = btn.dataset.cfgMode === v.config.mode;
+          btn.className = `cfg-mode-btn py-2 rounded-lg text-xs font-bold min-h-[38px] ${
+            active ? 'bg-amber-500 text-slate-950' : 'text-amber-100/70'
+          }`;
+          btn.disabled = !this.net.isHost;
+        });
+
+        document.querySelectorAll('.cfg-format-btn').forEach(btn => {
+          const active = Number(btn.dataset.cfgFormat) === v.config.maxPlayers;
+          btn.className = `cfg-format-btn py-2 rounded-lg text-xs font-bold min-h-[38px] ${
+            active ? 'bg-amber-500 text-slate-950' : 'text-amber-100/70'
+          }`;
+          btn.disabled = !this.net.isHost;
+        });
+
+        // Lista de jogadores
+        const list = $('lobby-players-list');
+        list.innerHTML = '';
+        v.players.forEach(p => {
+          const row = document.createElement('div');
+          const teamColor = p.team === 0 ? 'border-emerald-500/40 bg-emerald-950/35' : 'border-rose-500/40 bg-rose-950/35';
+          row.className = `flex items-center justify-between p-2.5 rounded-xl border ${teamColor}`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-2xl">${p.avatar}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white truncate flex items-center gap-1.5">
+                  ${p.name}
+                  ${p.isHost ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-300">HOST</span>' : ''}
+                  ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/30 text-sky-300">BOT</span>' : ''}
+                </div>
+                <div class="text-[11px] ${p.team === 0 ? 'text-emerald-300' : 'text-rose-300'} font-semibold">
+                  ${p.team === 0 ? 'Time A' : 'Time B'} • ${p.online ? 'Online' : 'Reconectando...'}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${p.id === this.me.id && v.config.maxPlayers === 4 ? `<button data-toggle-team class="px-2.5 py-1.5 rounded-lg bg-black/45 text-xs font-bold text-amber-200 min-h-[36px]">Trocar Time</button>` : ''}
+              ${this.net.isHost && p.isBot ? `<button data-remove-bot="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-red-900/60 text-xs font-bold text-red-200 min-h-[36px]">✕</button>` : ''}
+            </div>
+          `;
+          const toggleBtn = row.querySelector('[data-toggle-team]');
+          if (toggleBtn) toggleBtn.onclick = () => this.sendAction({ type: 'TOGGLE_TEAM' });
+          const remBtn = row.querySelector('[data-remove-bot]');
+          if (remBtn) remBtn.onclick = () => this.hostEngine && this.hostEngine.removeBot(p.id);
+          list.appendChild(row);
+        });
+
+        // Controles do Host
+        const canAddBot = this.net.isHost && v.players.length < v.config.maxPlayers;
+        $('btn-add-bot').classList.toggle('hidden', !canAddBot);
+        $('lobby-host-actions').classList.toggle('hidden', !this.net.isHost);
+        $('lobby-guest-wait').classList.toggle('hidden', this.net.isHost);
+        $('btn-start-game').disabled = v.players.length !== v.config.maxPlayers;
+      },
+
+      renderCardHTML(card, size = 'md') {
+        if (!card || card.hiddenSelf) {
+          const cls = size === 'sm' ? 'w-11 h-16' : size === 'table' ? 'w-14 h-20' : 'w-[76px] h-[110px] sm:w-[84px] sm:h-[120px]';
+          return `<div class="card-back ${cls} flex items-center justify-center"></div>`;
+        }
+        const isRed = card.suit === '♥' || card.suit === '♦';
+        const sizes = {
+          sm: { box: 'w-11 h-16 p-1', rank: 'text-xs', suit: 'text-base' },
+          table: { box: 'w-14 h-20 p-1.5', rank: 'text-sm', suit: 'text-xl' },
+          md: { box: 'w-[78px] h-[112px] sm:w-[86px] sm:h-[122px] p-1.5', rank: 'text-base', suit: 'text-3xl' }
+        }[size];
+
+        return `
+          <div class="playing-card ${sizes.box} ${isRed ? 'suit-red' : ''} ${card.isManilha ? 'is-manilha' : ''} flex flex-col justify-between select-none">
+            <div class="flex items-center justify-between leading-none">
+              <span class="font-extrabold ${sizes.rank}">${card.rank}</span>
+              <span class="${sizes.rank}">${card.suit}</span>
+            </div>
+            <div class="text-center leading-none ${sizes.suit}">${card.suit}</div>
+            ${card.isManilha
+              ? `<div class="text-[8px] font-black tracking-wider text-center uppercase bg-amber-500 text-slate-950 rounded px-0.5 py-0.2">MANILHA</div>`
+              : `<div class="flex items-center justify-between leading-none rotate-180"><span class="font-extrabold ${sizes.rank}">${card.rank}</span><span class="${sizes.rank}">${card.suit}</span></div>`
+            }
+          </div>
+        `;
+      },
+
+      renderGame(v) {
+        const myTeam = v.myTeam;
+        const enemyTeam = myTeam === 0 ? 1 : 0;
+
+        // Placar e Valor
+        $('score-us').textContent = v.scores[myTeam];
+        $('score-them').textContent = v.scores[enemyTeam];
+        $('hand-value-badge').textContent = v.isMaoFerro ? '⚔️ MÃO DE FERRO' : `Valendo ${v.handValue}`;
+        $('status-pill').textContent = v.statusText;
+
+        // Bolinhas das 3 Vazas
+        const dots = $('tricks-dots');
+        dots.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const res = v.trickResults[i];
+          let cls = 'bg-white/15 border-white/30';
+          if (res === myTeam) cls = 'bg-emerald-400 border-emerald-200 shadow-[0_0_8px_#34d399]';
+          else if (res === enemyTeam) cls = 'bg-rose-500 border-rose-200 shadow-[0_0_8px_#f43f5e]';
+          else if (res === 'TIE') cls = 'bg-amber-400 border-amber-200';
+          dots.innerHTML += `<span class="w-3.5 h-3.5 rounded-full border ${cls}"></span>`;
+        }
+
+        // Vira (Paulista)
+        if (v.vira) {
+          $('vira-area').classList.remove('hidden');
+          $('vira-card-slot').innerHTML = this.renderCardHTML(v.vira, 'sm');
+        } else {
+          $('vira-area').classList.add('hidden');
+        }
+
+        // Posicionamento relativo dos jogadores na mesa
+        const myIdx = v.players.findIndex(p => p.id === this.me.id);
+        const ordered = [];
+        for (let i = 0; i < v.players.length; i++) {
+          ordered.push(v.players[(myIdx + i) % v.players.length]);
+        }
+
+        const renderSeat = (p, roleLabel) => {
+          if (!p) return '';
+          const isTurn = v.turnPlayerId === p.id && v.phase === 'playing' && !v.trucoPending;
+          const backs = Array(p.cardCount).fill('<div class="card-back w-5 h-7 !border !rounded-sm -ml-2 first:ml-0"></div>').join('');
+          return `
+            <div class="flex flex-col items-center gap-1">
+              <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/55 border-2 ${isTurn ? 'active-turn-ring' : 'border-white/15'}">
+                <span class="text-lg">${p.avatar}</span>
+                <div class="leading-tight max-w-[78px]">
+                  <div class="text-[11px] font-bold text-white truncate">${p.name}</div>
+                  <div class="text-[9px] font-bold ${p.team === myTeam ? 'text-emerald-300' : 'text-rose-300'}">${roleLabel}</div>
+                </div>
+              </div>
+              <div class="flex items-center">${backs}</div>
+            </div>
+          `;
+        };
+
+        if (ordered.length === 2) {
+          $('seat-top').innerHTML = renderSeat(ordered[1], 'Adversário');
+          $('seat-left').innerHTML = '';
+          $('seat-right').innerHTML = '';
+        } else if (ordered.length === 4) {
+          $('seat-right').innerHTML = renderSeat(ordered[1], 'Rival');
+          $('seat-top').innerHTML = renderSeat(ordered[2], 'Parceiro');
+          $('seat-left').innerHTML = renderSeat(ordered[3], 'Rival');
+        }
+
+        // Cartas jogadas na mesa (Vaza atual)
+        const tableBox = $('table-played-cards');
+        tableBox.innerHTML = '';
+        const offsets = [
+          'translate(0px, 16px) rotate(-3deg)',
+          'translate(22px, -8px) rotate(6deg)',
+          'translate(-20px, -16px) rotate(-7deg)',
+          'translate(-22px, 6px) rotate(4deg)'
+        ];
+        v.tableCards.forEach((tc, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'absolute anim-table-card';
+          wrap.style.transform = offsets[idx % offsets.length];
+          wrap.style.zIndex = 10 + idx;
+          wrap.innerHTML = tc.hidden
+            ? `<div class="card-back w-14 h-20"></div>`
+            : this.renderCardHTML(tc.card, 'table');
+          tableBox.appendChild(wrap);
+        });
+
+        // Tag do jogador local
+        const isMyTurn = v.turnPlayerId === this.me.id && v.phase === 'playing' && !v.trucoPending;
+        $('local-avatar').textContent = this.me.avatar;
+        $('local-name').textContent = isMyTurn ? 'SUA VEZ!' : this.me.name;
+        $('local-player-tag').className = `flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-black/55 border-2 min-w-0 ${
+          isMyTurn ? 'active-turn-ring text-amber-300' : 'border-white/10 text-white'
+        }`;
+
+        // Botão de Sinal Secreto (apenas 2v2)
+        $('btn-toggle-signal').classList.toggle('hidden', v.config.maxPlayers !== 4);
+
+        // Botão de Truco dinâmico
+        const trucoBtn = $('btn-call-truco');
+        trucoBtn.disabled = !v.canCallTruco;
+        trucoBtn.textContent = v.canCallTruco ? v.nextTrucoLabel : 'TRUCO';
+
+        // Mão do Jogador Local
+        this.renderPlayerHand(v, isMyTurn);
+
+        // Modal de Truco Pendente
+        this.renderTrucoModal(v);
+
+        // Modal de Mão de 11 / 10
+        this.renderMao11Modal(v);
+      },
+
+      renderPlayerHand(v, isMyTurn) {
+        const container = $('player-hand');
+        container.innerHTML = '';
+
+        // Limpa seleção se a carta já foi jogada
+        if (!v.myHand.some(c => c.id === this.selectedCardId)) {
+          this.selectedCardId = null;
+        }
+
+        const angles = v.myHand.length === 3 ? [-6, 0, 6] : v.myHand.length === 2 ? [-4, 4] : [0];
+
+        v.myHand.forEach((card, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = this.selectedCardId === card.id;
+          btn.className = `relative transition-transform duration-200 ${isSelected ? '-translate-y-4 z-30' : ''}`;
+          btn.style.transform = isSelected ? 'translateY(-18px) scale(1.06)' : `rotate(${angles[i] || 0}deg)`;
+          btn.innerHTML = this.renderCardHTML(card, 'md');
+
+          btn.onclick = () => {
+            if (!isMyTurn) {
+              showToast('Aguarde a sua vez!', 'info');
+              return;
+            }
+            const now = Date.now();
+            if (this.lastTapCardId === card.id && (now - this.lastTapTime) < 350) {
+              // Duplo toque joga aberta direto
+              this.selectedCardId = null;
+              this.sendAction({ type: 'PLAY_CARD', cardId: card.id, hidden: false });
+              return;
+            }
+            this.lastTapTime = now;
+            this.lastTapCardId = card.id;
+            this.selectedCardId = isSelected ? null : card.id;
+            this.renderPlayerHand(v, isMyTurn);
+          };
+          container.appendChild(btn);
+        });
+
+        // Barra Jogar / Esconder
+        const actionBar = $('card-action-bar');
+        if (this.selectedCardId && isMyTurn) {
+          actionBar.classList.remove('hidden');
+          actionBar.classList.add('flex');
+          $('btn-play-hidden').classList.toggle('hidden', !v.allowHideCard);
+        } else {
+          actionBar.classList.add('hidden');
+          actionBar.classList.remove('flex');
+        }
+      },
+
+      renderTrucoModal(v) {
+        const modal = $('modal-truco');
+        if (!v.trucoPending) {
+          modal.classList.add('hidden');
+          return;
+        }
+        modal.classList.remove('hidden');
+        const tp = v.trucoPending;
+        $('truco-caller-label').textContent = `${tp.byName} pediu`;
+        $('truco-call-title').textContent = tp.label;
+        $('truco-call-sub').textContent = `Valendo ${tp.proposedValue} tentos`;
+
+        const isTarget = tp.targetTeam === v.myTeam;
+        $('truco-response-buttons').classList.toggle('hidden', !isTarget);
+        $('truco-wait-msg').classList.toggle('hidden', isTarget);
+
+        if (isTarget) {
+          const raiseBtn = $('btn-truco-raise');
+          raiseBtn.classList.toggle('hidden', !tp.canRaise);
+          if (tp.canRaise) raiseBtn.textContent = `🔥 Aumentar (${tp.raiseLabel})`;
+        }
+      },
+
+      renderMao11Modal(v) {
+        const modal = $('modal-mao11');
+        if (v.phase !== 'mao11') {
+          modal.classList.add('hidden');
+          return;
+        }
+        modal.classList.remove('hidden');
+        const isMineiro = v.config.mode === 'mineiro';
+        $('mao11-title').textContent = isMineiro ? 'MÃO DE 10!' : 'MÃO DE 11!';
+        $('mao11-desc').textContent = isMineiro
+          ? 'Decida se vai jogar valendo 4 tentos ou correr (dando 2 ao rival).'
+          : 'Decida se vai jogar valendo 3 tentos ou correr (dando 1 ao rival).';
+
+        $('mao11-my-cards').innerHTML = v.myHand.map(c => this.renderCardHTML(c, 'sm')).join('');
+
+        const partnerBox = $('mao11-partner-box');
+        if (v.partnerHand) {
+          partnerBox.classList.remove('hidden');
+          $('mao11-partner-cards').innerHTML = v.partnerHand.map(c => this.renderCardHTML(c, 'sm')).join('');
+        } else {
+          partnerBox.classList.add('hidden');
+        }
+
+        const isMyDecision = v.mao11Team === v.myTeam;
+        $('mao11-actions').classList.toggle('hidden', !isMyDecision);
+        $('mao11-wait').classList.toggle('hidden', isMyDecision);
+      },
+
+      renderGameOver(v) {
+        const won = v.winnerTeam === v.myTeam;
+        const myTeam = v.myTeam;
+        const enemyTeam = myTeam === 0 ? 1 : 0;
+
+        $('gameover-trophy').textContent = won ? '🏆' : '🃏';
+        $('gameover-title').textContent = won ? 'VITÓRIA!' : 'DERROTA!';
+        $('gameover-title').className = `font-display text-3xl font-black mt-1 ${won ? 'text-amber-300' : 'text-rose-400'}`;
+
+        const winners = v.players.filter(p => p.team === v.winnerTeam).map(p => `${p.avatar} ${p.name}`).join(' & ');
+        $('gameover-winners').textContent = `Vencedor(es): ${winners}`;
+
+        $('final-score-us').textContent = v.scores[myTeam];
+        $('final-score-them').textContent = v.scores[enemyTeam];
+        $('stat-hands').textContent = v.stats.hands;
+        $('stat-trucos').textContent = v.stats.trucos;
+        $('stat-folds').textContent = v.stats.folds;
+
+        $('btn-play-again').classList.toggle('hidden', !this.net.isHost);
+      },
+
+      // ---- REAÇÕES, SINAIS E CONFETE ----
+      spawnFloatingEmoji(emoji) {
+        const el = document.createElement('div');
+        el.className = 'floating-emoji';
+        el.textContent = emoji;
+        el.style.left = (15 + Math.random() * 70) + 'vw';
+        el.style.bottom = '22vh';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2300);
+      },
+
+      showPartnerSignal(signal) {
+        SoundFX.signal();
+        vibrate([30, 30, 30]);
+        $('partner-signal-text').textContent = signal;
+        const box = $('partner-signal-toast');
+        box.classList.remove('hidden');
+        clearTimeout(this._sigTimer);
+        this._sigTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+      },
+
+      launchConfetti() {
+        const colors = ['#fbbf24', '#34d399', '#f87171', '#60a5fa', '#ffffff'];
+        for (let i = 0; i < 36; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = Math.random() * 100 + 'vw';
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+          piece.style.animationDelay = (Math.random() * 0.5) + 's';
+          document.body.appendChild(piece);
+          setTimeout(() => piece.remove(), 4200);
+        }
+      },
+
+      copyInviteLink() {
+        if (!this.viewState) return;
+        const base = window.location.origin + window.location.pathname;
+        const url = `${base}?room=${this.viewState.roomCode}`;
+        const tmp = document.createElement('textarea');
+        tmp.value = url;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
+        try {
+          document.execCommand('copy');
+          showToast('Link de convite copiado! Mande no WhatsApp.', 'success');
+        } catch (_) {
+          showToast(`Código da sala: ${this.viewState.roomCode}`, 'info');
+        }
+        tmp.remove();
+      },
+
+      // ---- EVENTOS DE UI ----
+      bindUIEvents() {
+        $('btn-create-room').onclick = () => this.createRoom();
+        $('btn-join-room').onclick = () => this.joinRoom();
+
+        $('btn-quick-reconnect').onclick = () => {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && saved.roomCode) {
+            $('input-name').value = saved.name || this.me.name;
+            this.joinRoom(saved.roomCode);
+          }
+        };
+        $('btn-clear-session').onclick = () => this.clearSession();
+
+        // Lobby
+        $('btn-copy-link').onclick = () => this.copyInviteLink();
+        $('btn-leave-lobby').onclick = () => {
+          this.net.destroy();
+          this.hostEngine = null;
+          this.viewState = null;
+          this.clearSession();
+          this.showScreen('home');
+        };
+        $('btn-add-bot').onclick = () => this.hostEngine && this.hostEngine.addBot();
+        $('btn-start-game').onclick = () => this.hostEngine && this.hostEngine.startMatch();
+
+        document.querySelectorAll('.cfg-mode-btn').forEach(btn => {
+          btn.onclick = () => this.hostEngine && this.hostEngine.setConfig({ mode: btn.dataset.cfgMode });
+        });
+        document.querySelectorAll('.cfg-format-btn').forEach(btn => {
+          btn.onclick = () => this.hostEngine && this.hostEngine.setConfig({ maxPlayers: Number(btn.dataset.cfgFormat) });
+        });
+
+        // Partida
+        $('btn-play-open').onclick = () => {
+          if (!this.selectedCardId) return;
+          const id = this.selectedCardId;
+          this.selectedCardId = null;
+          this.sendAction({ type: 'PLAY_CARD', cardId: id, hidden: false });
+        };
+        $('btn-play-hidden').onclick = () => {
+          if (!this.selectedCardId) return;
+          const id = this.selectedCardId;
+          this.selectedCardId = null;
+          this.sendAction({ type: 'PLAY_CARD', cardId: id, hidden: true });
+        };
+        $('btn-call-truco').onclick = () => this.sendAction({ type: 'CALL_TRUCO' });
+
+        // Respostas de Truco
+        $('btn-truco-accept').onclick = () => this.sendAction({ type: 'TRUCO_RESP', action: 'accept' });
+        $('btn-truco-raise').onclick = () => this.sendAction({ type: 'TRUCO_RESP', action: 'raise' });
+        $('btn-truco-fold').onclick = () => this.sendAction({ type: 'TRUCO_RESP', action: 'fold' });
+
+        // Respostas Mão de 11
+        $('btn-mao11-play').onclick = () => this.sendAction({ type: 'MAO11_RESP', accept: true });
+        $('btn-mao11-fold').onclick = () => this.sendAction({ type: 'MAO11_RESP', accept: false });
+
+        // Reações e Sinais
+        $('btn-toggle-reactions').onclick = () => {
+          $('signal-popover').classList.add('hidden');
+          $('reactions-popover').classList.toggle('hidden');
+        };
+        document.querySelectorAll('.reaction-btn').forEach(btn => {
+          btn.onclick = () => {
+            $('reactions-popover').classList.add('hidden');
+            this.sendAction({ type: 'REACTION', emoji: btn.dataset.emoji });
+          };
+        });
+
+        $('btn-toggle-signal').onclick = () => {
+          $('reactions-popover').classList.add('hidden');
+          $('signal-popover').classList.toggle('hidden');
+        };
+        $('btn-close-signal').onclick = () => $('signal-popover').classList.add('hidden');
+        document.querySelectorAll('.signal-btn').forEach(btn => {
+          btn.onclick = () => {
+            $('signal-popover').classList.add('hidden');
+            this.sendAction({ type: 'SIGNAL', signal: btn.dataset.sig });
+            showToast(`Sinal "${btn.dataset.sig}" enviado ao parceiro!`, 'success');
+          };
+        });
+
+        // Controles de Topo e Modais
+        $('btn-mute').onclick = () => {
+          SoundFX.muted = !SoundFX.muted;
+          $('btn-mute').textContent = SoundFX.muted ? '🔇' : '🔊';
+        };
+        $('btn-rules').onclick = () => $('modal-rules').classList.remove('hidden');
+        $('btn-close-rules').onclick = () => $('modal-rules').classList.add('hidden');
+        $('btn-exit-game').onclick = () => {
+          if (this.net.isHost && this.hostEngine) {
+            this.hostEngine.backToLobby();
+          } else {
+            this.net.destroy();
+            this.viewState = null;
+            this.clearSession();
+            this.showScreen('home');
+          }
+        };
+
+        // Fim de Jogo
+        $('btn-play-again').onclick = () => this.hostEngine && this.hostEngine.startMatch();
+        $('btn-back-lobby').onclick = () => {
+          if (this.net.isHost && this.hostEngine) {
+            this.hostEngine.backToLobby();
+          } else {
+            this.net.destroy();
+            this.viewState = null;
+            this.showScreen('home');
+          }
+        };
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  })();
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

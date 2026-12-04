@@ -1,0 +1,2510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>AZUL — Palácio de Évora | Multiplayer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #0b192c;
+      --bg-navy: #132a4a;
+      --bg-panel: #18345a;
+      --gold: #d4a24c;
+      --gold-light: #f3cf7a;
+      --ivory: #f8f4ec;
+      --tile-market: clamp(22px, 5.8vw, 31px);
+      --tile-board: clamp(25px, 6.6vw, 35px);
+      --tile-mini: 10px;
+    }
+
+    @media (max-height: 760px) {
+      :root {
+        --tile-market: clamp(20px, 5.1vw, 27px);
+        --tile-board: clamp(23px, 5.8vw, 31px);
+      }
+    }
+
+    @media (max-height: 670px) {
+      :root {
+        --tile-market: clamp(18px, 4.6vw, 24px);
+        --tile-board: clamp(20px, 5.1vw, 27px);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-deep);
+      color: var(--ivory);
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Subtle Portuguese Azulejo Geometric Background */
+    .azulejo-bg {
+      background-color: #0b192c;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(28, 72, 130, 0.45), transparent 65%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.04' stroke-width='1'%3E%3Cpath d='M32 0 L64 32 L32 64 L0 32 Z'/%3E%3Ccircle cx='32' cy='32' r='14'/%3E%3Ccircle cx='0' cy='0' r='10'/%3E%3Ccircle cx='64' cy='0' r='10'/%3E%3Ccircle cx='0' cy='64' r='10'/%3E%3Ccircle cx='64' cy='64' r='10'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .ivory-card {
+      background: linear-gradient(180deg, #fbf8f1 0%, #efe7d6 100%);
+      color: #16263b;
+      border: 2px solid rgba(212, 162, 76, 0.65);
+      box-shadow: 0 12px 28px rgba(4, 10, 22, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .touch-btn {
+      min-height: 44px;
+      min-width: 44px;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    .touch-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    /* Ceramic Tile Visuals (Colorblind-friendly SVGs + 3D Bevels) */
+    .tile-base {
+      position: relative;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.35),
+        0 2px 4px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, opacity 0.16s ease;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .tile-base::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 52%);
+      pointer-events: none;
+    }
+
+    .tile-blue {
+      background-color: #1565c0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231565c0'/%3E%3Cpath d='M16 3 L20 12 L29 16 L20 20 L16 29 L12 20 L3 16 L12 12 Z' fill='%23bbdefb' fill-opacity='0.88'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%230d47a1'/%3E%3C/svg%3E");
+      background-size: cover;
+    }
+    .tile-yellow {
+      background-color: #eab308;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23eab308'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='%23fef08a' fill-opacity='0.85'/%3E%3Cpath d='M16 4 L18.5 13.5 L28 16 L18.5 18.5 L16 28 L13.5 18.5 L4 16 L13.5 13.5 Z' fill='%23b45309' fill-opacity='0.78'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23fef9c3'/%3E%3C/svg%3E");
+      background-size: cover;
+    }
+    .tile-red {
+      background-color: #c62828;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c62828'/%3E%3Cpath d='M16 3 L29 16 L16 29 L3 16 Z' fill='none' stroke='%23ffcdd2' stroke-width='2.2' stroke-opacity='0.9'/%3E%3Cpath d='M16 8 L24 16 L16 24 L8 16 Z' fill='%23ffebee' fill-opacity='0.85'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%238e0000'/%3E%3C/svg%3E");
+      background-size: cover;
+    }
+    .tile-black {
+      background-color: #1e242b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231e242b'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-opacity='0.75'/%3E%3Cpath d='M16 4 L19 13 L28 16 L19 19 L16 28 L13 19 L4 16 L13 13 Z' fill='%23e2e8f0' fill-opacity='0.82'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%230f172a'/%3E%3C/svg%3E");
+      background-size: cover;
+    }
+    .tile-teal {
+      background-color: #00897b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2300897b'/%3E%3Cpath d='M16 4 V28 M4 16 H28 M7.5 7.5 L24.5 24.5 M24.5 7.5 L7.5 24.5' stroke='%23b2dfdb' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23e0f2f1'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23004d40'/%3E%3C/svg%3E");
+      background-size: cover;
+    }
+    .tile-first {
+      background: linear-gradient(145deg, #fffdf7 0%, #e7dec8 100%);
+      color: #154273;
+      font-weight: 800;
+      border: 2px solid #d4a24c;
+      box-shadow: inset 0 1px 2px #fff, 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Translucent Wall Guide Spots */
+    .wall-guide-blue { background-color: rgba(21, 101, 192, 0.20); border: 1px dashed rgba(21, 101, 192, 0.55); }
+    .wall-guide-yellow { background-color: rgba(234, 179, 8, 0.22); border: 1px dashed rgba(180, 130, 6, 0.55); }
+    .wall-guide-red { background-color: rgba(198, 40, 40, 0.20); border: 1px dashed rgba(198, 40, 40, 0.55); }
+    .wall-guide-black { background-color: rgba(30, 36, 43, 0.22); border: 1px dashed rgba(30, 36, 43, 0.55); }
+    .wall-guide-teal { background-color: rgba(0, 137, 123, 0.20); border: 1px dashed rgba(0, 137, 123, 0.55); }
+
+    /* Sizes */
+    .size-market { width: var(--tile-market); height: var(--tile-market); }
+    .size-board { width: var(--tile-board); height: var(--tile-board); }
+    .size-mini { width: var(--tile-mini); height: var(--tile-mini); border-radius: 2px; border-width: 0; box-shadow: none; }
+
+    /* Interactive States & Animations */
+    .tile-selected {
+      transform: translateY(-3px) scale(1.1);
+      box-shadow: 0 0 0 2px #fff, 0 0 12px 2px #f3cf7a, 0 5px 10px rgba(0, 0, 0, 0.5);
+      z-index: 5;
+    }
+
+    .tile-dimmed {
+      opacity: 0.45;
+      filter: saturate(0.7);
+    }
+
+    @keyframes legalPulse {
+      0%, 100% { box-shadow: 0 0 0 1.5px rgba(16, 185, 129, 0.7), 0 0 8px rgba(16, 185, 129, 0.35); background-color: rgba(16, 185, 129, 0.14); }
+      50% { box-shadow: 0 0 0 2.5px rgba(52, 211, 153, 0.95), 0 0 14px rgba(52, 211, 153, 0.65); background-color: rgba(16, 185, 129, 0.26); }
+    }
+    .row-legal {
+      animation: legalPulse 1.25s infinite ease-in-out;
+      cursor: pointer;
+    }
+
+    .row-illegal {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tile-pop {
+      animation: popIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes floatUpScore {
+      0% { transform: translate(-50%, 6px) scale(0.7); opacity: 0; }
+      20% { transform: translate(-50%, -4px) scale(1.12); opacity: 1; }
+      80% { transform: translate(-50%, -22px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -32px) scale(0.95); opacity: 0; }
+    }
+    .score-popup {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      pointer-events: none;
+      animation: floatUpScore 1.8s ease-out forwards;
+      z-index: 30;
+    }
+
+    @keyframes floatReaction {
+      0% { transform: translateY(20px) scale(0.5); opacity: 0; }
+      18% { transform: translateY(0px) scale(1.15); opacity: 1; }
+      82% { transform: translateY(-75px) scale(1); opacity: 1; }
+      100% { transform: translateY(-105px) scale(0.85); opacity: 0; }
+    }
+    .reaction-bubble {
+      animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0.2; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -10px;
+      width: 9px;
+      height: 14px;
+      pointer-events: none;
+      z-index: 60;
+      animation: confettiFall linear forwards;
+    }
+
+    .coaster {
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ede4d0 68%, #d7c7a7 100%);
+      border: 2px solid #c99d4c;
+      box-shadow: 0 3px 8px rgba(4, 10, 22, 0.45), inset 0 1px 3px rgba(255, 255, 255, 0.9);
+    }
+
+    .center-tray {
+      background: radial-gradient(ellipse at center, rgba(16, 40, 74, 0.92) 0%, rgba(10, 24, 46, 0.95) 100%);
+      border: 1.5px solid rgba(212, 162, 76, 0.55);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .board-slot-empty {
+      background: rgba(22, 38, 59, 0.11);
+      border: 1px solid rgba(22, 38, 59, 0.24);
+      border-radius: 5px;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="azulejo-bg">
+  <div id="app" class="relative w-full h-[100dvh] max-w-[540px] mx-auto flex flex-col overflow-hidden">
+
+    <!-- Floating Connection / Toast Banner -->
+    <div id="toast-container" class="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 w-[92%] max-w-[440px]"></div>
+
+    <!-- Floating Emoji Reactions Overlay -->
+    <div id="reaction-layer" class="pointer-events-none fixed inset-0 z-40 overflow-hidden max-w-[540px] mx-auto"></div>
+
+    <!-- ==================== SCREEN 1: HOME ==================== -->
+    <section id="screen-home" class="flex-1 flex flex-col justify-between p-4 sm:p-5 overflow-y-auto no-scrollbar">
+      <header class="flex items-center justify-between pt-1">
+        <div class="flex items-center gap-2">
+          <span class="tile-base tile-blue w-7 h-7"></span>
+          <span class="text-xs uppercase tracking-[0.2em] text-amber-300/90 font-semibold">Palácio de Évora</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-rules-home" class="touch-btn px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold flex items-center gap-1.5">
+            <span>📖</span><span>Regras</span>
+          </button>
+          <button id="btn-mute-home" class="touch-btn w-11 h-11 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-lg flex items-center justify-center" aria-label="Som">
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <div class="my-auto py-2 flex flex-col gap-3.5">
+        <!-- Hero Title -->
+        <div class="text-center">
+          <div class="inline-flex items-center gap-1.5 mb-2">
+            <span class="tile-base tile-blue w-6 h-6"></span>
+            <span class="tile-base tile-yellow w-6 h-6"></span>
+            <span class="tile-base tile-red w-6 h-6"></span>
+            <span class="tile-base tile-black w-6 h-6"></span>
+            <span class="tile-base tile-teal w-6 h-6"></span>
+          </div>
+          <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-[0.18em] text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 drop-shadow">
+            AZUL
+          </h1>
+          <p class="text-xs sm:text-sm text-sky-200/80 mt-0.5">Multiplayer em Tempo Real · 2 a 4 Jogadores</p>
+        </div>
+
+        <!-- Invite Banner if ?room=XXXX detected -->
+        <div id="invite-banner" class="hidden rounded-2xl bg-emerald-500/20 border border-emerald-400/50 px-3.5 py-2.5 text-center text-xs sm:text-sm text-emerald-100">
+          Convite recebido para a sala <strong id="invite-room-label" class="font-mono tracking-widest text-amber-300"></strong>! Escolha seu nome e entre abaixo.
+        </div>
+
+        <!-- Reconnect Banner if previous session exists -->
+        <div id="reconnect-banner" class="hidden rounded-2xl bg-amber-500/20 border border-amber-400/50 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="text-xs text-amber-100">
+            Partida anterior na sala <strong id="reconnect-room-label" class="font-mono"></strong>.
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btn-resume-session" class="touch-btn px-3 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs">Reconectar</button>
+            <button id="btn-clear-session" class="touch-btn px-2.5 rounded-xl bg-white/10 text-white text-xs">✕</button>
+          </div>
+        </div>
+
+        <!-- Player Identity Card -->
+        <div class="ivory-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+          <div>
+            <label for="input-nickname" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Seu Apelido</label>
+            <input id="input-nickname" type="text" maxlength="16" placeholder="Ex: Mestre Manuel"
+              class="w-full h-11 px-3.5 rounded-xl bg-white border-2 border-amber-700/25 focus:border-sky-700 focus:outline-none text-slate-900 font-semibold text-base" />
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Escolha seu Avatar</span>
+            <div id="avatar-grid" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Actions Card -->
+        <div class="bg-slate-900/65 backdrop-blur-md border border-amber-400/30 rounded-2xl p-3.5 flex flex-col gap-3">
+          <button id="btn-create-room" class="touch-btn w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 text-slate-950 font-extrabold text-base shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2">
+            <span>🏛️</span><span>Criar Nova Sala</span>
+          </button>
+
+          <div class="flex items-center gap-2 text-xs text-sky-200/50">
+            <div class="h-px flex-1 bg-white/10"></div>
+            <span>ou entre com código</span>
+            <div class="h-px flex-1 bg-white/10"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters"
+              class="w-32 h-12 px-3 rounded-xl bg-slate-950/70 border border-sky-400/35 focus:border-amber-400 focus:outline-none text-center font-mono font-bold text-lg tracking-[0.22em] uppercase text-amber-300" />
+            <button id="btn-join-room" class="touch-btn flex-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm sm:text-base shadow-md">
+              Entrar na Sala
+            </button>
+          </div>
+          <p id="home-status-msg" class="hidden text-center text-xs text-amber-300 font-medium"></p>
+        </div>
+      </div>
+
+      <footer class="text-center text-[11px] text-sky-200/55 pb-1">
+        Sincronização P2P direta · Sem cadastro · Jogue no celular ou PC
+      </footer>
+    </section>
+
+    <!-- ==================== SCREEN 2: LOBBY ==================== -->
+    <section id="screen-lobby" class="hidden flex-1 flex flex-col justify-between p-4 sm:p-5 overflow-y-auto no-scrollbar">
+      <header class="flex items-center justify-between">
+        <button id="btn-leave-lobby" class="touch-btn px-3 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-xs font-semibold flex items-center gap-1">
+          <span>←</span><span>Sair</span>
+        </button>
+        <span class="font-display font-bold tracking-widest text-amber-300 text-sm">SALA DE ESPERA</span>
+        <button id="btn-mute-lobby" class="touch-btn w-11 h-11 rounded-xl bg-white/10 border border-white/15 text-lg flex items-center justify-center">🔊</button>
+      </header>
+
+      <div class="my-auto py-3 flex flex-col gap-3.5">
+        <!-- Room Code Highlight -->
+        <div class="ivory-card rounded-2xl p-4 text-center">
+          <div class="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600">Código da Sala</div>
+          <div id="lobby-room-code" class="font-mono text-4xl font-black tracking-[0.28em] text-sky-900 my-1">----</div>
+          <div class="grid grid-cols-2 gap-2 mt-2.5">
+            <button id="btn-copy-link" class="touch-btn px-3 rounded-xl bg-sky-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow">
+              <span>🔗</span><span>Copiar Link</span>
+            </button>
+            <button id="btn-copy-code" class="touch-btn px-3 rounded-xl bg-amber-500/25 border border-amber-700/35 text-slate-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+              <span>📋</span><span>Copiar Código</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Players List -->
+        <div class="bg-slate-900/70 border border-amber-400/25 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Jogadores (<span id="lobby-player-count">1</span>/4)</span>
+            <span id="lobby-factories-hint" class="text-[11px] text-sky-200/70">5 Fábricas</span>
+          </div>
+          <div id="lobby-players-list" class="flex flex-col gap-2"></div>
+        </div>
+
+        <!-- Host Controls -->
+        <div id="lobby-host-controls" class="hidden bg-slate-900/70 border border-white/15 rounded-2xl p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-ivory">Tempo por Turno</div>
+              <div class="text-[11px] text-sky-200/65">Auto-jogada se o tempo acabar</div>
+            </div>
+            <div id="timer-options" class="flex gap-1">
+              <button data-timer="0" class="timer-opt touch-btn px-2.5 rounded-lg text-xs font-bold border border-white/20">Livre</button>
+              <button data-timer="45" class="timer-opt touch-btn px-2.5 rounded-lg text-xs font-bold border border-white/20">45s</button>
+              <button data-timer="90" class="timer-opt touch-btn px-2.5 rounded-lg text-xs font-bold border border-white/20">90s</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-add-bot" class="touch-btn rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+              <span>🤖</span><span>+ Adicionar Bot</span>
+            </button>
+            <button id="btn-start-game" class="touch-btn rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 disabled:opacity-40 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg">
+              Iniciar Jogo ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- Client Waiting Banner -->
+        <div id="lobby-client-wait" class="hidden rounded-2xl bg-sky-900/60 border border-sky-400/30 p-3.5 text-center text-xs sm:text-sm text-sky-100">
+          Aguardando o anfitrião iniciar a partida...
+        </div>
+      </div>
+
+      <div class="text-center text-[11px] text-sky-200/60 pb-1">
+        Mínimo de 2 jogadores (ou adicione um Bot para testar/jogar solo)
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: GAME ==================== -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between h-[100dvh] px-2 py-1.5 gap-1 overflow-hidden">
+      <!-- 1. Top HUD -->
+      <header class="shrink-0 flex items-center justify-between gap-1.5 bg-slate-950/65 border border-amber-400/25 rounded-xl px-2 py-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="hud-room" class="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-amber-300">----</span>
+          <span id="hud-round" class="text-[11px] font-semibold text-sky-200 whitespace-nowrap">R1</span>
+          <span id="hud-bag" class="text-[11px] text-sky-200/75 whitespace-nowrap">🎒100</span>
+          <span id="hud-net-pill" class="hidden text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-bold animate-pulse">Reconectando...</span>
+        </div>
+
+        <div id="hud-turn-banner" class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold truncate max-w-[46%]">
+          <span id="hud-turn-text" class="truncate">Sua Vez!</span>
+          <span id="hud-timer" class="hidden font-mono text-[11px] px-1 rounded bg-black/25"></span>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-toggle-reactions" class="touch-btn !min-w-[36px] !min-h-[36px] w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-sm" title="Reações">😊</button>
+          <button id="btn-rules-game" class="touch-btn !min-w-[36px] !min-h-[36px] w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-xs font-bold" title="Regras">?</button>
+          <button id="btn-mute-game" class="touch-btn !min-w-[36px] !min-h-[36px] w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-sm" title="Som">🔊</button>
+        </div>
+      </header>
+
+      <!-- Quick Reaction Bar (pops over top when toggled) -->
+      <div id="reaction-bar" class="hidden shrink-0 flex items-center justify-around bg-slate-900/95 border border-amber-400/40 rounded-xl px-2 py-1 shadow-lg">
+        <button data-emoji="👏" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">👏</button>
+        <button data-emoji="🔥" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">🔥</button>
+        <button data-emoji="😱" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">😱</button>
+        <button data-emoji="😂" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">😂</button>
+        <button data-emoji="😭" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">😭</button>
+        <button data-emoji="🎯" class="react-btn touch-btn text-xl rounded-lg hover:bg-white/10">🎯</button>
+      </div>
+
+      <!-- 2. Opponents Strip -->
+      <div id="opponents-strip" class="shrink-0 grid gap-1.5"></div>
+
+      <!-- 3. Market Area (Factories + Center) -->
+      <div class="flex-1 min-h-0 flex flex-col justify-center gap-1 overflow-hidden">
+        <div id="factories-grid" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"></div>
+
+        <!-- Center Tray -->
+        <div id="center-tray" class="center-tray rounded-xl px-2.5 py-1.5 flex items-center justify-center flex-wrap gap-1.5 min-h-[44px]"></div>
+      </div>
+
+      <!-- Selection Hint Bar -->
+      <div id="selection-bar" class="shrink-0 h-7 flex items-center justify-between px-2.5 rounded-lg bg-slate-900/80 border border-white/10 text-[11px]">
+        <div id="selection-text" class="truncate text-sky-100/90 font-medium">Toque em uma cor nas Fábricas ou no Centro</div>
+        <button id="btn-cancel-selection" class="hidden px-2 py-0.5 rounded bg-rose-500/80 text-white font-bold text-[10px]">Cancelar</button>
+      </div>
+
+      <!-- 4. My Player Board -->
+      <div id="my-board-card" class="shrink-0 ivory-card rounded-2xl p-2 sm:p-2.5 flex flex-col gap-1.5 relative">
+        <!-- Player Board Header -->
+        <div class="flex items-center justify-between text-xs leading-none">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="my-avatar" class="text-base"></span>
+            <span id="my-name" class="font-extrabold text-slate-900 truncate">Você</span>
+            <span id="my-first-badge" class="hidden px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-700/40 text-[10px] font-extrabold text-amber-900">1º</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="my-phase-hint" class="text-[10px] font-bold text-emerald-700 hidden">Pontuando Muro...</span>
+            <span class="px-2 py-0.5 rounded-full bg-sky-900 text-amber-300 font-extrabold text-xs">
+              <span id="my-score">0</span> pts
+            </span>
+          </div>
+        </div>
+
+        <!-- Pattern Lines + 5x5 Wall -->
+        <div class="flex items-center justify-center gap-1.5 sm:gap-2.5">
+          <!-- Pattern Lines (Left) -->
+          <div id="my-pattern-lines" class="flex flex-col gap-[3px]"></div>
+
+          <!-- Flow Arrows -->
+          <div class="flex flex-col gap-[3px] text-[10px] text-amber-700/75 font-bold justify-around py-0.5">
+            <span>➜</span><span>➜</span><span>➜</span><span>➜</span><span>➜</span>
+          </div>
+
+          <!-- 5x5 Azulejo Wall (Right) -->
+          <div id="my-wall" class="grid grid-cols-5 gap-[3px] relative"></div>
+        </div>
+
+        <!-- Floor Line (Bottom) -->
+        <div id="my-floor-line" class="flex items-center justify-between gap-1 rounded-xl px-1.5 py-1 bg-slate-900/10 border border-slate-900/15 min-h-[44px]"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: END GAME ==================== -->
+    <section id="screen-end" class="hidden flex-1 flex flex-col justify-between p-4 sm:p-5 overflow-y-auto no-scrollbar">
+      <div class="text-center pt-2">
+        <div class="text-3xl mb-1">🏆</div>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-amber-300 tracking-wider">FIM DE PARTIDA</h2>
+        <p id="end-winner-subtitle" class="text-sm text-sky-100 mt-1 font-semibold"></p>
+      </div>
+
+      <div id="end-scoreboard" class="my-auto py-3 flex flex-col gap-2.5"></div>
+
+      <div class="flex flex-col gap-2 pb-2">
+        <button id="btn-play-again" class="hidden touch-btn w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-extrabold text-base shadow-lg">
+          🔄 Jogar Novamente
+        </button>
+        <div id="end-client-wait" class="hidden text-center text-xs text-sky-200/80 py-2">
+          Aguardando o anfitrião iniciar uma nova partida...
+        </div>
+        <button id="btn-end-lobby" class="touch-btn w-full py-2.5 rounded-xl bg-white/10 border border-white/20 text-white font-bold text-sm">
+          Voltar ao Lobby
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== MODAL: OPPONENT BOARD INSPECTOR ==================== -->
+    <div id="modal-opponent" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="ivory-card rounded-2xl w-full max-w-[360px] p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="opp-modal-avatar" class="text-2xl"></span>
+            <div>
+              <div id="opp-modal-name" class="font-extrabold text-slate-900"></div>
+              <div id="opp-modal-score" class="text-xs font-bold text-sky-800"></div>
+            </div>
+          </div>
+          <button id="btn-close-opp-modal" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/10 text-slate-900 font-bold">✕</button>
+        </div>
+        <div class="flex items-center justify-center gap-2">
+          <div id="opp-modal-lines" class="flex flex-col gap-1"></div>
+          <div class="text-xs text-amber-700 font-bold">➜</div>
+          <div id="opp-modal-wall" class="grid grid-cols-5 gap-1"></div>
+        </div>
+        <div id="opp-modal-floor" class="flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 bg-slate-900/10"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: RULES ==================== -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="ivory-card rounded-2xl w-full max-w-[420px] max-h-[85dvh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-amber-700/20">
+          <h3 class="font-display font-bold text-lg text-sky-950">Regras Oficiais — AZUL</h3>
+          <button id="btn-close-rules" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/10 font-bold text-slate-900">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto text-xs sm:text-sm text-slate-800 space-y-3 leading-relaxed">
+          <div>
+            <strong class="text-sky-900">1. Oferta das Fábricas (Draft)</strong>
+            <p>Na sua vez, escolha <strong>todos os azulejos de uma única cor</strong> de uma Fábrica (sobras vão para o Centro) ou do Centro. Quem pegar do Centro primeiro ganha o marcador <strong>1º</strong> (vale -1 ponto no Piso, mas inicia a próxima rodada).</p>
+          </div>
+          <div>
+            <strong class="text-sky-900">2. Linhas de Modelo</strong>
+            <p>Coloque os azulejos em uma das 5 linhas (tamanhos 1 a 5) que esteja vazia ou já tenha a mesma cor — e cuja cor ainda <strong>não esteja no Muro</strong> daquela linha. Azulejos excedentes caem na <strong>Linha do Piso</strong> e tiram pontos.</p>
+          </div>
+          <div>
+            <strong class="text-sky-900">3. Revestimento do Muro & Pontuação</strong>
+            <p>Quando todas as Fábricas e o Centro esvaziarem, cada linha completa move 1 azulejo para o Muro. Você ganha <strong>1 pt</strong> pelo azulejo, ou a soma dos azulejos adjacentes em linha horizontal + coluna vertical! Depois desconta os pontos negativos do Piso (nunca abaixo de 0).</p>
+          </div>
+          <div>
+            <strong class="text-sky-900">4. Fim de Jogo & Bônus</strong>
+            <p>A partida termina ao fim da rodada em que alguém completar ao menos <strong>1 linha horizontal de 5</strong> no Muro. Bônus finais: <strong>+2</strong> por linha completa, <strong>+7</strong> por coluna completa e <strong>+10</strong> por todas as 5 peças de uma mesma cor!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         1. CONSTANTS & OFFICIAL AZUL DEFINITIONS
+      ========================================================================= */
+      const COLORS = ['blue', 'yellow', 'red', 'black', 'teal'];
+      const COLOR_LABELS = {
+        blue: 'Azul',
+        yellow: 'Amarelo',
+        red: 'Vermelho',
+        black: 'Preto',
+        teal: 'Turquesa'
+      };
+      const WALL_PATTERN = [
+        ['blue', 'yellow', 'red', 'black', 'teal'],
+        ['teal', 'blue', 'yellow', 'red', 'black'],
+        ['black', 'teal', 'blue', 'yellow', 'red'],
+        ['red', 'black', 'teal', 'blue', 'yellow'],
+        ['yellow', 'red', 'black', 'teal', 'blue']
+      ];
+      const FLOOR_PENALTIES = [-1, -1, -2, -2, -2, -3, -3];
+      const FACTORY_COUNT_MAP = { 2: 5, 3: 7, 4: 9 };
+      const AVATARS = ['👑', '🦁', '🦉', '🦊', '🐉', '🦚', '🐬', '🧭', '🏛️', '☀️'];
+      const PEER_PREFIX = 'azul-mpx-v1-';
+
+      const PROFILE_KEY = 'azul_profile_v1';
+      const TAB_SESSION_KEY = 'azul_tab_session_v1';
+      const HOST_BACKUP_KEY = 'azul_host_backup_v1';
+
+      /* =========================================================================
+         2. SOUND ENGINE (WEB AUDIO API) & HAPTICS
+      ========================================================================= */
+      const SoundFX = {
+        ctx: null,
+        muted: false,
+        init() {
+          try {
+            const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+            this.muted = !!p.muted;
+          } catch (_) {}
+          this.syncButtons();
+        },
+        ensureCtx() {
+          if (this.muted) return null;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!this.ctx) this.ctx = new AudioCtx();
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        toggleMute() {
+          this.muted = !this.muted;
+          saveProfile({ muted: this.muted });
+          this.syncButtons();
+          if (!this.muted) this.tileSelect();
+        },
+        syncButtons() {
+          const icon = this.muted ? '🔇' : '🔊';
+          ['btn-mute-home', 'btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = icon;
+          });
+        },
+        tone(freq, dur = 0.08, type = 'sine', vol = 0.14, delay = 0) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        },
+        tileSelect() {
+          this.tone(660, 0.06, 'triangle', 0.14);
+          this.tone(880, 0.06, 'sine', 0.09, 0.03);
+        },
+        tilePlace() {
+          this.tone(360, 0.07, 'triangle', 0.16);
+          this.tone(520, 0.08, 'sine', 0.12, 0.04);
+        },
+        wallScore(pts) {
+          const base = 440 + Math.min(pts, 10) * 42;
+          this.tone(base, 0.11, 'triangle', 0.15);
+          this.tone(base * 1.25, 0.14, 'sine', 0.12, 0.07);
+        },
+        penalty() {
+          this.tone(240, 0.12, 'sawtooth', 0.07);
+          this.tone(175, 0.16, 'triangle', 0.1, 0.08);
+        },
+        turnNotify() {
+          this.tone(523.25, 0.1, 'sine', 0.12);
+          this.tone(659.25, 0.14, 'sine', 0.14, 0.09);
+        },
+        reaction() {
+          this.tone(740, 0.07, 'sine', 0.1);
+          this.tone(987, 0.09, 'sine', 0.1, 0.05);
+        },
+        error() {
+          this.tone(190, 0.14, 'square', 0.07);
+        },
+        victory() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            this.tone(f, 0.22, 'triangle', 0.15, idx * 0.11);
+          });
+        }
+      };
+
+      function haptic(pattern) {
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(pattern);
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         3. STORAGE HELPERS (TAB-SAFE MULTIPLAYER IDENTITY)
+      ========================================================================= */
+      function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID().slice(0, 12);
+        return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+
+      function randomRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      function loadProfile() {
+        try {
+          return JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveProfile(patch) {
+        const next = { ...loadProfile(), ...patch };
+        try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); } catch (_) {}
+        return next;
+      }
+
+      function getTabSession() {
+        try {
+          const raw = sessionStorage.getItem(TAB_SESSION_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        const fresh = { playerId: 'p_' + uuid(), roomCode: '', isHost: false };
+        try { sessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify(fresh)); } catch (_) {}
+        return fresh;
+      }
+
+      function saveTabSession(patch) {
+        const next = { ...getTabSession(), ...patch };
+        try { sessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify(next)); } catch (_) {}
+        return next;
+      }
+
+      function saveHostBackup() {
+        if (!App.isHost || !App.gameState) return;
+        try {
+          localStorage.setItem(HOST_BACKUP_KEY, JSON.stringify({
+            roomCode: App.gameState.roomCode,
+            hostId: App.myId,
+            gameState: App.gameState,
+            hostPrivate: App.hostPrivate,
+            ts: Date.now()
+          }));
+        } catch (_) {}
+      }
+
+      function loadHostBackup(roomCode) {
+        try {
+          const raw = JSON.parse(localStorage.getItem(HOST_BACKUP_KEY) || 'null');
+          if (!raw || raw.roomCode !== roomCode) return null;
+          if (Date.now() - raw.ts > 4 * 60 * 60 * 1000) return null;
+          return raw;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      /* =========================================================================
+         4. OFFICIAL AZUL GAME ENGINE (HOST-AUTHORITATIVE)
+      ========================================================================= */
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function createFreshPlayer(id, name, avatar, isBot = false) {
+        return {
+          id,
+          name,
+          avatar,
+          isBot,
+          connected: true,
+          score: 0,
+          patternLines: [
+            { color: null, count: 0 },
+            { color: null, count: 0 },
+            { color: null, count: 0 },
+            { color: null, count: 0 },
+            { color: null, count: 0 }
+          ],
+          wall: Array.from({ length: 5 }, () => Array(5).fill(false)),
+          floor: [],
+          bonuses: { rows: 0, cols: 0, colors: 0, total: 0 },
+          completedRows: 0
+        };
+      }
+
+      function resetPlayerForMatch(p) {
+        p.score = 0;
+        p.patternLines = [
+          { color: null, count: 0 },
+          { color: null, count: 0 },
+          { color: null, count: 0 },
+          { color: null, count: 0 },
+          { color: null, count: 0 }
+        ];
+        p.wall = Array.from({ length: 5 }, () => Array(5).fill(false));
+        p.floor = [];
+        p.bonuses = { rows: 0, cols: 0, colors: 0, total: 0 };
+        p.completedRows = 0;
+      }
+
+      function createInitialGameState(roomCode, hostPlayer) {
+        return {
+          version: 1,
+          roomCode,
+          hostId: hostPlayer.id,
+          phase: 'lobby', // 'lobby' | 'drafting' | 'wall_tiling' | 'ended'
+          round: 0,
+          turnTimerSeconds: 0,
+          turnDeadline: null,
+          players: [hostPlayer],
+          currentPlayerIndex: 0,
+          firstPlayerIndex: 0,
+          nextFirstPlayerIndex: 0,
+          factories: [],
+          center: [],
+          centerHasFirst: true,
+          bagCount: 100,
+          discardCount: 0,
+          tilingEvents: [],
+          winners: [],
+          lastActionText: ''
+        };
+      }
+
+      function createBag() {
+        const bag = [];
+        for (const c of COLORS) {
+          for (let i = 0; i < 20; i++) bag.push(c);
+        }
+        return shuffle(bag);
+      }
+
+      function drawTiles(hostPrivate, count) {
+        const drawn = [];
+        for (let i = 0; i < count; i++) {
+          if (hostPrivate.bag.length === 0) {
+            if (hostPrivate.discard.length === 0) break;
+            hostPrivate.bag = shuffle(hostPrivate.discard);
+            hostPrivate.discard = [];
+          }
+          drawn.push(hostPrivate.bag.pop());
+        }
+        return drawn;
+      }
+
+      function setupRound(state, hostPrivate) {
+        const fCount = FACTORY_COUNT_MAP[state.players.length] || 5;
+        state.factories = [];
+        for (let i = 0; i < fCount; i++) {
+          const tiles = drawTiles(hostPrivate, 4);
+          tiles.sort((a, b) => COLORS.indexOf(a) - COLORS.indexOf(b));
+          state.factories.push(tiles);
+        }
+        state.center = [];
+        state.centerHasFirst = true;
+        state.nextFirstPlayerIndex = state.firstPlayerIndex;
+        state.currentPlayerIndex = state.firstPlayerIndex;
+        state.bagCount = hostPrivate.bag.length;
+        state.discardCount = hostPrivate.discard.length;
+        state.tilingEvents = [];
+        state.phase = 'drafting';
+        state.turnDeadline = state.turnTimerSeconds > 0 ? Date.now() + state.turnTimerSeconds * 1000 : null;
+      }
+
+      function canPlaceColorInPatternLine(player, rowIndex, color) {
+        if (rowIndex === 'floor') return true;
+        if (rowIndex < 0 || rowIndex > 4) return false;
+        const colIndex = WALL_PATTERN[rowIndex].indexOf(color);
+        if (colIndex === -1 || player.wall[rowIndex][colIndex]) return false;
+        const line = player.patternLines[rowIndex];
+        if (line.color !== null && line.color !== color) return false;
+        if (line.count >= rowIndex + 1) return false;
+        return true;
+      }
+
+      function validateDraft(state, playerId, move) {
+        if (state.phase !== 'drafting') return { ok: false, reason: 'Aguardando fase de seleção.' };
+        const active = state.players[state.currentPlayerIndex];
+        if (!active || active.id !== playerId) return { ok: false, reason: 'Não é a sua vez!' };
+
+        const { sourceType, factoryIndex, color, targetRow } = move;
+        if (!COLORS.includes(color)) return { ok: false, reason: 'Cor inválida.' };
+
+        let matching = 0;
+        if (sourceType === 'factory') {
+          const f = state.factories[factoryIndex];
+          if (!f || f.length === 0) return { ok: false, reason: 'Fábrica vazia.' };
+          matching = f.filter((t) => t === color).length;
+        } else if (sourceType === 'center') {
+          matching = state.center.filter((t) => t === color).length;
+        } else {
+          return { ok: false, reason: 'Origem inválida.' };
+        }
+
+        if (matching === 0) return { ok: false, reason: 'Nenhum azulejo dessa cor disponível.' };
+        if (!canPlaceColorInPatternLine(active, targetRow, color)) {
+          return { ok: false, reason: 'Jogada inválida para essa linha.' };
+        }
+        return { ok: true };
+      }
+
+      function applyDraft(state, hostPrivate, playerId, move) {
+        const check = validateDraft(state, playerId, move);
+        if (!check.ok) return check;
+
+        const pIdx = state.currentPlayerIndex;
+        const player = state.players[pIdx];
+        const { sourceType, factoryIndex, color, targetRow } = move;
+
+        let takenCount = 0;
+        if (sourceType === 'factory') {
+          const f = state.factories[factoryIndex];
+          const leftovers = [];
+          for (const t of f) {
+            if (t === color) takenCount++;
+            else leftovers.push(t);
+          }
+          state.factories[factoryIndex] = [];
+          state.center.push(...leftovers);
+          state.center.sort((a, b) => COLORS.indexOf(a) - COLORS.indexOf(b));
+        } else {
+          const remaining = [];
+          for (const t of state.center) {
+            if (t === color) takenCount++;
+            else remaining.push(t);
+          }
+          state.center = remaining;
+          if (state.centerHasFirst) {
+            state.centerHasFirst = false;
+            state.nextFirstPlayerIndex = pIdx;
+            if (player.floor.length < 7) {
+              player.floor.push('first');
+            }
+          }
+        }
+
+        let overflow = 0;
+        if (targetRow === 'floor') {
+          overflow = takenCount;
+        } else {
+          const capacity = targetRow + 1;
+          const line = player.patternLines[targetRow];
+          const space = capacity - line.count;
+          const placed = Math.min(space, takenCount);
+          line.color = color;
+          line.count += placed;
+          overflow = takenCount - placed;
+        }
+
+        for (let i = 0; i < overflow; i++) {
+          if (player.floor.length < 7) {
+            player.floor.push(color);
+          } else {
+            hostPrivate.discard.push(color);
+          }
+        }
+
+        state.bagCount = hostPrivate.bag.length;
+        state.discardCount = hostPrivate.discard.length;
+        state.lastActionText = `${player.name} pegou ${takenCount}× ${COLOR_LABELS[color]}`;
+
+        const marketEmpty =
+          state.center.length === 0 &&
+          !state.centerHasFirst &&
+          state.factories.every((f) => f.length === 0);
+
+        if (marketEmpty) {
+          executeWallTiling(state, hostPrivate);
+        } else {
+          state.currentPlayerIndex = (pIdx + 1) % state.players.length;
+          state.turnDeadline = state.turnTimerSeconds > 0 ? Date.now() + state.turnTimerSeconds * 1000 : null;
+        }
+
+        return { ok: true, marketEmpty };
+      }
+
+      function scoreWallPlacement(wall, r, c) {
+        let hCount = 1;
+        for (let cc = c - 1; cc >= 0 && wall[r][cc]; cc--) hCount++;
+        for (let cc = c + 1; cc < 5 && wall[r][cc]; cc++) hCount++;
+
+        let vCount = 1;
+        for (let rr = r - 1; rr >= 0 && wall[rr][c]; rr--) vCount++;
+        for (let rr = r + 1; rr < 5 && wall[rr][c]; rr++) vCount++;
+
+        if (hCount > 1 && vCount > 1) return hCount + vCount;
+        return Math.max(hCount, vCount);
+      }
+
+      function executeWallTiling(state, hostPrivate) {
+        const events = [];
+        let gameEndTriggered = false;
+
+        for (const player of state.players) {
+          for (let r = 0; r < 5; r++) {
+            const line = player.patternLines[r];
+            if (line.count === r + 1 && line.color) {
+              const c = WALL_PATTERN[r].indexOf(line.color);
+              player.wall[r][c] = true;
+              const pts = scoreWallPlacement(player.wall, r, c);
+              player.score += pts;
+
+              // Discard remaining tiles from completed pattern line
+              for (let d = 0; d < r; d++) {
+                hostPrivate.discard.push(line.color);
+              }
+              line.color = null;
+              line.count = 0;
+
+              events.push({ playerId: player.id, row: r, col: c, pts, type: 'wall' });
+            }
+          }
+
+          // Floor penalties
+          let floorPenalty = 0;
+          player.floor.forEach((tile, idx) => {
+            floorPenalty += Math.abs(FLOOR_PENALTIES[idx] || 0);
+            if (tile !== 'first') {
+              hostPrivate.discard.push(tile);
+            }
+          });
+          if (floorPenalty > 0) {
+            const before = player.score;
+            player.score = Math.max(0, player.score - floorPenalty);
+            events.push({ playerId: player.id, pts: -(before - player.score), rawPenalty: floorPenalty, type: 'floor' });
+          }
+          player.floor = [];
+
+          // Check completed horizontal row for end-of-game trigger
+          const fullRows = player.wall.filter((row) => row.every(Boolean)).length;
+          player.completedRows = fullRows;
+          if (fullRows >= 1) gameEndTriggered = true;
+        }
+
+        state.firstPlayerIndex = state.nextFirstPlayerIndex;
+        state.bagCount = hostPrivate.bag.length;
+        state.discardCount = hostPrivate.discard.length;
+        state.tilingEvents = events;
+        state.turnDeadline = null;
+        state.phase = 'wall_tiling';
+        state._pendingEnd = gameEndTriggered;
+      }
+
+      function finalizeWallTilingTransition(state, hostPrivate) {
+        if (state._pendingEnd) {
+          delete state._pendingEnd;
+          finalizeEndGame(state);
+          return;
+        }
+        delete state._pendingEnd;
+        const anyTilesAvailable = hostPrivate.bag.length > 0 || hostPrivate.discard.length > 0;
+        if (!anyTilesAvailable) {
+          finalizeEndGame(state);
+          return;
+        }
+        state.round += 1;
+        setupRound(state, hostPrivate);
+      }
+
+      function finalizeEndGame(state) {
+        for (const player of state.players) {
+          let rows = 0;
+          let cols = 0;
+          let fullColors = 0;
+
+          for (let r = 0; r < 5; r++) {
+            if (player.wall[r].every(Boolean)) rows++;
+          }
+          for (let c = 0; c < 5; c++) {
+            let colOk = true;
+            for (let r = 0; r < 5; r++) {
+              if (!player.wall[r][c]) { colOk = false; break; }
+            }
+            if (colOk) cols++;
+          }
+          for (const color of COLORS) {
+            let count = 0;
+            for (let r = 0; r < 5; r++) {
+              const c = WALL_PATTERN[r].indexOf(color);
+              if (player.wall[r][c]) count++;
+            }
+            if (count === 5) fullColors++;
+          }
+
+          const rowPts = rows * 2;
+          const colPts = cols * 7;
+          const colorPts = fullColors * 10;
+          const bonusTotal = rowPts + colPts + colorPts;
+
+          player.completedRows = rows;
+          player.bonuses = {
+            rows: rowPts,
+            cols: colPts,
+            colors: colorPts,
+            rowCount: rows,
+            colCount: cols,
+            colorCount: fullColors,
+            total: bonusTotal
+          };
+          player.score += bonusTotal;
+        }
+
+        const maxScore = Math.max(...state.players.map((p) => p.score));
+        const topScorers = state.players.filter((p) => p.score === maxScore);
+        const maxRows = Math.max(...topScorers.map((p) => p.completedRows));
+        state.winners = topScorers.filter((p) => p.completedRows === maxRows).map((p) => p.id);
+        state.phase = 'ended';
+        state.turnDeadline = null;
+      }
+
+      function chooseBestBotMove(state, player) {
+        const sources = [];
+        state.factories.forEach((f, idx) => {
+          if (f.length === 0) return;
+          const seen = new Set(f);
+          seen.forEach((color) => {
+            sources.push({
+              sourceType: 'factory',
+              factoryIndex: idx,
+              color,
+              count: f.filter((t) => t === color).length,
+              takesFirst: false
+            });
+          });
+        });
+        if (state.center.length > 0) {
+          const seen = new Set(state.center);
+          seen.forEach((color) => {
+            sources.push({
+              sourceType: 'center',
+              factoryIndex: -1,
+              color,
+              count: state.center.filter((t) => t === color).length,
+              takesFirst: state.centerHasFirst
+            });
+          });
+        }
+
+        let bestMove = null;
+        let bestScore = -9999;
+
+        for (const src of sources) {
+          const targets = [0, 1, 2, 3, 4, 'floor'];
+          for (const targetRow of targets) {
+            if (!canPlaceColorInPatternLine(player, targetRow, src.color)) continue;
+
+            let heuristic = 0;
+            if (targetRow === 'floor') {
+              heuristic = -20 - src.count * 3 - (src.takesFirst ? 2 : 0);
+            } else {
+              const line = player.patternLines[targetRow];
+              const needed = (targetRow + 1) - line.count;
+              const placed = Math.min(needed, src.count);
+              const overflow = src.count - placed;
+              const completesLine = (line.count + placed) === (targetRow + 1);
+              const wallCol = WALL_PATTERN[targetRow].indexOf(src.color);
+              const wallAdj = scoreWallPlacement(player.wall, targetRow, wallCol);
+
+              heuristic =
+                placed * 6 +
+                (completesLine ? 14 + wallAdj * 3 : 0) +
+                (line.color === src.color ? 5 : 0) -
+                overflow * 8 -
+                (src.takesFirst ? 1.5 : 0);
+            }
+
+            if (heuristic > bestScore) {
+              bestScore = heuristic;
+              bestMove = {
+                sourceType: src.sourceType,
+                factoryIndex: src.factoryIndex,
+                color: src.color,
+                targetRow
+              };
+            }
+          }
+        }
+        return bestMove;
+      }
+
+      /* =========================================================================
+         5. APPLICATION STATE & PEERJS MULTIPLAYER LAYER
+      ========================================================================= */
+      const App = {
+        myId: getTabSession().playerId,
+        isHost: false,
+        roomCode: '',
+        peer: null,
+        conns: new Map(), // Host: peerId -> { conn, playerId, lastPong }
+        hostConn: null,   // Client: DataConnection to Host
+        gameState: null,
+        hostPrivate: { bag: [], discard: [] },
+        selected: null,   // { sourceType, factoryIndex, color, count }
+        inspectPlayerId: null,
+        timers: {
+          heartbeat: null,
+          reconnect: null,
+          bot: null,
+          tiling: null,
+          hudClock: null
+        },
+        lastPhase: null,
+        lastTurnPlayerId: null,
+        prevWallSnapshot: null
+      };
+
+      function showToast(msg, tone = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-900/95 border-amber-400/50 text-amber-100',
+          success: 'bg-emerald-900/95 border-emerald-400/60 text-emerald-50',
+          error: 'bg-rose-900/95 border-rose-400/60 text-rose-50'
+        };
+        el.className = `px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-opacity duration-300 ${colors[tone] || colors.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function getMyInputIdentity() {
+        const inputName = document.getElementById('input-nickname').value.trim();
+        const prof = loadProfile();
+        const name = inputName || prof.name || `Jogador-${App.myId.slice(-3).toUpperCase()}`;
+        const avatar = prof.avatar || AVATARS[0];
+        saveProfile({ name, avatar });
+        return { name, avatar };
+      }
+
+      function clearAllTimers() {
+        Object.keys(App.timers).forEach((k) => {
+          if (App.timers[k]) {
+            clearInterval(App.timers[k]);
+            clearTimeout(App.timers[k]);
+            App.timers[k] = null;
+          }
+        });
+      }
+
+      function closeNetwork() {
+        clearAllTimers();
+        App.conns.forEach((entry) => {
+          try { entry.conn.close(); } catch (_) {}
+        });
+        App.conns.clear();
+        if (App.hostConn) {
+          try { App.hostConn.close(); } catch (_) {}
+          App.hostConn = null;
+        }
+        if (App.peer) {
+          try { App.peer.destroy(); } catch (_) {}
+          App.peer = null;
+        }
+      }
+
+      function getPeerConfig() {
+        return {
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:global.stun.twilio.com:3478' }
+            ]
+          }
+        };
+      }
+
+      function hostBroadcastState() {
+        if (!App.isHost || !App.gameState) return;
+        saveHostBackup();
+        const payload = { type: 'STATE', state: App.gameState };
+        App.conns.forEach((entry) => {
+          if (entry.conn && entry.conn.open) {
+            try { entry.conn.send(payload); } catch (_) {}
+          }
+        });
+        onReceiveGameState(App.gameState);
+      }
+
+      function hostBroadcastReaction(playerId, emoji) {
+        const player = App.gameState?.players.find((p) => p.id === playerId);
+        const msg = { type: 'REACTION', playerId, name: player?.name || '', avatar: player?.avatar || '✨', emoji };
+        if (App.isHost) {
+          App.conns.forEach((e) => { if (e.conn.open) e.conn.send(msg); });
+        }
+        spawnFloatingReaction(msg);
+      }
+
+      function createRoomAsHost(restoredBackup = null) {
+        closeNetwork();
+        const { name, avatar } = getMyInputIdentity();
+        const roomCode = restoredBackup ? restoredBackup.roomCode : randomRoomCode();
+        App.isHost = true;
+        App.roomCode = roomCode;
+        saveTabSession({ roomCode, isHost: true });
+
+        if (restoredBackup) {
+          App.gameState = restoredBackup.gameState;
+          App.hostPrivate = restoredBackup.hostPrivate;
+          App.myId = restoredBackup.hostId;
+          saveTabSession({ playerId: App.myId, roomCode, isHost: true });
+          const me = App.gameState.players.find((p) => p.id === App.myId);
+          if (me) me.connected = true;
+        } else {
+          const hostPlayer = createFreshPlayer(App.myId, name, avatar, false);
+          App.gameState = createInitialGameState(roomCode, hostPlayer);
+          App.hostPrivate = { bag: createBag(), discard: [] };
+        }
+
+        setHomeStatus('Criando sala na rede P2P...');
+        const peer = new Peer(PEER_PREFIX + roomCode, getPeerConfig());
+        App.peer = peer;
+
+        peer.on('open', () => {
+          setHomeStatus('');
+          showToast(`Sala ${roomCode} pronta!`, 'success');
+          hostBroadcastState();
+          startHostLoops();
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (data) => handleHostIncomingData(conn, data));
+          conn.on('close', () => handleHostConnClosed(conn));
+          conn.on('error', () => handleHostConnClosed(conn));
+        });
+
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id' && !restoredBackup) {
+            createRoomAsHost(null);
+            return;
+          }
+          setHomeStatus('');
+          showToast(`Aviso de rede (${err.type || 'P2P'}). Você ainda pode jogar com Bots ou tentar novamente.`, 'error');
+          if (!App.gameState) return;
+          hostBroadcastState();
+          startHostLoops();
+        });
+      }
+
+      function handleHostIncomingData(conn, data) {
+        if (!data || typeof data !== 'object') return;
+
+        if (data.type === 'JOIN') {
+          const { playerId, name, avatar } = data;
+          const cleanName = (name || 'Jogador').slice(0, 16);
+          const cleanAvatar = AVATARS.includes(avatar) ? avatar : AVATARS[0];
+
+          // 1. Reconnect by exact playerId
+          let player = App.gameState.players.find((p) => p.id === playerId);
+
+          // 2. Reconnect by nickname if that player is disconnected during an active game
+          if (!player && App.gameState.phase !== 'lobby') {
+            player = App.gameState.players.find(
+              (p) => !p.isBot && !p.connected && p.name.toLowerCase() === cleanName.toLowerCase()
+            );
+            if (player) {
+              player.id = playerId;
+            }
+          }
+
+          if (player) {
+            player.connected = true;
+            player.name = cleanName;
+            player.avatar = cleanAvatar;
+          } else {
+            if (App.gameState.phase !== 'lobby') {
+              conn.send({ type: 'ERROR', message: 'A partida já começou nesta sala.' });
+              return;
+            }
+            if (App.gameState.players.length >= 4) {
+              conn.send({ type: 'ERROR', message: 'Sala cheia (máximo 4 jogadores).' });
+              return;
+            }
+            player = createFreshPlayer(playerId, cleanName, cleanAvatar, false);
+            App.gameState.players.push(player);
+            showToast(`${cleanName} entrou na sala!`, 'success');
+          }
+
+          App.conns.set(conn.peer, { conn, playerId: player.id, lastPong: Date.now() });
+          conn.send({ type: 'JOIN_OK', playerId: player.id });
+          hostBroadcastState();
+          return;
+        }
+
+        const entry = App.conns.get(conn.peer);
+        if (!entry) return;
+        entry.lastPong = Date.now();
+
+        if (data.type === 'PONG' || data.type === 'PING') {
+          if (data.type === 'PING') conn.send({ type: 'PONG' });
+          return;
+        }
+
+        if (data.type === 'REACTION') {
+          hostBroadcastReaction(entry.playerId, data.emoji);
+          return;
+        }
+
+        if (data.type === 'DRAFT') {
+          const res = applyDraft(App.gameState, App.hostPrivate, entry.playerId, data.move);
+          if (!res.ok) {
+            conn.send({ type: 'ERROR', message: res.reason });
+            return;
+          }
+          afterHostDraftApplied();
+        }
+      }
+
+      function handleHostConnClosed(conn) {
+        const entry = App.conns.get(conn.peer);
+        if (!entry) return;
+        App.conns.delete(conn.peer);
+        const p = App.gameState?.players.find((pl) => pl.id === entry.playerId);
+        if (p) {
+          p.connected = false;
+          hostBroadcastState();
+        }
+      }
+
+      function startHostLoops() {
+        if (App.timers.heartbeat) clearInterval(App.timers.heartbeat);
+        App.timers.heartbeat = setInterval(() => {
+          if (!App.isHost || !App.gameState) return;
+          const now = Date.now();
+          let changed = false;
+
+          App.conns.forEach((entry, peerId) => {
+            if (entry.conn.open) {
+              try { entry.conn.send({ type: 'PING' }); } catch (_) {}
+            }
+            if (now - entry.lastPong > 10000) {
+              const p = App.gameState.players.find((pl) => pl.id === entry.playerId);
+              if (p && p.connected) {
+                p.connected = false;
+                changed = true;
+              }
+              App.conns.delete(peerId);
+            }
+          });
+
+          // Enforce turn timeout if configured
+          if (
+            App.gameState.phase === 'drafting' &&
+            App.gameState.turnDeadline &&
+            now >= App.gameState.turnDeadline
+          ) {
+            const active = App.gameState.players[App.gameState.currentPlayerIndex];
+            if (active) {
+              const move = chooseBestBotMove(App.gameState, active);
+              if (move) {
+                applyDraft(App.gameState, App.hostPrivate, active.id, move);
+                showToast(`Tempo esgotado: jogada automática para ${active.name}`, 'info');
+                afterHostDraftApplied();
+                return;
+              }
+            }
+          }
+
+          if (changed) hostBroadcastState();
+        }, 2500);
+
+        scheduleHostAutomatedSteps();
+      }
+
+      function afterHostDraftApplied() {
+        hostBroadcastState();
+        scheduleHostAutomatedSteps();
+      }
+
+      function scheduleHostAutomatedSteps() {
+        if (!App.isHost || !App.gameState) return;
+
+        if (App.gameState.phase === 'wall_tiling') {
+          if (App.timers.tiling) clearTimeout(App.timers.tiling);
+          App.timers.tiling = setTimeout(() => {
+            if (!App.isHost || App.gameState?.phase !== 'wall_tiling') return;
+            finalizeWallTilingTransition(App.gameState, App.hostPrivate);
+            hostBroadcastState();
+            scheduleHostAutomatedSteps();
+          }, 2600);
+          return;
+        }
+
+        if (App.gameState.phase === 'drafting') {
+          const active = App.gameState.players[App.gameState.currentPlayerIndex];
+          if (active && active.isBot) {
+            if (App.timers.bot) clearTimeout(App.timers.bot);
+            App.timers.bot = setTimeout(() => {
+              if (!App.isHost || App.gameState?.phase !== 'drafting') return;
+              const current = App.gameState.players[App.gameState.currentPlayerIndex];
+              if (!current || current.id !== active.id) return;
+              const move = chooseBestBotMove(App.gameState, current);
+              if (move) {
+                applyDraft(App.gameState, App.hostPrivate, current.id, move);
+                afterHostDraftApplied();
+              }
+            }, 850);
+          }
+        }
+      }
+
+      function joinRoomAsClient(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (code.length !== 4) {
+          showToast('Digite um código de 4 caracteres.', 'error');
+          SoundFX.error();
+          return;
+        }
+        closeNetwork();
+        const { name, avatar } = getMyInputIdentity();
+        App.isHost = false;
+        App.roomCode = code;
+        saveTabSession({ roomCode: code, isHost: false });
+        setHomeStatus(`Conectando à sala ${code}...`);
+
+        const peer = new Peer(undefined, getPeerConfig());
+        App.peer = peer;
+
+        peer.on('open', () => {
+          connectToHost(code, name, avatar);
+        });
+
+        peer.on('error', (err) => {
+          setHomeStatus('');
+          if (err.type === 'peer-unavailable') {
+            showToast(`Sala ${code} não encontrada.`, 'error');
+            SoundFX.error();
+            setNetPill(false);
+          } else {
+            showToast('Oscilação na conexão. Tentando reconectar...', 'info');
+            setNetPill(true);
+            scheduleClientReconnect();
+          }
+        });
+      }
+
+      function connectToHost(code, name, avatar) {
+        if (!App.peer || App.peer.destroyed) return;
+        const conn = App.peer.connect(PEER_PREFIX + code, { reliable: true });
+        App.hostConn = conn;
+
+        conn.on('open', () => {
+          setHomeStatus('');
+          setNetPill(false);
+          if (App.timers.reconnect) {
+            clearInterval(App.timers.reconnect);
+            App.timers.reconnect = null;
+          }
+          conn.send({
+            type: 'JOIN',
+            playerId: App.myId,
+            name,
+            avatar
+          });
+        });
+
+        conn.on('data', (data) => {
+          if (!data || typeof data !== 'object') return;
+          if (data.type === 'PING') {
+            try { conn.send({ type: 'PONG' }); } catch (_) {}
+            return;
+          }
+          if (data.type === 'JOIN_OK') {
+            App.myId = data.playerId;
+            saveTabSession({ playerId: App.myId, roomCode: code, isHost: false });
+            return;
+          }
+          if (data.type === 'STATE') {
+            onReceiveGameState(data.state);
+            return;
+          }
+          if (data.type === 'REACTION') {
+            spawnFloatingReaction(data);
+            return;
+          }
+          if (data.type === 'ERROR') {
+            setHomeStatus('');
+            showToast(data.message || 'Jogada não permitida.', 'error');
+            SoundFX.error();
+          }
+        });
+
+        conn.on('close', () => {
+          if (App.gameState) {
+            setNetPill(true);
+            scheduleClientReconnect();
+          }
+        });
+
+        conn.on('error', () => {
+          if (App.gameState) {
+            setNetPill(true);
+            scheduleClientReconnect();
+          }
+        });
+      }
+
+      function scheduleClientReconnect() {
+        if (App.isHost || !App.roomCode || App.timers.reconnect) return;
+        App.timers.reconnect = setInterval(() => {
+          if (App.isHost || (App.hostConn && App.hostConn.open)) {
+            clearInterval(App.timers.reconnect);
+            App.timers.reconnect = null;
+            setNetPill(false);
+            return;
+          }
+          const { name, avatar } = getMyInputIdentity();
+          if (!App.peer || App.peer.destroyed) {
+            joinRoomAsClient(App.roomCode);
+          } else {
+            connectToHost(App.roomCode, name, avatar);
+          }
+        }, 2600);
+      }
+
+      function sendDraftMove(targetRow) {
+        if (!App.selected || !App.gameState) return;
+        const move = {
+          sourceType: App.selected.sourceType,
+          factoryIndex: App.selected.factoryIndex,
+          color: App.selected.color,
+          targetRow
+        };
+        App.selected = null;
+
+        if (App.isHost) {
+          const res = applyDraft(App.gameState, App.hostPrivate, App.myId, move);
+          if (!res.ok) {
+            showToast(res.reason, 'error');
+            SoundFX.error();
+            renderGame();
+            return;
+          }
+          SoundFX.tilePlace();
+          haptic(18);
+          afterHostDraftApplied();
+        } else if (App.hostConn && App.hostConn.open) {
+          SoundFX.tilePlace();
+          haptic(18);
+          App.hostConn.send({ type: 'DRAFT', move });
+          renderGame();
+        } else {
+          showToast('Sem conexão com o anfitrião.', 'error');
+        }
+      }
+
+      function sendReaction(emoji) {
+        document.getElementById('reaction-bar').classList.add('hidden');
+        if (App.isHost) {
+          hostBroadcastReaction(App.myId, emoji);
+        } else if (App.hostConn && App.hostConn.open) {
+          App.hostConn.send({ type: 'REACTION', emoji });
+        }
+      }
+
+      function hostStartMatch() {
+        if (!App.isHost || !App.gameState) return;
+        if (App.gameState.players.length < 2) {
+          showToast('São necessários pelo menos 2 jogadores.', 'error');
+          return;
+        }
+        App.gameState.players.forEach(resetPlayerForMatch);
+        App.hostPrivate = { bag: createBag(), discard: [] };
+        App.gameState.round = 1;
+        App.gameState.firstPlayerIndex = Math.floor(Math.random() * App.gameState.players.length);
+        App.gameState.winners = [];
+        App.gameState.lastActionText = '';
+        setupRound(App.gameState, App.hostPrivate);
+        hostBroadcastState();
+        scheduleHostAutomatedSteps();
+      }
+
+      function hostReturnToLobby() {
+        if (!App.isHost || !App.gameState) return;
+        clearTimeout(App.timers.bot);
+        clearTimeout(App.timers.tiling);
+        App.gameState.phase = 'lobby';
+        App.gameState.players.forEach(resetPlayerForMatch);
+        hostBroadcastState();
+      }
+
+      function hostAddBot() {
+        if (!App.isHost || !App.gameState) return;
+        if (App.gameState.players.length >= 4) {
+          showToast('Sala já está com 4 jogadores.', 'error');
+          return;
+        }
+        const botNames = ['Bot Afonso', 'Bot Beatriz', 'Bot Vasco'];
+        const used = new Set(App.gameState.players.map((p) => p.name));
+        const name = botNames.find((n) => !used.has(n)) || `Bot ${App.gameState.players.length}`;
+        const bot = createFreshPlayer('bot_' + uuid(), name, '🤖', true);
+        App.gameState.players.push(bot);
+        hostBroadcastState();
+      }
+
+      function hostRemovePlayer(id) {
+        if (!App.isHost || !App.gameState || App.gameState.phase !== 'lobby') return;
+        if (id === App.myId) return;
+        App.gameState.players = App.gameState.players.filter((p) => p.id !== id);
+        App.conns.forEach((entry, peerId) => {
+          if (entry.playerId === id) {
+            try { entry.conn.close(); } catch (_) {}
+            App.conns.delete(peerId);
+          }
+        });
+        hostBroadcastState();
+      }
+
+      /* =========================================================================
+         6. UI RENDERING & AUDIO/HAPTIC TRIGGERS
+      ========================================================================= */
+      function setHomeStatus(text) {
+        const el = document.getElementById('home-status-msg');
+        if (!text) {
+          el.classList.add('hidden');
+          el.textContent = '';
+        } else {
+          el.classList.remove('hidden');
+          el.textContent = text;
+        }
+      }
+
+      function setNetPill(visible) {
+        const el = document.getElementById('hud-net-pill');
+        if (!el) return;
+        el.classList.toggle('hidden', !visible);
+      }
+
+      function switchScreen(screenId) {
+        ['screen-home', 'screen-lobby', 'screen-game', 'screen-end'].forEach((id) => {
+          document.getElementById(id).classList.toggle('hidden', id !== screenId);
+        });
+      }
+
+      function onReceiveGameState(state) {
+        const prevPhase = App.lastPhase;
+        const prevTurnId = App.lastTurnPlayerId;
+        const prevWall = App.prevWallSnapshot;
+
+        App.gameState = state;
+        const activePlayer = state.players[state.currentPlayerIndex];
+        const activeId = activePlayer ? activePlayer.id : null;
+
+        // Clear selection if turn changed or phase changed
+        if (activeId !== App.myId || state.phase !== 'drafting') {
+          App.selected = null;
+        }
+
+        // Audio & Haptic cues on transitions
+        if (state.phase === 'drafting' && activeId === App.myId && (prevTurnId !== App.myId || prevPhase !== 'drafting')) {
+          SoundFX.turnNotify();
+          haptic([35, 30, 55]);
+        }
+
+        if (state.phase === 'wall_tiling' && prevPhase !== 'wall_tiling') {
+          const myWallEvs = (state.tilingEvents || []).filter((e) => e.playerId === App.myId && e.type === 'wall');
+          const myFloorEv = (state.tilingEvents || []).find((e) => e.playerId === App.myId && e.type === 'floor');
+          if (myWallEvs.length > 0) {
+            const totalPts = myWallEvs.reduce((s, e) => s + e.pts, 0);
+            SoundFX.wallScore(totalPts);
+          } else if (myFloorEv) {
+            SoundFX.penalty();
+          }
+        }
+
+        if (state.phase === 'ended' && prevPhase !== 'ended') {
+          SoundFX.victory();
+          haptic([60, 40, 100]);
+          launchConfetti();
+        }
+
+        App.lastPhase = state.phase;
+        App.lastTurnPlayerId = activeId;
+
+        if (state.phase === 'lobby') {
+          switchScreen('screen-lobby');
+          renderLobby();
+        } else if (state.phase === 'drafting' || state.phase === 'wall_tiling') {
+          switchScreen('screen-game');
+          renderGame(prevWall);
+        } else if (state.phase === 'ended') {
+          switchScreen('screen-end');
+          renderEndScreen();
+        }
+
+        const me = state.players.find((p) => p.id === App.myId);
+        App.prevWallSnapshot = me ? me.wall.map((r) => r.slice()) : null;
+      }
+
+      function renderLobby() {
+        const s = App.gameState;
+        document.getElementById('lobby-room-code').textContent = s.roomCode;
+        document.getElementById('lobby-player-count').textContent = s.players.length;
+        const fCount = FACTORY_COUNT_MAP[Math.max(2, s.players.length)] || 5;
+        document.getElementById('lobby-factories-hint').textContent = `${fCount} Fábricas`;
+
+        const list = document.getElementById('lobby-players-list');
+        list.innerHTML = '';
+        s.players.forEach((p) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between bg-white/5 border border-white/10 rounded-xl px-3 py-2';
+          const isMe = p.id === App.myId;
+          const isRoomHost = p.id === s.hostId;
+          const dotClass = p.isBot ? 'bg-sky-400' : (p.connected ? 'bg-emerald-400' : 'bg-rose-400 animate-pulse');
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full ${dotClass} shrink-0"></span>
+              <span class="text-xl leading-none">${p.avatar}</span>
+              <span class="font-bold text-sm truncate ${isMe ? 'text-amber-300' : 'text-white'}">${escapeHtml(p.name)}${isMe ? ' (Você)' : ''}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isRoomHost ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">HOST</span>' : ''}
+              ${p.isBot ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-400/40">BOT</span>' : ''}
+              ${App.isHost && !isRoomHost ? `<button data-remove="${p.id}" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-bold">✕</button>` : ''}
+            </div>
+          `;
+          const rmBtn = row.querySelector('[data-remove]');
+          if (rmBtn) rmBtn.addEventListener('click', () => hostRemovePlayer(p.id));
+          list.appendChild(row);
+        });
+
+        const hostCtrl = document.getElementById('lobby-host-controls');
+        const clientWait = document.getElementById('lobby-client-wait');
+        hostCtrl.classList.toggle('hidden', !App.isHost);
+        clientWait.classList.toggle('hidden', App.isHost);
+
+        if (App.isHost) {
+          document.getElementById('btn-start-game').disabled = s.players.length < 2;
+          document.getElementById('btn-add-bot').disabled = s.players.length >= 4;
+          document.querySelectorAll('.timer-opt').forEach((btn) => {
+            const val = Number(btn.dataset.timer);
+            const active = val === s.turnTimerSeconds;
+            btn.className = `timer-opt touch-btn px-2.5 rounded-lg text-xs font-bold border ${
+              active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-white/5 text-white border-white/20'
+            }`;
+          });
+        }
+      }
+
+      function renderGame(prevWall) {
+        const s = App.gameState;
+        const me = s.players.find((p) => p.id === App.myId) || s.players[0];
+        const activePlayer = s.players[s.currentPlayerIndex];
+        const isMyTurn = s.phase === 'drafting' && activePlayer && activePlayer.id === me.id;
+
+        // Top HUD
+        document.getElementById('hud-room').textContent = s.roomCode;
+        document.getElementById('hud-round').textContent = `R${s.round}`;
+        document.getElementById('hud-bag').textContent = `🎒${s.bagCount}`;
+
+        const turnBanner = document.getElementById('hud-turn-banner');
+        const turnText = document.getElementById('hud-turn-text');
+        if (s.phase === 'wall_tiling') {
+          turnBanner.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-400 text-slate-950';
+          turnText.textContent = '✨ Pontuando Muro...';
+        } else if (isMyTurn) {
+          turnBanner.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30';
+          turnText.textContent = '🎯 SUA VEZ!';
+        } else {
+          turnBanner.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/10 text-sky-100';
+          turnText.textContent = `Vez de ${activePlayer ? activePlayer.name : '...'}`;
+        }
+        updateHudTimer();
+
+        // Opponents Strip (exclude me)
+        const opponents = s.players.filter((p) => p.id !== me.id);
+        const oppStrip = document.getElementById('opponents-strip');
+        oppStrip.style.gridTemplateColumns = `repeat(${Math.max(1, opponents.length)}, minmax(0, 1fr))`;
+        oppStrip.innerHTML = '';
+
+        opponents.forEach((opp) => {
+          const oppIdx = s.players.findIndex((p) => p.id === opp.id);
+          const isOppTurn = s.phase === 'drafting' && oppIdx === s.currentPlayerIndex;
+          const isNextFirst = s.nextFirstPlayerIndex === oppIdx && !s.centerHasFirst;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `text-left rounded-xl px-2 py-1 border transition flex items-center justify-between gap-1.5 min-w-0 ${
+            isOppTurn
+              ? 'bg-amber-400/20 border-amber-400 shadow-md shadow-amber-400/15'
+              : 'bg-slate-900/65 border-white/15'
+          }`;
+
+          let miniWallHtml = '<div class="grid grid-cols-5 gap-[1.5px] shrink-0">';
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 5; c++) {
+              const col = WALL_PATTERN[r][c];
+              const filled = opp.wall[r][c];
+              miniWallHtml += `<span class="inline-block w-[7px] h-[7px] rounded-[1.5px] ${
+                filled ? `tile-${col}` : 'bg-white/15'
+              }"></span>`;
+            }
+          }
+          miniWallHtml += '</div>';
+
+          card.innerHTML = `
+            <div class="min-w-0 flex flex-col">
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="text-xs leading-none">${opp.avatar}</span>
+                <span class="text-[11px] font-bold truncate ${opp.connected ? 'text-white' : 'text-rose-300'}">${escapeHtml(opp.name)}</span>
+                ${isNextFirst ? '<span class="text-[9px] px-1 rounded bg-amber-400 text-slate-950 font-black">1º</span>' : ''}
+              </div>
+              <div class="text-[10px] font-extrabold text-amber-300">${opp.score} pts</div>
+            </div>
+            ${miniWallHtml}
+          `;
+          card.addEventListener('click', () => openOpponentModal(opp.id));
+          oppStrip.appendChild(card);
+        });
+
+        // Factories Grid
+        const fGrid = document.getElementById('factories-grid');
+        fGrid.innerHTML = '';
+        s.factories.forEach((tiles, fIdx) => {
+          const coaster = document.createElement('div');
+          const empty = tiles.length === 0;
+          coaster.className = `coaster rounded-full p-1.5 grid grid-cols-2 gap-[3px] items-center justify-items-center transition ${
+            empty ? 'opacity-25 scale-90' : ''
+          }`;
+          if (empty) {
+            for (let i = 0; i < 4; i++) {
+              const slot = document.createElement('span');
+              slot.className = 'size-market opacity-0';
+              coaster.appendChild(slot);
+            }
+          } else {
+            tiles.forEach((color) => {
+              const isSel =
+                App.selected &&
+                App.selected.sourceType === 'factory' &&
+                App.selected.factoryIndex === fIdx &&
+                App.selected.color === color;
+              const isOtherSel = App.selected && !isSel;
+              const tileBtn = document.createElement('button');
+              tileBtn.type = 'button';
+              tileBtn.className = `tile-base size-market tile-${color} ${isSel ? 'tile-selected' : ''} ${
+                isOtherSel ? 'tile-dimmed' : ''
+              }`;
+              tileBtn.setAttribute('aria-label', COLOR_LABELS[color]);
+              tileBtn.addEventListener('click', () => handleMarketTap('factory', fIdx, color, tiles));
+              coaster.appendChild(tileBtn);
+            });
+          }
+          fGrid.appendChild(coaster);
+        });
+
+        // Center Tray (grouped by color with count badge for effortless mobile tapping)
+        const centerEl = document.getElementById('center-tray');
+        centerEl.innerHTML = '';
+        if (s.centerHasFirst) {
+          const firstToken = document.createElement('span');
+          firstToken.className = 'tile-base size-market tile-first text-[11px]';
+          firstToken.textContent = '1º';
+          firstToken.title = 'Marcador de 1º Jogador (-1 pt no Piso)';
+          centerEl.appendChild(firstToken);
+        }
+
+        const counts = {};
+        s.center.forEach((c) => { counts[c] = (counts[c] || 0) + 1; });
+        const presentColors = COLORS.filter((c) => counts[c] > 0);
+
+        if (presentColors.length === 0 && !s.centerHasFirst) {
+          centerEl.innerHTML = '<span class="text-[11px] text-sky-200/50 italic">Centro vazio</span>';
+        } else {
+          presentColors.forEach((color) => {
+            const count = counts[color];
+            const isSel = App.selected && App.selected.sourceType === 'center' && App.selected.color === color;
+            const isOtherSel = App.selected && !isSel;
+            const groupBtn = document.createElement('button');
+            groupBtn.type = 'button';
+            groupBtn.className = `relative flex items-center gap-1 px-1.5 py-1 rounded-lg bg-white/10 border transition ${
+              isSel ? 'border-amber-300 ring-2 ring-amber-300/70 scale-105 bg-white/20' : 'border-white/15'
+            } ${isOtherSel ? 'opacity-50' : ''}`;
+            groupBtn.innerHTML = `
+              <span class="tile-base size-market tile-${color}"></span>
+              <span class="text-xs font-extrabold text-white pr-0.5">×${count}</span>
+            `;
+            groupBtn.addEventListener('click', () => handleMarketTap('center', -1, color, s.center));
+            centerEl.appendChild(groupBtn);
+          });
+        }
+
+        // Selection Hint Bar
+        const selText = document.getElementById('selection-text');
+        const cancelBtn = document.getElementById('btn-cancel-selection');
+        if (s.phase === 'wall_tiling') {
+          selText.textContent = 'Revestindo o Muro e calculando pontos da rodada...';
+          cancelBtn.classList.add('hidden');
+        } else if (!isMyTurn) {
+          selText.textContent = s.lastActionText || `Aguardando ${activePlayer?.name || 'jogador'}...`;
+          cancelBtn.classList.add('hidden');
+        } else if (App.selected) {
+          const extraFirst = App.selected.sourceType === 'center' && s.centerHasFirst ? ' + 1º' : '';
+          selText.textContent = `Selecionado: ${App.selected.count}× ${COLOR_LABELS[App.selected.color]}${extraFirst} — toque na linha destino`;
+          cancelBtn.classList.remove('hidden');
+        } else {
+          selText.textContent = 'Sua vez! Toque em uma cor nas Fábricas ou no Centro.';
+          cancelBtn.classList.add('hidden');
+        }
+
+        // My Player Board
+        document.getElementById('my-avatar').textContent = me.avatar;
+        document.getElementById('my-name').textContent = me.name;
+        document.getElementById('my-score').textContent = me.score;
+        const meIdx = s.players.findIndex((p) => p.id === me.id);
+        const myFirstBadge = document.getElementById('my-first-badge');
+        myFirstBadge.classList.toggle('hidden', !(s.nextFirstPlayerIndex === meIdx && !s.centerHasFirst));
+        document.getElementById('my-phase-hint').classList.toggle('hidden', s.phase !== 'wall_tiling');
+
+        renderPatternLines(
+          document.getElementById('my-pattern-lines'),
+          me,
+          isMyTurn && App.selected ? App.selected : null,
+          true
+        );
+
+        renderWallGrid(
+          document.getElementById('my-wall'),
+          me,
+          prevWall,
+          s.phase === 'wall_tiling' ? (s.tilingEvents || []).filter((e) => e.playerId === me.id) : []
+        );
+
+        renderFloorLine(
+          document.getElementById('my-floor-line'),
+          me,
+          isMyTurn && App.selected ? App.selected : null,
+          true
+        );
+      }
+
+      function handleMarketTap(sourceType, factoryIndex, color, sourceTiles) {
+        const s = App.gameState;
+        if (!s || s.phase !== 'drafting') return;
+        const active = s.players[s.currentPlayerIndex];
+        if (!active || active.id !== App.myId) {
+          showToast('Aguarde a sua vez!', 'info');
+          SoundFX.error();
+          return;
+        }
+
+        // Toggle off if tapping same selection
+        if (
+          App.selected &&
+          App.selected.sourceType === sourceType &&
+          App.selected.factoryIndex === factoryIndex &&
+          App.selected.color === color
+        ) {
+          App.selected = null;
+          renderGame();
+          return;
+        }
+
+        const count = sourceTiles.filter((t) => t === color).length;
+        if (count === 0) return;
+
+        App.selected = { sourceType, factoryIndex, color, count };
+        SoundFX.tileSelect();
+        haptic(12);
+        renderGame();
+      }
+
+      function renderPatternLines(container, player, selection, interactive) {
+        container.innerHTML = '';
+        for (let r = 0; r < 5; r++) {
+          const capacity = r + 1;
+          const line = player.patternLines[r];
+          const legal = selection ? canPlaceColorInPatternLine(player, r, selection.color) : false;
+
+          const rowEl = document.createElement(interactive ? 'button' : 'div');
+          if (interactive) rowEl.type = 'button';
+
+          let cls = 'flex items-center justify-end gap-[3px] px-1 py-[1px] rounded-lg transition ';
+          if (interactive && selection) {
+            cls += legal ? 'row-legal' : 'row-illegal';
+          }
+          rowEl.className = cls;
+
+          const space = capacity - line.count;
+          const ghostCount = selection && legal ? Math.min(space, selection.count) : 0;
+
+          // Render right-aligned: empty slots left, filled tiles right
+          for (let slotIdx = 0; slotIdx < capacity; slotIdx++) {
+            const distFromRight = capacity - 1 - slotIdx;
+            const slot = document.createElement('span');
+            if (distFromRight < line.count) {
+              slot.className = `tile-base size-board tile-${line.color}`;
+            } else if (distFromRight < line.count + ghostCount) {
+              slot.className = `tile-base size-board tile-${selection.color} opacity-55 ring-1 ring-emerald-400`;
+            } else {
+              slot.className = 'size-board board-slot-empty inline-block';
+            }
+            rowEl.appendChild(slot);
+          }
+
+          if (interactive && selection && legal) {
+            rowEl.addEventListener('click', () => sendDraftMove(r));
+          }
+          container.appendChild(rowEl);
+        }
+      }
+
+      function renderWallGrid(container, player, prevWall, tilingEvents) {
+        container.innerHTML = '';
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 5; c++) {
+            const color = WALL_PATTERN[r][c];
+            const filled = player.wall[r][c];
+            const justPlaced = filled && prevWall && !prevWall[r][c];
+            const ev = tilingEvents.find((e) => e.type === 'wall' && e.row === r && e.col === c);
+
+            const cell = document.createElement('div');
+            cell.className = 'relative size-board';
+
+            const tile = document.createElement('span');
+            tile.className = filled
+              ? `tile-base size-board tile-${color} ${justPlaced || ev ? 'tile-pop ring-2 ring-amber-300' : ''}`
+              : `size-board rounded-[5px] inline-block wall-guide-${color}`;
+            cell.appendChild(tile);
+
+            if (ev) {
+              const pop = document.createElement('span');
+              pop.className = 'score-popup px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] shadow-lg';
+              pop.textContent = `+${ev.pts}`;
+              cell.appendChild(pop);
+            }
+
+            container.appendChild(cell);
+          }
+        }
+      }
+
+      function renderFloorLine(container, player, selection, interactive) {
+        container.innerHTML = '';
+        const label = document.createElement('span');
+        label.className = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-600 pr-1 shrink-0';
+        label.textContent = 'Piso';
+        container.appendChild(label);
+
+        const slotsWrap = document.createElement('div');
+        slotsWrap.className = 'flex items-center gap-1 flex-1 justify-end';
+
+        for (let i = 0; i < 7; i++) {
+          const tile = player.floor[i];
+          const box = document.createElement('div');
+          box.className = 'relative flex flex-col items-center';
+
+          const slot = document.createElement('span');
+          if (tile === 'first') {
+            slot.className = 'tile-base size-board tile-first text-[10px]';
+            slot.textContent = '1º';
+          } else if (tile) {
+            slot.className = `tile-base size-board tile-${tile}`;
+          } else {
+            slot.className = 'size-board board-slot-empty flex items-center justify-center text-[10px] font-bold text-rose-700/80';
+            slot.textContent = FLOOR_PENALTIES[i];
+          }
+          box.appendChild(slot);
+          slotsWrap.appendChild(box);
+        }
+        container.appendChild(slotsWrap);
+
+        if (interactive && selection) {
+          container.classList.add('row-legal', 'cursor-pointer');
+          container.onclick = () => sendDraftMove('floor');
+        } else {
+          container.classList.remove('row-legal', 'cursor-pointer');
+          container.onclick = null;
+        }
+      }
+
+      function updateHudTimer() {
+        const timerEl = document.getElementById('hud-timer');
+        const s = App.gameState;
+        if (!s || s.phase !== 'drafting' || !s.turnDeadline) {
+          timerEl.classList.add('hidden');
+          return;
+        }
+        const rem = Math.max(0, Math.ceil((s.turnDeadline - Date.now()) / 1000));
+        timerEl.classList.remove('hidden');
+        timerEl.textContent = `${rem}s`;
+      }
+
+      function renderEndScreen() {
+        const s = App.gameState;
+        const ranked = s.players.slice().sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return b.completedRows - a.completedRows;
+        });
+
+        const winnerNames = s.players
+          .filter((p) => s.winners.includes(p.id))
+          .map((p) => `${p.avatar} ${p.name}`)
+          .join(' & ');
+
+        document.getElementById('end-winner-subtitle').textContent =
+          s.winners.length > 1
+            ? `Empate triunfal: ${winnerNames}!`
+            : `Vitória de ${winnerNames}!`;
+
+        const board = document.getElementById('end-scoreboard');
+        board.innerHTML = '';
+        ranked.forEach((p, idx) => {
+          const isWin = s.winners.includes(p.id);
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '🎨';
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 border ${
+            isWin ? 'ivory-card ring-2 ring-amber-300' : 'bg-slate-900/75 border-white/15 text-white'
+          }`;
+          const b = p.bonuses || { rows: 0, cols: 0, colors: 0, total: 0 };
+          const roundPts = p.score - b.total;
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl">${medal}</span>
+                <span class="text-xl">${p.avatar}</span>
+                <span class="font-extrabold text-sm sm:text-base truncate">${escapeHtml(p.name)}</span>
+              </div>
+              <span class="text-lg font-black ${isWin ? 'text-sky-900' : 'text-amber-300'}">${p.score} pts</span>
+            </div>
+            <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] ${isWin ? 'text-slate-700' : 'text-sky-200/80'}">
+              <span>Rodadas: <strong>${roundPts}</strong></span>
+              <span>Linhas (+2): <strong>+${b.rows}</strong></span>
+              <span>Colunas (+7): <strong>+${b.cols}</strong></span>
+              <span>Cores (+10): <strong>+${b.colors}</strong></span>
+            </div>
+          `;
+          board.appendChild(card);
+        });
+
+        document.getElementById('btn-play-again').classList.toggle('hidden', !App.isHost);
+        document.getElementById('end-client-wait').classList.toggle('hidden', App.isHost);
+        document.getElementById('btn-end-lobby').classList.toggle('hidden', !App.isHost);
+      }
+
+      function openOpponentModal(playerId) {
+        const opp = App.gameState?.players.find((p) => p.id === playerId);
+        if (!opp) return;
+        document.getElementById('opp-modal-avatar').textContent = opp.avatar;
+        document.getElementById('opp-modal-name').textContent = opp.name;
+        document.getElementById('opp-modal-score').textContent = `${opp.score} pontos`;
+        renderPatternLines(document.getElementById('opp-modal-lines'), opp, null, false);
+        renderWallGrid(document.getElementById('opp-modal-wall'), opp, null, []);
+        renderFloorLine(document.getElementById('opp-modal-floor'), opp, null, false);
+        document.getElementById('modal-opponent').classList.remove('hidden');
+      }
+
+      function spawnFloatingReaction(msg) {
+        SoundFX.reaction();
+        const layer = document.getElementById('reaction-layer');
+        const el = document.createElement('div');
+        const leftPct = 15 + Math.random() * 68;
+        el.className = 'reaction-bubble absolute bottom-20 flex flex-col items-center';
+        el.style.left = `${leftPct}%`;
+        el.innerHTML = `
+          <span class="text-4xl drop-shadow-lg">${msg.emoji}</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-950/85 border border-amber-400/40 text-[10px] font-bold text-amber-200 whitespace-nowrap">${escapeHtml(msg.name)}</span>
+        `;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2500);
+      }
+
+      function launchConfetti() {
+        const colors = ['#1565c0', '#eab308', '#c62828', '#00897b', '#f3cf7a'];
+        for (let i = 0; i < 36; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.animationDuration = `${2.2 + Math.random() * 2}s`;
+          piece.style.animationDelay = `${Math.random() * 0.5}s`;
+          document.body.appendChild(piece);
+          setTimeout(() => piece.remove(), 4600);
+        }
+      }
+
+      function copyToClipboard(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(okMsg, 'success'),
+            () => fallbackCopy(text, okMsg)
+          );
+        } else {
+          fallbackCopy(text, okMsg);
+        }
+      }
+
+      function fallbackCopy(text, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg, 'success');
+        } catch (_) {
+          showToast('Copie manualmente: ' + text, 'info');
+        }
+        ta.remove();
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      /* =========================================================================
+         7. INITIALIZATION & EVENT WIRING
+      ========================================================================= */
+      function initUI() {
+        SoundFX.init();
+        const prof = loadProfile();
+        const nameInput = document.getElementById('input-nickname');
+        if (prof.name) nameInput.value = prof.name;
+
+        const selectedAvatar = AVATARS.includes(prof.avatar) ? prof.avatar : AVATARS[0];
+        saveProfile({ avatar: selectedAvatar });
+
+        const avatarGrid = document.getElementById('avatar-grid');
+        AVATARS.forEach((av) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `touch-btn rounded-xl text-xl flex items-center justify-center border-2 transition ${
+            av === selectedAvatar
+              ? 'bg-sky-800/15 border-sky-700 scale-105'
+              : 'bg-white/60 border-transparent hover:border-amber-700/30'
+          }`;
+          btn.textContent = av;
+          btn.addEventListener('click', () => {
+            saveProfile({ avatar: av });
+            SoundFX.tileSelect();
+            Array.from(avatarGrid.children).forEach((c) => {
+              c.className = 'touch-btn rounded-xl text-xl flex items-center justify-center border-2 transition bg-white/60 border-transparent';
+            });
+            btn.className = 'touch-btn rounded-xl text-xl flex items-center justify-center border-2 transition bg-sky-800/15 border-sky-700 scale-105';
+          });
+          avatarGrid.appendChild(btn);
+        });
+
+        // Parse ?room=XXXX from URL
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        if (urlRoom.length === 4) {
+          document.getElementById('input-room-code').value = urlRoom;
+          document.getElementById('invite-room-label').textContent = urlRoom;
+          document.getElementById('invite-banner').classList.remove('hidden');
+        }
+
+        // Check reconnect session
+        const tabSess = getTabSession();
+        if (tabSess.roomCode) {
+          const recBanner = document.getElementById('reconnect-banner');
+          document.getElementById('reconnect-room-label').textContent = tabSess.roomCode;
+          recBanner.classList.remove('hidden');
+
+          document.getElementById('btn-resume-session').addEventListener('click', () => {
+            recBanner.classList.add('hidden');
+            if (tabSess.isHost) {
+              const backup = loadHostBackup(tabSess.roomCode);
+              if (backup) {
+                createRoomAsHost(backup);
+                return;
+              }
+            }
+            joinRoomAsClient(tabSess.roomCode);
+          });
+
+          document.getElementById('btn-clear-session').addEventListener('click', () => {
+            saveTabSession({ roomCode: '', isHost: false });
+            recBanner.classList.add('hidden');
+          });
+        }
+
+        // Home events
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+          SoundFX.tileSelect();
+          createRoomAsHost(null);
+        });
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+          SoundFX.tileSelect();
+          joinRoomAsClient(document.getElementById('input-room-code').value);
+        });
+        document.getElementById('input-room-code').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') joinRoomAsClient(e.target.value);
+        });
+
+        // Mute buttons
+        ['btn-mute-home', 'btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+          document.getElementById(id).addEventListener('click', () => SoundFX.toggleMute());
+        });
+
+        // Rules modal
+        ['btn-rules-home', 'btn-rules-game'].forEach((id) => {
+          document.getElementById(id).addEventListener('click', () => {
+            document.getElementById('modal-rules').classList.remove('hidden');
+          });
+        });
+        document.getElementById('btn-close-rules').addEventListener('click', () => {
+          document.getElementById('modal-rules').classList.add('hidden');
+        });
+        document.getElementById('btn-close-opp-modal').addEventListener('click', () => {
+          document.getElementById('modal-opponent').classList.add('hidden');
+        });
+
+        // Lobby events
+        document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+          closeNetwork();
+          saveTabSession({ roomCode: '', isHost: false });
+          App.gameState = null;
+          switchScreen('screen-home');
+        });
+
+        document.getElementById('btn-copy-link').addEventListener('click', () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', App.roomCode);
+          copyToClipboard(url.toString(), 'Link de convite copiado!');
+        });
+
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+          copyToClipboard(App.roomCode, `Código ${App.roomCode} copiado!`);
+        });
+
+        document.querySelectorAll('.timer-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!App.isHost || !App.gameState) return;
+            App.gameState.turnTimerSeconds = Number(btn.dataset.timer);
+            hostBroadcastState();
+          });
+        });
+
+        document.getElementById('btn-add-bot').addEventListener('click', hostAddBot);
+        document.getElementById('btn-start-game').addEventListener('click', hostStartMatch);
+
+        // Game events
+        document.getElementById('btn-cancel-selection').addEventListener('click', () => {
+          App.selected = null;
+          renderGame();
+        });
+        document.getElementById('btn-toggle-reactions').addEventListener('click', () => {
+          document.getElementById('reaction-bar').classList.toggle('hidden');
+        });
+        document.querySelectorAll('.react-btn').forEach((btn) => {
+          btn.addEventListener('click', () => sendReaction(btn.dataset.emoji));
+        });
+
+        // End screen events
+        document.getElementById('btn-play-again').addEventListener('click', hostStartMatch);
+        document.getElementById('btn-end-lobby').addEventListener('click', hostReturnToLobby);
+
+        // HUD timer refresh
+        setInterval(() => {
+          if (App.gameState?.phase === 'drafting' && App.gameState.turnDeadline) {
+            updateHudTimer();
+          }
+        }, 500);
+
+        // Mobile screen wake-up auto-reconnect
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && App.roomCode && !App.isHost) {
+            if (!App.hostConn || !App.hostConn.open) {
+              setNetPill(true);
+              scheduleClientReconnect();
+            }
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', initUI);
+    })();
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

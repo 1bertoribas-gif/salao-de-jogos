@@ -1,11 +1,11 @@
 /**
- * Catálogo do Portal de Jogos.
+ * Catálogo do Portal de Jogos (Fonte Única da Verdade).
  *
- * COMO ADICIONAR UM NOVO JOGO NO FUTURO:
- * 1. Copie a pasta do jogo para ./jogos/<slug-do-jogo>/index.html
- *    (opcional: inclua <script src="../../portal-back.js" defer></script> antes de </body>).
- * 2. Adicione um novo objeto ao array window.GAMES_CATALOG abaixo.
- * 3. Opcionalmente adicione uma ilustração SVG em GAME_ART_MAP usando o mesmo slug.
+ * COMO ADICIONAR OU ATUALIZAR UM JOGO:
+ * 1. Coloque a pasta do jogo em ./jogos/<slug-do-jogo>/index.html
+ *    (ou informe a URL em `sourceUrl` se estiver hospedado fora).
+ * 2. Adicione/edite o objeto correspondente em window.GAMES_CATALOG abaixo.
+ * 3. Dê duplo clique em `publicar.bat` para publicar tudo no GitHub + Vercel.
  */
 window.GAMES_CATALOG = [
   {
@@ -26,6 +26,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0d1118',
     featuredOrder: 1,
     path: './jogos/7-wonders-duel/index.html',
+    sourceUrl: 'https://7wondersduel.vercel.app/',
     description:
       'Construa maravilhas, domine a ciência ou avance no poderio militar neste duelo clássico de cartas em três eras.',
     highlights: [
@@ -52,6 +53,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0b192c',
     featuredOrder: 2,
     path: './jogos/azul-multiplayer/index.html',
+    sourceUrl: 'https://azulonline.netlify.app/',
     description:
       'Selecione azulejos das fábricas com precisão e decore as paredes do Palácio de Évora sem desperdiçar peças.',
     highlights: [
@@ -78,6 +80,7 @@ window.GAMES_CATALOG = [
     bgTint: '#1c1008',
     featuredOrder: 3,
     path: './jogos/bang-web/index.html',
+    sourceUrl: 'https://bang-bice.vercel.app/',
     description:
       'Xerife, Foras-da-Lei e Renegado em tiroteios táticos no Velho Oeste com habilidades únicas e blefe constante.',
     highlights: [
@@ -104,6 +107,7 @@ window.GAMES_CATALOG = [
     bgTint: '#2a1b10',
     featuredOrder: 4,
     path: './jogos/castelos-borgonha/index.html',
+    sourceUrl: 'https://castlesofburgundy.netlify.app/',
     description:
       'Expanda seu principado medieval alocando dados para adquirir hexágonos de castelos, minas, navios e construções.',
     highlights: [
@@ -130,6 +134,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0f141c',
     featuredOrder: 5,
     path: './jogos/hive-multiplayer/index.html',
+    sourceUrl: 'https://hive-delta-teal.vercel.app/',
     description:
       'Estratégia pura sem tabuleiro: mova insetos com regras únicas pela colmeia para cercar a Abelha Rainha adversária.',
     highlights: [
@@ -156,6 +161,7 @@ window.GAMES_CATALOG = [
     bgTint: '#04131c',
     featuredOrder: 6,
     path: './jogos/kelp-tubarao-vs-polvo/index.html',
+    sourceUrl: 'https://kelp-orpin.vercel.app/',
     description:
       'Um jogo de gato e rato nas profundezas: o Tubarão caça com dados e bag-building enquanto o Polvo se camufla com deckbuilding.',
     highlights: [
@@ -182,6 +188,7 @@ window.GAMES_CATALOG = [
     bgTint: '#240b1c',
     featuredOrder: 7,
     path: './jogos/jaipur-online/index.html',
+    sourceUrl: 'https://jaipuronline.netlify.app/',
     description:
       'Dispute o título de Mercador Real comprando especiarias, trocando mercadorias no bazar e liderando sua caravana de camelos.',
     highlights: [
@@ -208,6 +215,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0f0c1d',
     featuredOrder: 8,
     path: './jogos/dixit-online/index.html',
+    sourceUrl: 'https://dixitonline.netlify.app/',
     description:
       'Crie pistas poéticas na medida certa e desvende qual carta ilustrada pertence ao narrador neste clássico de imaginação.',
     highlights: [
@@ -234,6 +242,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0c1629',
     featuredOrder: 9,
     path: './jogos/citadels/index.html',
+    sourceUrl: 'https://1bertoribas-gif.github.io/citadels/',
     description:
       'Escolha personagens em segredo, use poderes de assassino, ladrão ou arquiteto e construa a cidade medieval mais próspera.',
     highlights: [
@@ -260,6 +269,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0d1f16',
     featuredOrder: 10,
     path: './jogos/truco/index.html',
+    sourceUrl: 'https://truco-raiz-online.vercel.app/',
     description:
       'Jogue Truco 1v1 ou em duplas 2v2: grite truco, controle a manilha e vença no blefe contra amigos ou Bots.',
     highlights: [
@@ -286,6 +296,7 @@ window.GAMES_CATALOG = [
     bgTint: '#12100e',
     featuredOrder: 11,
     path: './jogos/brass/index.html',
+    sourceUrl: 'https://brass-kappa.vercel.app/',
     description:
       'Construa canais, ferrovias, minas de carvão, fundições e cervejarias em Birmingham nas eras dos Canais e Ferrovias.',
     highlights: [
@@ -310,6 +321,7 @@ window.GAMES_CATALOG = [
     bgTint: '#0b0d13',
     featuredOrder: 12,
     path: './jogos/noir/index.html',
+    sourceUrl: 'https://noir-navy-nu.vercel.app/',
     description:
       'Dispute o controle da cidade em um duelo tenso de cartas, blefes e alianças arriscadas no submundo noir.',
     highlights: [

@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DIXIT — Fábula Onírica Multiplayer</title>
+
+  <!-- Fontes elegantes: Cinzel para títulos oníricos e Inter para legibilidade mobile -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PeerJS via CDN para WebRTC P2P sem backend -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Cinzel', 'serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            night: {
+              950: '#0b0817',
+              900: '#0f0c1d',
+              800: '#17112b',
+              700: '#1e1636',
+              600: '#2b204d',
+            },
+            gold: {
+              300: '#fde28a',
+              400: '#f5c451',
+              500: '#e0a92b',
+              600: '#b88318',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ============================================================
+       ESTILOS BASE MOBILE-FIRST & POLIMENTO (GAME FEEL)
+       ============================================================ */
+    :root {
+      --bg-deep: #0f0c1d;
+      --bg-mid: #1e1636;
+      --gold: #f5c451;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #241945 0%, #150f29 50%, #0b0817 100%);
+      color: #f4f1ff;
+      font-family: 'Inter', sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Permitir seleção apenas em inputs de texto */
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Fundo estrelado sutil */
+    .starfield {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, rgba(255,244,214,0.7) 50%, transparent 100%),
+        radial-gradient(1px 1px at 28% 72%, rgba(255,255,255,0.5) 50%, transparent 100%),
+        radial-gradient(2px 2px at 45% 24%, rgba(245,196,81,0.55) 50%, transparent 100%),
+        radial-gradient(1px 1px at 67% 14%, rgba(255,255,255,0.6) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 84% 38%, rgba(255,244,214,0.65) 50%, transparent 100%),
+        radial-gradient(1px 1px at 78% 82%, rgba(255,255,255,0.45) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 18% 88%, rgba(245,196,81,0.45) 50%, transparent 100%),
+        radial-gradient(1px 1px at 92% 64%, rgba(255,255,255,0.55) 50%, transparent 100%);
+      opacity: 0.85;
+    }
+
+    /* Glassmorphism onírico */
+    .glass {
+      background: rgba(25, 18, 48, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(245, 196, 81, 0.18);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .glass-strong {
+      background: rgba(18, 13, 36, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(245, 196, 81, 0.28);
+    }
+
+    /* Botão dourado principal */
+    .btn-gold {
+      background: linear-gradient(135deg, #f7cf68 0%, #e0a326 100%);
+      color: #160f29;
+      font-weight: 700;
+      box-shadow: 0 4px 18px rgba(245, 196, 81, 0.3);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-gold:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .btn-gold:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
+    }
+
+    /* Cartas Dixit (proporção clássica 2:3) */
+    .dixit-card {
+      aspect-ratio: 2 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      background: #140f26;
+      border: 2px solid rgba(245, 196, 81, 0.25);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+    .dixit-card:active {
+      transform: scale(0.96);
+    }
+    .dixit-card.selected {
+      border-color: #f5c451;
+      box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.45), 0 12px 28px rgba(245, 196, 81, 0.25);
+      transform: translateY(-4px);
+    }
+    .dixit-card.narrator-reveal {
+      border: 3px solid #f5c451;
+      box-shadow: 0 0 24px rgba(245, 196, 81, 0.65);
+    }
+    .dixit-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Scrollbar discreta para áreas internas */
+    .scroll-smooth-area {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(245, 196, 81, 0.3) transparent;
+    }
+    .scroll-x-area {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-x-area::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Animação de reação flutuante */
+    @keyframes floatUpReaction {
+      0% {
+        transform: translateY(0) scale(0.6);
+        opacity: 0;
+      }
+      15% {
+        transform: translateY(-20px) scale(1.15);
+        opacity: 1;
+      }
+      80% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-190px) scale(1);
+        opacity: 0;
+      }
+    }
+    .floating-reaction {
+      position: fixed;
+      bottom: 84px;
+      pointer-events: none;
+      z-index: 60;
+      animation: floatUpReaction 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Animação de entrada suave */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeSlideIn 0.28s ease-out forwards;
+    }
+
+    /* Pulso suave para indicar vez do jogador */
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 196, 81, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 196, 81, 0); }
+    }
+    .pulse-turn {
+      animation: goldPulse 2s infinite;
+    }
+  </style>
+</head>
+<body class="relative flex flex-col">
+
+  <!-- Camada de estrelas no fundo -->
+  <div class="starfield"></div>
+
+  <!-- Container Principal (100dvh, sem rolagem global) -->
+  <div id="app" class="relative z-10 w-full h-[100dvh] max-w-xl mx-auto flex flex-col overflow-hidden">
+    <!-- Conteúdo renderizado dinamicamente pelo JS -->
+  </div>
+
+  <!-- Container de Reações Flutuantes -->
+  <div id="reactions-layer" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+  <!-- Container de Toasts (Notificações sem alert()) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <!-- Modal de Zoom da Carta -->
+  <div id="card-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="w-full max-w-sm flex flex-col items-center gap-3 animate-in">
+      <div class="w-full flex justify-between items-center px-1">
+        <span id="modal-card-label" class="text-sm font-semibold text-gold-300 tracking-wide uppercase"></span>
+        <button id="modal-close-btn" class="w-11 h-11 rounded-full glass flex items-center justify-center text-white text-xl active:scale-95" aria-label="Fechar">✕</button>
+      </div>
+      <div id="modal-card-art" class="w-[78%] max-w-[290px] dixit-card border-gold-400/60 shadow-2xl"></div>
+      <div id="modal-card-meta" class="w-full text-center text-sm text-indigo-100/90"></div>
+      <div id="modal-card-actions" class="w-full flex gap-2 mt-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Placar -->
+  <div id="score-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm glass-strong rounded-2xl p-5 flex flex-col max-h-[82dvh] animate-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-display text-lg text-gold-400 font-bold">🏆 Placar da Partida</h3>
+        <button onclick="closeScoreModal()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white">✕</button>
+      </div>
+      <div id="score-modal-body" class="scroll-smooth-area flex-1 space-y-2 pr-1"></div>
+      <div id="score-modal-footer" class="mt-4 pt-3 border-t border-white/10 text-xs text-indigo-200/75 text-center"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Regras Rápidas -->
+  <div id="rules-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm glass-strong rounded-2xl p-5 flex flex-col max-h-[84dvh] animate-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-display text-lg text-gold-400 font-bold">📖 Regras do Dixit</h3>
+        <button onclick="closeRulesModal()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white">✕</button>
+      </div>
+      <div class="scroll-smooth-area flex-1 text-sm text-indigo-100/90 space-y-3 pr-1 leading-relaxed">
+        <p><strong class="text-gold-300">1. O Narrador:</strong> Escolhe 1 carta da mão e cria uma pista (palavra, frase ou expressão) que combine com ela — nem óbvia demais, nem impossível.</p>
+        <p><strong class="text-gold-300">2. Escolha Secreta:</strong> Os outros jogadores escolhem da própria mão a carta que melhor combina com a pista. <em>(Em 3 jogadores, cada um envia 2 cartas!)</em></p>
+        <p><strong class="text-gold-300">3. Votação:</strong> Todas as cartas são embaralhadas na mesa. Os não-narradores votam em qual acham ser a carta do Narrador. <strong>Não é permitido votar na própria carta.</strong></p>
+        <div class="bg-white/5 rounded-xl p-3 border border-gold-400/20 space-y-1.5">
+          <p class="font-semibold text-gold-300">✨ Pontuação Oficial:</p>
+          <p>• <strong>Todos acertaram</strong> ou <strong>ninguém acertou</strong>: Narrador ganha <strong>0</strong>; todos os outros ganham <strong>+2</strong>.</p>
+          <p>• <strong>Alguns acertaram</strong>: Narrador ganha <strong>+3</strong>; quem acertou ganha <strong>+3</strong>.</p>
+          <p>• <strong>Bônus de Isca</strong>: Cada não-narrador ganha <strong>+1</strong> por cada voto recebido em sua(s) carta(s).</p>
+        </div>
+        <p><strong class="text-gold-300">4. Vitória:</strong> Vence quem atingir a pontuação alvo primeiro (ou tiver mais pontos quando o baralho acabar).</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. CONSTANTES, AVATARES E UTILITÁRIOS
+       ============================================================================ */
+    const ROOM_PREFIX = 'dixit-br-';
+    const STORAGE_KEY = 'dixit_fabula_session_v1';
+    const AVATARS = ['🌙', '🦉', '🦊', '🦋', '🔮', '🌟', '🐉', '🎭', '🍄', '🦚', '🧜', '🎩'];
+    const REACTIONS = ['✨', '🤔', '😂', '😱', '👏', '🔥'];
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function generatePlayerId() {
+      return 'p_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function vibrate(pattern) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-night-800/95 border-gold-400/40 text-indigo-50',
+        success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-400/50 text-rose-100',
+      };
+      el.className = `px-4 py-3 rounded-xl border text-sm font-medium shadow-xl text-center animate-in ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 320);
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text) {
+      // Usa execCommand('copy') para máxima compatibilidade em iframes e browsers mobile
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) return true;
+      } catch (_) {}
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    /* ============================================================================
+       2. MOTOR DE ÁUDIO SINTETIZADO (WEB AUDIO API - SEM ARQUIVOS EXTERNOS)
+       ============================================================================ */
+    const SoundEngine = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      },
+
+      playTone(freq, duration = 0.25, type = 'sine', gainVal = 0.12, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (_) {}
+      },
+
+      playCard() {
+        this.playTone(392, 0.14, 'triangle', 0.1, 0);
+        this.playTone(523.25, 0.18, 'sine', 0.09, 0.05);
+      },
+
+      playVote() {
+        this.playTone(587.33, 0.16, 'sine', 0.11, 0);
+        this.playTone(783.99, 0.22, 'sine', 0.09, 0.07);
+      },
+
+      playTurn() {
+        this.playTone(440, 0.28, 'sine', 0.1, 0);
+        this.playTone(554.37, 0.28, 'sine', 0.09, 0.09);
+        this.playTone(659.25, 0.35, 'triangle', 0.08, 0.18);
+      },
+
+      playReveal() {
+        const notes = [392, 493.88, 587.33, 783.99];
+        notes.forEach((n, idx) => this.playTone(n, 0.32, 'sine', 0.1, idx * 0.08));
+      },
+
+      playWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => this.playTone(n, 0.45, 'triangle', 0.12, idx * 0.11));
+      },
+
+      playReaction() {
+        this.playTone(698.46, 0.1, 'sine', 0.06, 0);
+      }
+    };
+
+    /* ============================================================================
+       3. GERADOR PROCEDURAL DE 54 CARTAS ILUSTRADAS EM SVG (ARTE SURREALISTA)
+       ============================================================================ */
+    const CARD_PALETTES = [
+      ['#0d0a24', '#2c1b5a', '#7b3e8c', '#f5c451', '#ff8fb1'], // 0: Crepúsculo Dourado
+      ['#071426', '#10375c', '#2a6f97', '#ffd166', '#8ecae6'], // 1: Oceano Estelar
+      ['#1a0b1c', '#4a154b', '#9e2a5b', '#ffb703', '#fb8500'], // 2: Nebulosa Carmesim
+      ['#091c1a', '#134e4a', '#2d7a72', '#f4d35e', '#99f6e4'], // 3: Floresta Esmeralda
+      ['#160e24', '#3b2463', '#6d4c9c', '#f9c74f', '#c77dff'], // 4: Sonho Violeta
+      ['#1f1209', '#5c2c16', '#b55424', '#ffd166', '#ff9f1c'], // 5: Deserto Âmbar
+      ['#0b132b', '#1c2541', '#3a506b', '#5bc0be', '#f5c451'], // 6: Abismo Lunar
+      ['#1d1128', '#512b58', '#fe5f55', '#ffd166', '#f7ede2'], // 7: Aurora Coral
+      ['#0f172a', '#312e81', '#6366f1', '#fde047', '#a5b4fc'], // 8: Índigo Celestial
+      ['#141e18', '#264653', '#2a9d8f', '#e9c46a', '#f4a261'], // 9: Jardim Místico
+      ['#1b0f1e', '#4f1d4f', '#b5179e', '#4cc9f0', '#f72585'], // 10: Prisma Onírico
+      ['#12121a', '#2b2d42', '#6c757d', '#edf2f4', '#f5c451'], // 11: Prata & Ouro
+      ['#1c0d14', '#591c27', '#a63446', '#f4d35e', '#f7a072'], // 12: Veludo Rubi
+      ['#081c24', '#0f4c5c', '#3c6e71', '#e36414', '#fb8b24'], // 13: Farol Noturno
+      ['#130f26', '#2e1f5e', '#5e439c', '#72efdd', '#f5c451'], // 14: Éter Turquesa
+      ['#1f1a17', '#4a3f35', '#8c6d46', '#f5c451', '#f2e8cf'], // 15: Relíquia Antiga
+      ['#0d1b2a', '#1b263b', '#415a77', '#e0e1dd', '#ffbe0b'], // 16: Inverno Astral
+      ['#1a0f2e', '#4c1d95', '#8b5cf6', '#f472b6', '#fde68a'], // 17: Galáxia Rosa
+    ];
+
+    // 18 arquétipos artísticos × 3 variações distintas = 54 cartas únicas
+    const ARCHETYPES = [
+      'floating_island',
+      'paper_boat',
+      'cloud_lighthouse',
+      'melting_clock',
+      'desert_door',
+      'cosmic_hourglass',
+      'submerged_library',
+      'mechanical_owl',
+      'stairway_moon',
+      'planet_balloon',
+      'flying_whale',
+      'mirror_lake',
+      'crystal_castle',
+      'golden_key',
+      'abyss_bridge',
+      'solar_eclipse',
+      'open_cage',
+      'star_umbrella'
+    ];
+
+    const svgCache = new Map();
+
+    function getCardSVG(cardId) {
+      if (svgCache.has(cardId)) return svgCache.get(cardId);
+
+      const archIndex = cardId % 18;
+      const variant = Math.floor(cardId / 18); // 0, 1 ou 2
+      const pal = CARD_PALETTES[(cardId * 5 + variant * 3) % CARD_PALETTES.length];
+      const [c0, c1, c2, acc1, acc2] = pal;
+      const uid = `c${cardId}`;
+
+      // Gerador determinístico de estrelas para esta carta
+      let stars = '';
+      let seed = (cardId + 1) * 9301 + 49297;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 24; i++) {
+        const sx = (rand() * 184 + 8).toFixed(1);
+        const sy = (rand() * 190 + 8).toFixed(1);
+        const sr = (rand() * 1.4 + 0.4).toFixed(1);
+        const op = (rand() * 0.65 + 0.25).toFixed(2);
+        stars += `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="#fff8e7" opacity="${op}"/>`;
+      }
+
+      // Elemento celestial de fundo variado por variante
+      let skyElement = '';
+      if (variant === 0) {
+        skyElement = `
+          <circle cx="152" cy="54" r="24" fill="${acc1}" opacity="0.18"/>
+          <circle cx="152" cy="54" r="15" fill="${acc1}" opacity="0.9"/>
+          <circle cx="159" cy="49" r="13" fill="${c1}"/>
+        `;
+      } else if (variant === 1) {
+        skyElement = `
+          <circle cx="52" cy="58" r="28" fill="${acc2}" opacity="0.16"/>
+          <circle cx="52" cy="58" r="16" fill="${acc2}" opacity="0.88"/>
+          <ellipse cx="52" cy="58" rx="34" ry="8" fill="none" stroke="${acc1}" stroke-width="1.6" opacity="0.7" transform="rotate(-18 52 58)"/>
+        `;
+      } else {
+        skyElement = `
+          <circle cx="100" cy="56" r="28" fill="url(#glow_${uid})" opacity="0.85"/>
+          <path d="M25,42 L55,28 L88,46 L132,24 L172,40" fill="none" stroke="${acc1}" stroke-width="0.9" stroke-dasharray="2,3" opacity="0.6"/>
+          <circle cx="55" cy="28" r="2.2" fill="${acc1}"/><circle cx="132" cy="24" r="2.2" fill="${acc1}"/>
+        `;
+      }
+
+      // Arte central por arquétipo
+      const arch = ARCHETYPES[archIndex];
+      let art = '';
+
+      switch (arch) {
+        case 'floating_island':
+          art = `
+            <path d="M38,162 Q100,145 162,162 L132,218 Q100,235 68,218 Z" fill="${c1}" stroke="${acc1}" stroke-width="1.2"/>
+            <path d="M46,164 Q100,152 154,164 Q128,184 100,180 Q72,184 46,164 Z" fill="${c2}"/>
+            <path d="M98,160 L98,108 M98,132 L78,114 M98,124 L120,108" stroke="${acc1}" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="100" cy="96" r="28" fill="${acc2}" opacity="0.25"/>
+            <circle cx="84" cy="106" r="16" fill="${acc2}" opacity="0.55"/>
+            <circle cx="116" cy="102" r="18" fill="${acc1}" opacity="0.65"/>
+            <circle cx="100" cy="88" r="15" fill="#fff6d6" opacity="0.7"/>
+            <path d="M126,174 Q132,215 128,275" stroke="${acc2}" stroke-width="2.5" stroke-dasharray="5,4" opacity="0.6"/>
+          `;
+          break;
+        case 'paper_boat':
+          art = `
+            <path d="M0,210 Q50,192 100,210 T200,210 L200,300 L0,300 Z" fill="${c0}" opacity="0.9"/>
+            <path d="M0,228 Q50,212 100,228 T200,228" fill="none" stroke="${acc2}" stroke-width="1.5" opacity="0.65"/>
+            <path d="M0,252 Q50,238 100,252 T200,252" fill="none" stroke="${acc1}" stroke-width="1.2" opacity="0.45"/>
+            <g transform="translate(0, ${variant * 6 - 6})">
+              <polygon points="44,196 156,196 134,222 66,222" fill="#f8f5ff" opacity="0.95"/>
+              <polygon points="100,118 144,196 100,196" fill="${acc1}" opacity="0.92"/>
+              <polygon points="100,126 60,196 100,196" fill="#e6e0ff" opacity="0.88"/>
+              <circle cx="100" cy="108" r="7" fill="${acc2}" opacity="0.9"/>
+            </g>
+          `;
+          break;
+        case 'cloud_lighthouse':
+          art = `
+            <ellipse cx="48" cy="236" rx="46" ry="22" fill="${c2}" opacity="0.8"/>
+            <ellipse cx="152" cy="242" rx="48" ry="24" fill="${c2}" opacity="0.85"/>
+            <ellipse cx="100" cy="248" rx="64" ry="26" fill="#f3ecff" opacity="0.2"/>
+            <polygon points="88,236 112,236 106,112 94,112" fill="#f4f0ff"/>
+            <rect x="92" y="138" width="16" height="14" fill="${c2}"/>
+            <rect x="90" y="176" width="20" height="16" fill="${c2}"/>
+            <polygon points="90,112 110,112 100,92" fill="${acc1}"/>
+            <polygon points="104,104 200,66 200,136" fill="${acc1}" opacity="0.26"/>
+            <polygon points="96,104 0,76 0,126" fill="${acc2}" opacity="0.18"/>
+            <circle cx="100" cy="104" r="6" fill="#fff9db"/>
+          `;
+          break;
+        case 'melting_clock':
+          art = `
+            <path d="M0,224 Q100,198 200,226 L200,300 L0,300 Z" fill="${c0}" opacity="0.88"/>
+            <path d="M22,158 Q100,148 178,162" stroke="${acc2}" stroke-width="5" stroke-linecap="round" fill="none"/>
+            <path d="M62,155 C58,195 66,245 86,248 C108,252 126,220 132,188 C136,166 132,156 122,154 Z" fill="#f5f0ff" stroke="${acc1}" stroke-width="3"/>
+            <circle cx="96" cy="196" r="24" fill="${c1}" opacity="0.15"/>
+            <line x1="96" y1="196" x2="96" y2="176" stroke="${c0}" stroke-width="3" stroke-linecap="round"/>
+            <line x1="96" y1="196" x2="112" y2="206" stroke="${c2}" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="96" cy="196" r="3.5" fill="${acc1}"/>
+          `;
+          break;
+        case 'desert_door':
+          art = `
+            <path d="M0,230 Q65,204 130,224 T200,218 L200,300 L0,300 Z" fill="${c1}"/>
+            <path d="M0,255 Q95,235 200,258 L200,300 L0,300 Z" fill="${c0}"/>
+            <rect x="66" y="106" width="68" height="122" rx="34" fill="${acc1}" opacity="0.22"/>
+            <path d="M72,226 L72,140 A28,28 0 0,1 128,140 L128,226 Z" fill="url(#glow_${uid})" stroke="${acc1}" stroke-width="3"/>
+            <path d="M76,226 L94,142 L110,226 Z" fill="#fff8e0" opacity="0.35"/>
+            <circle cx="116" cy="176" r="3" fill="${c0}"/>
+            <path d="M72,226 L44,290 L156,290 L128,226 Z" fill="${acc1}" opacity="0.14"/>
+          `;
+          break;
+        case 'cosmic_hourglass':
+          art = `
+            <rect x="58" y="84" width="84" height="8" rx="4" fill="${acc1}"/>
+            <rect x="58" y="232" width="84" height="8" rx="4" fill="${acc1}"/>
+            <path d="M68,92 C68,142 94,154 94,162 C94,170 68,182 68,232 L132,232 C132,182 106,170 106,162 C106,154 132,142 132,92 Z" fill="rgba(255,255,255,0.1)" stroke="${acc2}" stroke-width="2.5"/>
+            <path d="M78,116 Q100,126 122,116 L100,156 Z" fill="${acc1}" opacity="0.82"/>
+            <path d="M74,230 Q100,192 126,230 Z" fill="${acc2}" opacity="0.85"/>
+            <line x1="100" y1="158" x2="100" y2="210" stroke="#fff6d6" stroke-width="2" stroke-dasharray="3,3"/>
+            <circle cx="100" cy="134" r="5" fill="#fff"/>
+          `;
+          break;
+        case 'submerged_library':
+          art = `
+            <path d="M0,115 Q50,104 100,115 T200,115 L200,300 L0,300 Z" fill="${c1}" opacity="0.55"/>
+            <rect x="44" y="138" width="112" height="126" rx="6" fill="none" stroke="${acc1}" stroke-width="2.5" opacity="0.8"/>
+            <line x1="44" y1="178" x2="156" y2="178" stroke="${acc1}" stroke-width="2"/>
+            <line x1="44" y1="218" x2="156" y2="218" stroke="${acc1}" stroke-width="2"/>
+            <rect x="54" y="148" width="12" height="28" fill="${acc2}" rx="2"/>
+            <rect x="70" y="144" width="14" height="32" fill="${acc1}" rx="2"/>
+            <rect x="92" y="152" width="12" height="24" fill="#fff" opacity="0.7" rx="2"/>
+            <rect x="116" y="146" width="16" height="30" fill="${c2}" rx="2"/>
+            <rect x="60" y="188" width="16" height="28" fill="${acc1}" rx="2"/>
+            <rect x="84" y="186" width="12" height="30" fill="${acc2}" rx="2"/>
+            <rect x="112" y="190" width="20" height="26" fill="#fff" opacity="0.6" rx="2"/>
+            <circle cx="80" cy="100" r="5" fill="#fff" opacity="0.45"/>
+            <circle cx="122" cy="84" r="7" fill="#fff" opacity="0.35"/>
+            <circle cx="110" cy="128" r="4" fill="#fff" opacity="0.5"/>
+          `;
+          break;
+        case 'mechanical_owl':
+          art = `
+            <ellipse cx="100" cy="176" rx="46" ry="58" fill="${c2}" stroke="${acc1}" stroke-width="2.5"/>
+            <path d="M62,130 L78,110 L92,126 M138,130 L122,110 L108,126" fill="${acc1}"/>
+            <circle cx="82" cy="154" r="16" fill="${c0}" stroke="${acc1}" stroke-width="2.5"/>
+            <circle cx="118" cy="154" r="16" fill="${c0}" stroke="${acc1}" stroke-width="2.5"/>
+            <circle cx="82" cy="154" r="7" fill="${acc1}"/>
+            <circle cx="118" cy="154" r="7" fill="${acc2}"/>
+            <polygon points="100,164 93,178 107,178" fill="${acc1}"/>
+            <circle cx="100" cy="204" r="15" fill="none" stroke="${acc1}" stroke-width="2.5" stroke-dasharray="5,3"/>
+            <circle cx="100" cy="204" r="6" fill="${acc2}"/>
+          `;
+          break;
+        case 'stairway_moon':
+          art = `
+            <circle cx="100" cy="96" r="42" fill="${acc1}" opacity="0.22"/>
+            <circle cx="100" cy="96" r="28" fill="#fff4d2"/>
+            <path d="M52,274 L148,274 L142,256 L58,256 Z" fill="${c2}"/>
+            <path d="M62,250 L138,250 L133,234 L67,234 Z" fill="${c2}" opacity="0.92"/>
+            <path d="M70,228 L130,228 L126,214 L74,214 Z" fill="${acc2}" opacity="0.85"/>
+            <path d="M78,208 L122,208 L119,195 L81,195 Z" fill="${acc2}" opacity="0.9"/>
+            <path d="M84,189 L116,189 L114,177 L86,177 Z" fill="${acc1}" opacity="0.88"/>
+            <path d="M90,171 L110,171 L108,161 L92,161 Z" fill="${acc1}"/>
+            <path d="M94,155 L106,155 L105,146 L95,146 Z" fill="#fff"/>
+          `;
+          break;
+        case 'planet_balloon':
+          art = `
+            <circle cx="100" cy="128" r="46" fill="url(#glow_${uid})" stroke="${acc1}" stroke-width="2"/>
+            <ellipse cx="100" cy="128" rx="70" ry="15" fill="none" stroke="${acc2}" stroke-width="3" transform="rotate(-16 100 128)"/>
+            <line x1="84" y1="172" x2="90" y2="218" stroke="${acc1}" stroke-width="1.5"/>
+            <line x1="116" y1="172" x2="110" y2="218" stroke="${acc1}" stroke-width="1.5"/>
+            <rect x="86" y="218" width="28" height="22" rx="4" fill="${c0}" stroke="${acc1}" stroke-width="2"/>
+            <circle cx="100" cy="229" r="3" fill="${acc2}"/>
+          `;
+          break;
+        case 'flying_whale':
+          art = `
+            <path d="M28,162 C44,116 116,112 152,148 C166,162 178,154 188,136 C186,162 174,176 156,178 C132,198 60,202 28,162 Z" fill="${c2}" stroke="${acc2}" stroke-width="2"/>
+            <path d="M36,168 Q90,186 144,172" fill="none" stroke="${acc1}" stroke-width="2" opacity="0.8"/>
+            <circle cx="60" cy="152" r="3.5" fill="#fff"/>
+            <circle cx="88" cy="144" r="2" fill="${acc1}"/>
+            <circle cx="108" cy="150" r="2.5" fill="${acc1}"/>
+            <circle cx="128" cy="158" r="2" fill="${acc1}"/>
+            <ellipse cx="52" cy="236" rx="44" ry="16" fill="#fff" opacity="0.12"/>
+            <ellipse cx="144" cy="246" rx="50" ry="18" fill="#fff" opacity="0.1"/>
+          `;
+          break;
+        case 'mirror_lake':
+          art = `
+            <line x1="0" y1="168" x2="200" y2="168" stroke="${acc1}" stroke-width="1.8" opacity="0.8"/>
+            <polygon points="34,168 84,96 134,168" fill="${c2}" opacity="0.9"/>
+            <polygon points="94,168 142,110 184,168" fill="${c1}" stroke="${acc2}" stroke-width="1"/>
+            <polygon points="34,168 84,240 134,168" fill="${acc2}" opacity="0.32"/>
+            <polygon points="94,168 142,226 184,168" fill="${acc1}" opacity="0.24"/>
+            <circle cx="100" cy="84" r="14" fill="${acc1}"/>
+            <circle cx="100" cy="252" r="14" fill="${acc1}" opacity="0.35"/>
+          `;
+          break;
+        case 'crystal_castle':
+          art = `
+            <polygon points="100,66 116,136 84,136" fill="${acc2}" opacity="0.85"/>
+            <polygon points="64,104 78,162 50,162" fill="${acc1}" opacity="0.75"/>
+            <polygon points="136,104 150,162 122,162" fill="${acc1}" opacity="0.75"/>
+            <rect x="64" y="136" width="72" height="84" fill="${c2}" stroke="${acc1}" stroke-width="1.8"/>
+            <path d="M88,220 L88,186 A12,12 0 0,1 112,186 L112,220 Z" fill="${acc1}" opacity="0.85"/>
+            <polygon points="48,220 152,220 124,264 76,264" fill="${c0}" stroke="${acc2}" stroke-width="1.5"/>
+          `;
+          break;
+        case 'golden_key':
+          art = `
+            <circle cx="100" cy="112" r="34" fill="none" stroke="${acc1}" stroke-width="7"/>
+            <circle cx="100" cy="112" r="18" fill="none" stroke="${acc2}" stroke-width="2.5" stroke-dasharray="4,3"/>
+            <rect x="95" y="146" width="10" height="98" rx="4" fill="${acc1}"/>
+            <rect x="105" y="202" width="22" height="9" rx="3" fill="${acc1}"/>
+            <rect x="105" y="222" width="16" height="9" rx="3" fill="${acc1}"/>
+            <circle cx="100" cy="112" r="7" fill="#fff7d6"/>
+          `;
+          break;
+        case 'abyss_bridge':
+          art = `
+            <path d="M0,188 Q100,136 200,188" fill="none" stroke="${acc1}" stroke-width="5"/>
+            <path d="M0,174 Q100,122 200,174" fill="none" stroke="${acc2}" stroke-width="2"/>
+            <path d="M24,180 L24,264 M64,166 L64,264 M100,160 L100,264 M136,166 L136,264 M176,180 L176,264" stroke="${acc1}" stroke-width="2.5" opacity="0.65"/>
+            <circle cx="100" cy="144" r="6" fill="#fff8d6"/>
+            <path d="M100,150 L96,164 L104,164 Z" fill="#fff8d6"/>
+          `;
+          break;
+        case 'solar_eclipse':
+          art = `
+            <circle cx="100" cy="146" r="54" fill="${acc1}" opacity="0.22"/>
+            <circle cx="100" cy="146" r="40" fill="${acc1}" opacity="0.92"/>
+            <circle cx="100" cy="146" r="35" fill="${c0}"/>
+            <path d="M100,82 L104,102 L96,102 Z M100,210 L104,190 L96,190 Z M36,146 L56,142 L56,150 Z M164,146 L144,142 L144,150 Z" fill="${acc2}"/>
+            <path d="M20,248 Q100,224 180,248" fill="none" stroke="${acc1}" stroke-width="2" opacity="0.6"/>
+          `;
+          break;
+        case 'open_cage':
+          art = `
+            <line x1="100" y1="24" x2="100" y2="96" stroke="${acc1}" stroke-width="2.5"/>
+            <path d="M62,222 L62,134 A38,38 0 0,1 138,134 L138,222 Z" fill="none" stroke="${acc1}" stroke-width="3"/>
+            <line x1="82" y1="102" x2="82" y2="222" stroke="${acc1}" stroke-width="1.6" opacity="0.7"/>
+            <line x1="118" y1="102" x2="118" y2="222" stroke="${acc1}" stroke-width="1.6" opacity="0.7"/>
+            <rect x="138" y="152" width="24" height="44" rx="2" fill="none" stroke="${acc2}" stroke-width="2"/>
+            <path d="M148,120 Q158,108 168,118 Q158,116 148,120 Z" fill="#fff7d6"/>
+            <path d="M126,86 Q138,74 150,84 Q138,82 126,86 Z" fill="${acc2}"/>
+            <path d="M158,76 Q168,66 178,74 Q168,72 158,76 Z" fill="${acc1}"/>
+          `;
+          break;
+        case 'star_umbrella':
+          art = `
+            <path d="M36,146 A64,54 0 0,1 164,146 Q142,136 122,146 Q100,136 78,146 Q58,136 36,146 Z" fill="${c2}" stroke="${acc1}" stroke-width="2.5"/>
+            <line x1="100" y1="90" x2="100" y2="224" stroke="${acc1}" stroke-width="3.5"/>
+            <path d="M100,224 A12,12 0 0,1 78,224" fill="none" stroke="${acc1}" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="62" cy="176" r="3" fill="${acc1}"/>
+            <circle cx="82" cy="196" r="2.5" fill="${acc2}"/>
+            <circle cx="122" cy="182" r="3.2" fill="#fff7d6"/>
+            <circle cx="142" cy="204" r="2.5" fill="${acc1}"/>
+            <circle cx="70" cy="236" r="2" fill="${acc2}"/>
+          `;
+          break;
+      }
+
+      const svg = `
+        <svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="bg_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="${c0}"/>
+              <stop offset="52%" stop-color="${c1}"/>
+              <stop offset="100%" stop-color="${c2}"/>
+            </linearGradient>
+            <radialGradient id="glow_${uid}" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="${acc1}" stop-opacity="0.95"/>
+              <stop offset="65%" stop-color="${acc2}" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="${c1}" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="200" height="300" fill="url(#bg_${uid})"/>
+          ${stars}
+          ${skyElement}
+          ${art}
+          <!-- Moldura arcana sutil -->
+          <rect x="8" y="8" width="184" height="284" rx="10" fill="none" stroke="${acc1}" stroke-width="1" opacity="0.32"/>
+        </svg>
+      `;
+
+      svgCache.set(cardId, svg);
+      return svg;
+    }
+
+    /* ============================================================================
+       4. ESTADO LOCAL, SESSÃO E REDE (PEERJS - HOST AUTORITATIVO)
+       ============================================================================ */
+    const appState = {
+      screen: 'HOME', // HOME | LOBBY | GAME | GAME_OVER
+      isHost: false,
+      roomCode: '',
+      myId: '',
+      myName: '',
+      myAvatar: AVATARS[0],
+      connectionStatus: 'idle', // idle | connecting | connected | reconnecting
+      gameState: null, // Estado sanitizado recebido do Host
+      // Estados locais de UI (não afetam regras do Host)
+      selectedHandCards: [],
+      clueDraft: '',
+      lastPhase: null,
+      lastNarratorId: null,
+    };
+
+    // Variáveis de rede
+    let peer = null;
+    let hostConn = null; // Para clientes
+    let clientConns = new Map(); // Para Host: playerId -> DataConnection
+    let reconnectTimer = null;
+
+    // Estado autoritativo exclusivo do Host
+    let hostGame = null;
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.myId = parsed.playerId || generatePlayerId();
+          appState.myName = parsed.name || '';
+          appState.myAvatar = parsed.avatar || AVATARS[0];
+          appState.roomCode = parsed.roomCode || '';
+          appState.isHost = !!parsed.isHost;
+        } else {
+          appState.myId = generatePlayerId();
+        }
+      } catch (_) {
+        appState.myId = generatePlayerId();
+      }
+    }
+
+    function saveSession() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          playerId: appState.myId,
+          name: appState.myName,
+          avatar: appState.myAvatar,
+          roomCode: appState.roomCode,
+          isHost: appState.isHost
+        }));
+      } catch (_) {}
+    }
+
+    function clearRoomFromSession() {
+      appState.roomCode = '';
+      appState.isHost = false;
+      saveSession();
+    }
+
+    /* ============================================================================
+       5. LÓGICA AUTORITATIVA DO HOST (REGRAS OFICIAIS DO DIXIT)
+       ============================================================================ */
+    function initHostGame(roomCode) {
+      hostGame = {
+        roomCode,
+        phase: 'LOBBY', // LOBBY | NARRATOR_TURN | PLAYERS_CHOOSE | VOTING | REVEAL | GAME_OVER
+        targetScore: 30,
+        round: 0,
+        deck: [],
+        players: [
+          {
+            id: appState.myId,
+            name: appState.myName,
+            avatar: appState.myAvatar,
+            isHost: true,
+            connected: true,
+            score: 0,
+            hand: [],
+            submittedCards: [],
+            vote: null,
+            lastDelta: 0
+          }
+        ],
+        narratorIndex: 0,
+        clue: '',
+        narratorCardId: null,
+        tableCards: [], // [{ cardId, ownerId, isNarrator }]
+        roundSummary: null,
+      };
+    }
+
+    function getCardsPerHand(numPlayers) {
+      return numPlayers === 3 ? 7 : 6;
+    }
+
+    function getCardsToSubmitPerPlayer(numPlayers) {
+      return numPlayers === 3 ? 2 : 1;
+    }
+
+    function buildStateForPlayer(playerId) {
+      if (!hostGame) return null;
+      const me = hostGame.players.find(p => p.id === playerId);
+      const narrator = hostGame.players[hostGame.narratorIndex] || null;
+      const isRevealOrEnd = hostGame.phase === 'REVEAL' || hostGame.phase === 'GAME_OVER';
+
+      // Sanitiza as cartas da mesa: NUNCA envia ownerId de terceiros antes da Revelação
+      const tableCards = hostGame.tableCards.map((tc, idx) => {
+        const base = {
+          index: idx,
+          cardId: tc.cardId,
+          isMine: tc.ownerId === playerId
+        };
+        if (isRevealOrEnd) {
+          const owner = hostGame.players.find(p => p.id === tc.ownerId);
+          const voters = hostGame.players
+            .filter(p => p.vote === tc.cardId)
+            .map(p => ({ id: p.id, name: p.name, avatar: p.avatar }));
+          return {
+            ...base,
+            ownerId: tc.ownerId,
+            ownerName: owner ? owner.name : '?',
+            ownerAvatar: owner ? owner.avatar : '❓',
+            isNarrator: tc.isNarrator,
+            voters
+          };
+        }
+        return base;
+      });
+
+      return {
+        roomCode: hostGame.roomCode,
+        phase: hostGame.phase,
+        targetScore: hostGame.targetScore,
+        round: hostGame.round,
+        deckRemaining: hostGame.deck.length,
+        narratorId: narrator ? narrator.id : null,
+        clue: hostGame.clue,
+        cardsPerSubmit: getCardsToSubmitPerPlayer(hostGame.players.length),
+        myHand: me ? [...me.hand] : [],
+        mySubmittedCount: me ? me.submittedCards.length : 0,
+        myVote: me ? me.vote : null,
+        tableCards,
+        roundSummary: isRevealOrEnd ? hostGame.roundSummary : null,
+        players: hostGame.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          isHost: p.isHost,
+          connected: p.connected,
+          score: p.score,
+          lastDelta: p.lastDelta,
+          hasSubmitted: p.id === (narrator && narrator.id)
+            ? hostGame.narratorCardId !== null
+            : p.submittedCards.length >= getCardsToSubmitPerPlayer(hostGame.players.length),
+          hasVoted: p.vote !== null
+        }))
+      };
+    }
+
+    function broadcastState() {
+      if (!hostGame) return;
+      // Atualiza o próprio Host
+      applyIncomingState(buildStateForPlayer(appState.myId));
+      // Envia estado personalizado para cada cliente conectado
+      hostGame.players.forEach(p => {
+        if (p.id === appState.myId) return;
+        const conn = clientConns.get(p.id);
+        if (conn && conn.open) {
+          try {
+            conn.send({ type: 'STATE_UPDATE', state: buildStateForPlayer(p.id) });
+          } catch (_) {}
+        }
+      });
+    }
+
+    function broadcastReaction(emoji, senderName) {
+      spawnFloatingReaction(emoji, senderName);
+      if (appState.isHost) {
+        clientConns.forEach(conn => {
+          if (conn && conn.open) {
+            try { conn.send({ type: 'REACTION', emoji, senderName }); } catch (_) {}
+          }
+        });
+      }
+    }
+
+    function startNewMatch() {
+      if (!hostGame) return;
+      if (hostGame.players.length < 3 || hostGame.players.length > 8) {
+        showToast('São necessários entre 3 e 8 jogadores para iniciar.', 'error');
+        return;
+      }
+
+      // Cria e embaralha as 54 cartas
+      hostGame.deck = shuffleArray(Array.from({ length: 54 }, (_, i) => i));
+      hostGame.round = 1;
+      hostGame.narratorIndex = Math.floor(Math.random() * hostGame.players.length);
+      hostGame.clue = '';
+      hostGame.narratorCardId = null;
+      hostGame.tableCards = [];
+      hostGame.roundSummary = null;
+
+      const handSize = getCardsPerHand(hostGame.players.length);
+      hostGame.players.forEach(p => {
+        p.score = 0;
+        p.lastDelta = 0;
+        p.submittedCards = [];
+        p.vote = null;
+        p.hand = hostGame.deck.splice(0, handSize);
+      });
+
+      hostGame.phase = 'NARRATOR_TURN';
+      broadcastState();
+    }
+
+    function handleHostAction(playerId, msg) {
+      if (!hostGame) return;
+      const player = hostGame.players.find(p => p.id === playerId);
+
+      if (msg.type === 'REACTION') {
+        if (player && REACTIONS.includes(msg.emoji)) {
+          broadcastReaction(msg.emoji, player.name);
+        }
+        return;
+      }
+
+      if (msg.type === 'UPDATE_SETTINGS') {
+        if (playerId !== appState.myId) return;
+        if ([20, 30, 40].includes(msg.targetScore)) {
+          hostGame.targetScore = msg.targetScore;
+          broadcastState();
+        }
+        return;
+      }
+
+      if (msg.type === 'START_GAME' || msg.type === 'PLAY_AGAIN') {
+        if (playerId !== appState.myId) return;
+        startNewMatch();
+        return;
+      }
+
+      if (!player) return;
+      const narrator = hostGame.players[hostGame.narratorIndex];
+
+      // FASE 1: Narrador envia carta + pista
+      if (msg.type === 'NARRATOR_SUBMIT' && hostGame.phase === 'NARRATOR_TURN') {
+        if (!narrator || player.id !== narrator.id) return;
+        const clue = String(msg.clue || '').trim().slice(0, 80);
+        const cardId = Number(msg.cardId);
+        if (!clue || !player.hand.includes(cardId)) return;
+
+        player.hand = player.hand.filter(c => c !== cardId);
+        hostGame.clue = clue;
+        hostGame.narratorCardId = cardId;
+        hostGame.tableCards = [{ cardId, ownerId: player.id, isNarrator: true }];
+        hostGame.phase = 'PLAYERS_CHOOSE';
+        broadcastState();
+        return;
+      }
+
+      // FASE 2: Não-narradores escolhem carta(s)
+      if (msg.type === 'PLAYER_SUBMIT' && hostGame.phase === 'PLAYERS_CHOOSE') {
+        if (!narrator || player.id === narrator.id) return;
+        const needed = getCardsToSubmitPerPlayer(hostGame.players.length);
+        const cardIds = Array.isArray(msg.cardIds) ? msg.cardIds.map(Number) : [];
+        if (player.submittedCards.length >= needed) return;
+        if (cardIds.length !== needed) return;
+        // Verifica unicidade e posse real
+        const unique = new Set(cardIds);
+        if (unique.size !== needed) return;
+        if (!cardIds.every(id => player.hand.includes(id))) return;
+
+        player.hand = player.hand.filter(c => !unique.has(c));
+        player.submittedCards = [...cardIds];
+        cardIds.forEach(cid => {
+          hostGame.tableCards.push({ cardId: cid, ownerId: player.id, isNarrator: false });
+        });
+
+        // Verifica se todos os não-narradores enviaram
+        const allSubmitted = hostGame.players.every(p =>
+          p.id === narrator.id || p.submittedCards.length >= needed
+        );
+
+        if (allSubmitted) {
+          hostGame.tableCards = shuffleArray(hostGame.tableCards);
+          hostGame.phase = 'VOTING';
+        }
+        broadcastState();
+        return;
+      }
+
+      // FASE 3: Votação (bloqueia voto na própria carta no servidor/Host)
+      if (msg.type === 'CAST_VOTE' && hostGame.phase === 'VOTING') {
+        if (!narrator || player.id === narrator.id) return;
+        if (player.vote !== null) return;
+        const cardId = Number(msg.cardId);
+        const targetCard = hostGame.tableCards.find(tc => tc.cardId === cardId);
+        if (!targetCard) return;
+        // REGRA OFICIAL: Proibido votar na própria carta!
+        if (targetCard.ownerId === player.id) return;
+
+        player.vote = cardId;
+
+        const allVoted = hostGame.players.every(p =>
+          p.id === narrator.id || p.vote !== null
+        );
+
+        if (allVoted) {
+          resolveRoundScoring();
+        }
+        broadcastState();
+        return;
+      }
+
+      // FASE 4 -> PRÓXIMA RODADA OU FIM DE JOGO
+      if (msg.type === 'NEXT_ROUND' && hostGame.phase === 'REVEAL') {
+        if (playerId !== appState.myId) return;
+        advanceToNextRound();
+      }
+    }
+
+    function resolveRoundScoring() {
+      const narrator = hostGame.players[hostGame.narratorIndex];
+      const nonNarrators = hostGame.players.filter(p => p.id !== narrator.id);
+      const narratorCardId = hostGame.narratorCardId;
+
+      const correctVoters = nonNarrators.filter(p => p.vote === narratorCardId);
+      const allGuessed = correctVoters.length === nonNarrators.length;
+      const noneGuessed = correctVoters.length === 0;
+
+      // Reseta deltas
+      hostGame.players.forEach(p => { p.lastDelta = 0; });
+
+      let outcomeText = '';
+      if (allGuessed || noneGuessed) {
+        // Todos acertaram ou ninguém acertou: Narrador 0, outros +2
+        narrator.lastDelta = 0;
+        nonNarrators.forEach(p => { p.lastDelta += 2; });
+        outcomeText = allGuessed
+          ? 'Todos acertaram! Pista óbvia demais: Narrador 0 pts, demais +2 pts.'
+          : 'Ninguém acertou! Pista difícil demais: Narrador 0 pts, demais +2 pts.';
+      } else {
+        // Alguns acertaram: Narrador +3, quem acertou +3
+        narrator.lastDelta += 3;
+        correctVoters.forEach(p => { p.lastDelta += 3; });
+        outcomeText = `${correctVoters.length} jogador(es) acertaram! Narrador +3 pts e acertos +3 pts.`;
+      }
+
+      // Bônus de isca: +1 por cada voto recebido na(s) carta(s) de não-narradores
+      nonNarrators.forEach(voter => {
+        const votedCard = hostGame.tableCards.find(tc => tc.cardId === voter.vote);
+        if (votedCard && !votedCard.isNarrator) {
+          const owner = hostGame.players.find(p => p.id === votedCard.ownerId);
+          if (owner) owner.lastDelta += 1;
+        }
+      });
+
+      // Aplica pontos
+      hostGame.players.forEach(p => {
+        p.score += p.lastDelta;
+      });
+
+      hostGame.roundSummary = {
+        outcomeText,
+        allGuessed,
+        noneGuessed,
+        correctCount: correctVoters.length
+      };
+      hostGame.phase = 'REVEAL';
+    }
+
+    function advanceToNextRound() {
+      // Verifica condição de vitória por pontuação
+      const someoneReachedTarget = hostGame.players.some(p => p.score >= hostGame.targetScore);
+      const handSize = getCardsPerHand(hostGame.players.length);
+
+      // Calcula quantas cartas faltam para repor todas as mãos
+      let totalNeeded = 0;
+      hostGame.players.forEach(p => {
+        totalNeeded += Math.max(0, handSize - p.hand.length);
+      });
+
+      if (someoneReachedTarget || hostGame.deck.length < totalNeeded) {
+        hostGame.phase = 'GAME_OVER';
+        broadcastState();
+        return;
+      }
+
+      // Reabastece as mãos
+      hostGame.players.forEach(p => {
+        while (p.hand.length < handSize && hostGame.deck.length > 0) {
+          p.hand.push(hostGame.deck.shift());
+        }
+        p.submittedCards = [];
+        p.vote = null;
+        p.lastDelta = 0;
+      });
+
+      hostGame.round += 1;
+      hostGame.narratorIndex = (hostGame.narratorIndex + 1) % hostGame.players.length;
+      hostGame.clue = '';
+      hostGame.narratorCardId = null;
+      hostGame.tableCards = [];
+      hostGame.roundSummary = null;
+      hostGame.phase = 'NARRATOR_TURN';
+      broadcastState();
+    }
+
+    /* ============================================================================
+       6. CONEXÃO PEERJS (HOST & CLIENTE COM RECONEXÃO AUTOMÁTICA)
+       ============================================================================ */
+    function cleanupPeer() {
+      clearTimeout(reconnectTimer);
+      if (hostConn) {
+        try { hostConn.close(); } catch (_) {}
+        hostConn = null;
+      }
+      clientConns.forEach(c => { try { c.close(); } catch (_) {} });
+      clientConns.clear();
+      if (peer) {
+        try { peer.destroy(); } catch (_) {}
+        peer = null;
+      }
+    }
+
+    function createRoomAsHost() {
+      if (!validateProfileInputs()) return;
+      cleanupPeer();
+
+      const code = generateRoomCode();
+      appState.isHost = true;
+      appState.roomCode = code;
+      appState.connectionStatus = 'connecting';
+      saveSession();
+      render();
+
+      peer = new Peer(ROOM_PREFIX + code, { debug: 0 });
+
+      peer.on('open', () => {
+        appState.connectionStatus = 'connected';
+        initHostGame(code);
+        broadcastState();
+        SoundEngine.playTurn();
+        showToast(`Sala ${code} criada com sucesso!`, 'success');
+      });
+
+      peer.on('connection', conn => {
+        conn.on('data', data => {
+          if (!data || typeof data !== 'object') return;
+          if (data.type === 'JOIN') {
+            handlePlayerJoin(conn, data);
+          } else {
+            const pid = conn._playerId;
+            if (pid) handleHostAction(pid, data);
+          }
+        });
+
+        conn.on('close', () => {
+          const pid = conn._playerId;
+          if (pid && hostGame) {
+            const p = hostGame.players.find(x => x.id === pid);
+            if (p) {
+              p.connected = false;
+              broadcastState();
+            }
+          }
+        });
+      });
+
+      peer.on('error', err => {
+        if (err && err.type === 'unavailable-id') {
+          showToast('Código em uso, tentando outro...', 'info');
+          createRoomAsHost();
+        } else {
+          showToast('Erro de rede ao criar sala. Tente novamente.', 'error');
+          appState.connectionStatus = 'idle';
+          appState.screen = 'HOME';
+          render();
+        }
+      });
+    }
+
+    function handlePlayerJoin(conn, data) {
+      if (!hostGame) return;
+      const pid = String(data.playerId || '').trim();
+      const name = String(data.name || 'Viajante').trim().slice(0, 16);
+      const avatar = AVATARS.includes(data.avatar) ? data.avatar : AVATARS[0];
+      if (!pid) return;
+
+      let existing = hostGame.players.find(p => p.id === pid);
+      if (existing) {
+        // Reconexão: restaura jogador na sala!
+        existing.connected = true;
+        existing.name = name;
+        existing.avatar = avatar;
+        conn._playerId = pid;
+        clientConns.set(pid, conn);
+        broadcastState();
+        showToast(`${name} reconectou à sala!`, 'info');
+        return;
+      }
+
+      if (hostGame.phase !== 'LOBBY') {
+        conn.send({ type: 'ERROR', message: 'A partida já começou!' });
+        setTimeout(() => conn.close(), 300);
+        return;
+      }
+
+      if (hostGame.players.length >= 8) {
+        conn.send({ type: 'ERROR', message: 'Sala cheia (máximo 8 jogadores).' });
+        setTimeout(() => conn.close(), 300);
+        return;
+      }
+
+      hostGame.players.push({
+        id: pid,
+        name,
+        avatar,
+        isHost: false,
+        connected: true,
+        score: 0,
+        hand: [],
+        submittedCards: [],
+        vote: null,
+        lastDelta: 0
+      });
+      conn._playerId = pid;
+      clientConns.set(pid, conn);
+      broadcastState();
+      SoundEngine.playCard();
+    }
+
+    function joinRoomAsClient(codeInput, isReconnect = false) {
+      if (!isReconnect && !validateProfileInputs()) return;
+      const code = String(codeInput || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      if (code.length !== 4) {
+        showToast('Digite um código de sala com 4 caracteres.', 'error');
+        return;
+      }
+
+      cleanupPeer();
+      appState.isHost = false;
+      appState.roomCode = code;
+      appState.connectionStatus = isReconnect ? 'reconnecting' : 'connecting';
+      saveSession();
+      render();
+
+      peer = new Peer({ debug: 0 });
+
+      peer.on('open', () => {
+        hostConn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+
+        hostConn.on('open', () => {
+          appState.connectionStatus = 'connected';
+          hostConn.send({
+            type: 'JOIN',
+            playerId: appState.myId,
+            name: appState.myName,
+            avatar: appState.myAvatar
+          });
+          if (isReconnect) showToast('Reconectado à sala!', 'success');
+        });
+
+        hostConn.on('data', data => {
+          if (!data || typeof data !== 'object') return;
+          if (data.type === 'STATE_UPDATE') {
+            applyIncomingState(data.state);
+          } else if (data.type === 'REACTION') {
+            spawnFloatingReaction(data.emoji, data.senderName);
+          } else if (data.type === 'ERROR') {
+            showToast(data.message || 'Erro ao entrar na sala.', 'error');
+            leaveRoom();
+          }
+        });
+
+        hostConn.on('close', () => {
+          if (appState.roomCode && !appState.isHost) {
+            scheduleReconnect();
+          }
+        });
+
+        hostConn.on('error', () => {
+          if (appState.roomCode && !appState.isHost) {
+            scheduleReconnect();
+          }
+        });
+      });
+
+      peer.on('error', err => {
+        if (err && err.type === 'peer-unavailable') {
+          showToast(`Sala "${code}" não encontrada.`, 'error');
+          if (!isReconnect) {
+            appState.connectionStatus = 'idle';
+            appState.screen = 'HOME';
+            clearRoomFromSession();
+            render();
+          } else {
+            scheduleReconnect();
+          }
+        }
+      });
+    }
+
+    function scheduleReconnect() {
+      clearTimeout(reconnectTimer);
+      appState.connectionStatus = 'reconnecting';
+      render();
+      reconnectTimer = setTimeout(() => {
+        if (appState.roomCode && !appState.isHost) {
+          joinRoomAsClient(appState.roomCode, true);
+        }
+      }, 2500);
+    }
+
+    function sendAction(payload) {
+      if (appState.isHost) {
+        handleHostAction(appState.myId, payload);
+      } else if (hostConn && hostConn.open) {
+        hostConn.send(payload);
+      } else {
+        showToast('Reconectando ao Host...', 'info');
+        scheduleReconnect();
+      }
+    }
+
+    function leaveRoom() {
+      cleanupPeer();
+      hostGame = null;
+      appState.gameState = null;
+      appState.screen = 'HOME';
+      appState.connectionStatus = 'idle';
+      appState.selectedHandCards = [];
+      appState.clueDraft = '';
+      clearRoomFromSession();
+      render();
+    }
+
+    function applyIncomingState(newState) {
+      if (!newState) return;
+      const prevPhase = appState.lastPhase;
+      appState.gameState = newState;
+
+      if (newState.phase === 'LOBBY') appState.screen = 'LOBBY';
+      else if (newState.phase === 'GAME_OVER') appState.screen = 'GAME_OVER';
+      else appState.screen = 'GAME';
+
+      // Limpa seleções locais ao mudar de fase
+      if (prevPhase !== newState.phase) {
+        appState.selectedHandCards = [];
+        appState.clueDraft = '';
+        closeCardModal();
+
+        const isNarrator = newState.narratorId === appState.myId;
+        if (newState.phase === 'NARRATOR_TURN' && isNarrator) {
+          SoundEngine.playTurn();
+          vibrate([40, 60, 40]);
+        } else if (newState.phase === 'PLAYERS_CHOOSE' && !isNarrator) {
+          SoundEngine.playTurn();
+          vibrate(40);
+        } else if (newState.phase === 'VOTING' && !isNarrator) {
+          SoundEngine.playCard();
+          vibrate(35);
+        } else if (newState.phase === 'REVEAL') {
+          SoundEngine.playReveal();
+          vibrate([30, 40, 60]);
+        } else if (newState.phase === 'GAME_OVER') {
+          SoundEngine.playWin();
+          vibrate([50, 50, 100]);
+        }
+      }
+
+      appState.lastPhase = newState.phase;
+      appState.lastNarratorId = newState.narratorId;
+      render();
+    }
+
+    /* ============================================================================
+       7. INTERAÇÕES, MODAIS E REAÇÕES FLUTUANTES
+       ============================================================================ */
+    function validateProfileInputs() {
+      const nameEl = document.getElementById('input-name');
+      const name = (nameEl ? nameEl.value : appState.myName).trim().slice(0, 16);
+      if (!name) {
+        showToast('Digite seu apelido antes de continuar.', 'error');
+        if (nameEl) nameEl.focus();
+        return false;
+      }
+      appState.myName = name;
+      saveSession();
+      return true;
+    }
+
+    function spawnFloatingReaction(emoji, senderName) {
+      SoundEngine.playReaction();
+      const layer = document.getElementById('reactions-layer');
+      const el = document.createElement('div');
+      const leftPct = Math.floor(Math.random() * 68) + 16;
+      el.className = 'floating-reaction flex flex-col items-center';
+      el.style.left = `${leftPct}%`;
+      el.innerHTML = `
+        <span class="text-4xl drop-shadow-lg">${emoji}</span>
+        <span class="text-[10px] font-semibold bg-black/60 text-gold-300 px-2 py-0.5 rounded-full mt-0.5">${escapeHtml(senderName)}</span>
+      `;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 2300);
+    }
+
+    function sendReaction(emoji) {
+      sendAction({ type: 'REACTION', emoji });
+    }
+
+    function openCardModal({ cardId, label, metaHtml = '', actionsHtml = '' }) {
+      const modal = document.getElementById('card-modal');
+      document.getElementById('modal-card-label').textContent = label || 'Carta';
+      document.getElementById('modal-card-art').innerHTML = getCardSVG(cardId);
+      document.getElementById('modal-card-meta').innerHTML = metaHtml;
+      document.getElementById('modal-card-actions').innerHTML = actionsHtml;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCardModal() {
+      const modal = document.getElementById('card-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('modal-close-btn').addEventListener('click', closeCardModal);
+    document.getElementById('card-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'card-modal') closeCardModal();
+    });
+
+    function openScoreModal() {
+      const gs = appState.gameState;
+      if (!gs) return;
+      const sorted = [...gs.players].sort((a, b) => b.score - a.score);
+      const body = document.getElementById('score-modal-body');
+      body.innerHTML = sorted.map((p, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-white/5 border ${p.id === appState.myId ? 'border-gold-400/50' : 'border-white/10'}">
+          <div class="flex items-center gap-3">
+            <span class="w-6 text-center font-bold text-gold-300">${idx + 1}º</span>
+            <span class="text-2xl">${p.avatar}</span>
+            <div>
+              <div class="text-sm font-semibold text-white flex items-center gap-1.5">
+                ${escapeHtml(p.name)}
+                ${p.id === gs.narratorId ? '<span class="text-[10px] bg-gold-400/20 text-gold-300 px-1.5 py-0.5 rounded">Narrador</span>' : ''}
+              </div>
+              <div class="text-[11px] ${p.connected ? 'text-emerald-400' : 'text-rose-400'}">${p.connected ? '● Online' : '○ Reconectando...'}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-lg font-bold text-gold-400">${p.score} <span class="text-xs font-normal text-indigo-200/70">pts</span></div>
+            ${p.lastDelta > 0 ? `<div class="text-[11px] text-emerald-400 font-semibold">+${p.lastDelta}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('score-modal-footer').textContent = `Meta: ${gs.targetScore} pontos • Cartas restantes no baralho: ${gs.deckRemaining}`;
+      const m = document.getElementById('score-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeScoreModal() {
+      const m = document.getElementById('score-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openRulesModal() {
+      const m = document.getElementById('rules-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeRulesModal() {
+      const m = document.getElementById('rules-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function toggleSoundUI() {
+      SoundEngine.toggleMute();
+      render();
+    }
+
+    function copyInviteLink() {
+      const url = `${window.location.origin}${window.location.pathname}?room=${appState.roomCode}`;
+      const ok = copyTextToClipboard(url);
+      if (ok) {
+        vibrate(30);
+        showToast('Link de convite copiado! Envie no WhatsApp.', 'success');
+      } else {
+        showToast(`Código da sala: ${appState.roomCode}`, 'info');
+      }
+    }
+
+    /* ============================================================================
+       8. AÇÕES DE JOGADA NO CLIENTE
+       ============================================================================ */
+    function onHandCardClick(cardId) {
+      const gs = appState.gameState;
+      if (!gs) return;
+      const isNarrator = gs.narratorId === appState.myId;
+
+      // Se for Narrador na Fase 1
+      if (gs.phase === 'NARRATOR_TURN' && isNarrator) {
+        openCardModal({
+          cardId,
+          label: 'Sua Carta • Narrador',
+          metaHtml: `
+            <p class="text-xs text-indigo-200/80 mb-2">Escreva uma pista poética ou evocativa para esta carta:</p>
+            <input id="modal-clue-input" type="text" maxlength="80" value="${escapeHtml(appState.clueDraft)}"
+              placeholder="Ex: Memórias perdidas no tempo..."
+              class="w-full px-3.5 py-3 rounded-xl bg-night-900 border border-gold-400/40 text-white text-sm focus:outline-none focus:border-gold-400" />
+          `,
+          actionsHtml: `
+            <button onclick="confirmNarratorSubmit(${cardId})" class="flex-1 min-h-[46px] rounded-xl btn-gold text-sm">
+              ✨ Confirmar Pista
+            </button>
+          `
+        });
+        setTimeout(() => {
+          const inp = document.getElementById('modal-clue-input');
+          if (inp) {
+            inp.addEventListener('input', e => { appState.clueDraft = e.target.value; });
+            inp.focus();
+          }
+        }, 80);
+        return;
+      }
+
+      // Se for Não-Narrador na Fase 2 (e ainda não enviou)
+      if (gs.phase === 'PLAYERS_CHOOSE' && !isNarrator && gs.mySubmittedCount < gs.cardsPerSubmit) {
+        const isSelected = appState.selectedHandCards.includes(cardId);
+        const needed = gs.cardsPerSubmit;
+        openCardModal({
+          cardId,
+          label: `Sua Carta • Pista: "${gs.clue}"`,
+          metaHtml: `<p class="text-xs text-indigo-200/80">${needed === 2 ? 'No modo 3 jogadores, selecione 2 cartas da mão.' : 'Escolha a carta que melhor combina com a pista.'}</p>`,
+          actionsHtml: needed === 1
+            ? `<button onclick="confirmSinglePlayerCard(${cardId})" class="flex-1 min-h-[46px] rounded-xl btn-gold text-sm">🃏 Enviar esta Carta</button>`
+            : `<button onclick="toggleMultiSelectCard(${cardId})" class="flex-1 min-h-[46px] rounded-xl ${isSelected ? 'bg-rose-500/80 text-white font-bold' : 'btn-gold'} text-sm">
+                ${isSelected ? 'Remover Seleção' : 'Selecionar Carta'}
+               </button>`
+        });
+        return;
+      }
+
+      // Apenas visualização em tela cheia
+      openCardModal({
+        cardId,
+        label: 'Sua Carta',
+        metaHtml: `<p class="text-xs text-indigo-200/70">Observe os detalhes da ilustração.</p>`,
+        actionsHtml: `<button onclick="closeCardModal()" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white text-sm font-semibold">Fechar</button>`
+      });
+    }
+
+    function confirmNarratorSubmit(cardId) {
+      const inp = document.getElementById('modal-clue-input');
+      const clue = (inp ? inp.value : appState.clueDraft).trim();
+      if (!clue) {
+        showToast('Digite uma pista antes de confirmar!', 'error');
+        return;
+      }
+      SoundEngine.playCard();
+      vibrate(40);
+      closeCardModal();
+      sendAction({ type: 'NARRATOR_SUBMIT', cardId, clue });
+    }
+
+    function confirmSinglePlayerCard(cardId) {
+      SoundEngine.playCard();
+      vibrate(40);
+      closeCardModal();
+      sendAction({ type: 'PLAYER_SUBMIT', cardIds: [cardId] });
+    }
+
+    function toggleMultiSelectCard(cardId) {
+      const idx = appState.selectedHandCards.indexOf(cardId);
+      if (idx >= 0) {
+        appState.selectedHandCards.splice(idx, 1);
+      } else if (appState.selectedHandCards.length < 2) {
+        appState.selectedHandCards.push(cardId);
+      } else {
+        showToast('Você já selecionou 2 cartas. Remova uma para trocar.', 'info');
+      }
+      closeCardModal();
+      render();
+    }
+
+    function submitMultiSelectedCards() {
+      if (appState.selectedHandCards.length !== 2) return;
+      SoundEngine.playCard();
+      vibrate(40);
+      sendAction({ type: 'PLAYER_SUBMIT', cardIds: [...appState.selectedHandCards] });
+    }
+
+    function onTableCardClick(tableIdx) {
+      const gs = appState.gameState;
+      if (!gs) return;
+      const tc = gs.tableCards[tableIdx];
+      if (!tc) return;
+      const isNarrator = gs.narratorId === appState.myId;
+
+      if (gs.phase === 'VOTING') {
+        const canVote = !isNarrator && gs.myVote === null && !tc.isMine;
+        let meta = `<p class="text-xs text-indigo-200/80">Pista: <strong class="text-gold-300">"${escapeHtml(gs.clue)}"</strong></p>`;
+        let actions = '';
+
+        if (tc.isMine) {
+          meta += `<p class="text-xs text-amber-300 mt-1">Esta é a sua própria carta — você não pode votar nela.</p>`;
+          actions = `<button onclick="closeCardModal()" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white text-sm font-semibold">Fechar</button>`;
+        } else if (canVote) {
+          actions = `<button onclick="confirmVote(${tc.cardId})" class="flex-1 min-h-[46px] rounded-xl btn-gold text-sm">🗳️ Votar na Carta #${tableIdx + 1}</button>`;
+        } else if (gs.myVote === tc.cardId) {
+          meta += `<p class="text-xs text-emerald-400 mt-1 font-semibold">✓ Você votou nesta carta</p>`;
+          actions = `<button onclick="closeCardModal()" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white text-sm font-semibold">Fechar</button>`;
+        } else {
+          actions = `<button onclick="closeCardModal()" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white text-sm font-semibold">Fechar</button>`;
+        }
+
+        openCardModal({
+          cardId: tc.cardId,
+          label: `Carta #${tableIdx + 1}`,
+          metaHtml: meta,
+          actionsHtml: actions
+        });
+        return;
+      }
+
+      if (gs.phase === 'REVEAL') {
+        const votersHtml = tc.voters && tc.voters.length
+          ? tc.voters.map(v => `<span class="inline-flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full text-xs">${v.avatar} ${escapeHtml(v.name)}</span>`).join(' ')
+          : '<span class="text-xs text-indigo-300/60">Nenhum voto</span>';
+
+        openCardModal({
+          cardId: tc.cardId,
+          label: tc.isNarrator ? `⭐ Carta do Narrador (#${tableIdx + 1})` : `Carta #${tableIdx + 1}`,
+          metaHtml: `
+            <div class="space-y-1.5">
+              <p class="text-sm font-semibold text-white">Jogada por: ${tc.ownerAvatar} ${escapeHtml(tc.ownerName)}</p>
+              <div class="flex flex-wrap justify-center gap-1">${votersHtml}</div>
+            </div>
+          `,
+          actionsHtml: `<button onclick="closeCardModal()" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white text-sm font-semibold">Fechar</button>`
+        });
+      }
+    }
+
+    function confirmVote(cardId) {
+      SoundEngine.playVote();
+      vibrate(45);
+      closeCardModal();
+      sendAction({ type: 'CAST_VOTE', cardId });
+    }
+
+    /* ============================================================================
+       9. RENDERIZAÇÃO DAS TELAS (MOBILE-FIRST 100dvh)
+       ============================================================================ */
+    function render() {
+      const root = document.getElementById('app');
+      if (appState.screen === 'HOME') root.innerHTML = renderHomeScreen();
+      else if (appState.screen === 'LOBBY') root.innerHTML = renderLobbyScreen();
+      else if (appState.screen === 'GAME') root.innerHTML = renderGameScreen();
+      else if (appState.screen === 'GAME_OVER') root.innerHTML = renderGameOverScreen();
+    }
+
+    function renderHomeScreen() {
+      const isBusy = appState.connectionStatus === 'connecting';
+      const urlRoom = new URLSearchParams(window.location.search).get('room') || '';
+      const prefillCode = (urlRoom || appState.roomCode || '').toUpperCase().slice(0, 4);
+
+      return `
+        <div class="flex-1 flex flex-col justify-between p-5 overflow-y-auto scroll-smooth-area animate-in">
+          <!-- Cabeçalho Onírico -->
+          <div class="text-center pt-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-400/10 border border-gold-400/30 text-gold-300 text-xs font-semibold mb-2">
+              ✨ Fábula Onírica • Multiplayer P2P
+            </div>
+            <h1 class="font-display text-4xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-gold-300 to-gold-500 drop-shadow">
+              DIXIT
+            </h1>
+            <p class="text-xs text-indigo-200/75 mt-1">54 ilustrações oníricas • 3 a 8 jogadores</p>
+          </div>
+
+          <!-- Cartão de Perfil e Sala -->
+          <div class="glass rounded-3xl p-5 my-4 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-gold-300 uppercase tracking-wider mb-1.5">Seu Apelido</label>
+              <input id="input-name" type="text" maxlength="16" value="${escapeHtml(appState.myName)}"
+                oninput="appState.myName = this.value"
+                placeholder="Ex: Luna, Arthur..."
+                class="w-full min-h-[46px] px-4 rounded-xl bg-night-900/90 border border-white/15 text-white placeholder-indigo-300/40 focus:outline-none focus:border-gold-400" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gold-300 uppercase tracking-wider mb-1.5">Escolha seu Avatar</label>
+              <div class="grid grid-cols-6 gap-2">
+                ${AVATARS.map(av => `
+                  <button type="button" onclick="appState.myAvatar='${av}'; render();"
+                    class="min-h-[44px] rounded-xl text-2xl flex items-center justify-center transition ${appState.myAvatar === av ? 'bg-gold-400/25 border-2 border-gold-400 scale-105' : 'bg-white/5 border border-white/10'}">
+                    ${av}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-1 space-y-3">
+              <button onclick="createRoomAsHost()" ${isBusy ? 'disabled' : ''}
+                class="w-full min-h-[50px] rounded-2xl btn-gold text-base flex items-center justify-center gap-2">
+                ${isBusy ? '⏳ Conectando...' : '✨ Criar Nova Sala'}
+              </button>
+
+              <div class="flex items-center gap-2 text-xs text-indigo-300/50">
+                <div class="flex-1 h-px bg-white/10"></div>
+                <span>OU ENTRE COM CÓDIGO</span>
+                <div class="flex-1 h-px bg-white/10"></div>
+              </div>
+
+              <div class="flex gap-2">
+                <input id="input-room-code" type="text" maxlength="4" value="${escapeHtml(prefillCode)}"
+                  placeholder="A7K9"
+                  class="w-28 min-h-[48px] text-center uppercase font-display font-bold tracking-widest text-lg rounded-xl bg-night-900/90 border border-white/15 text-gold-300 focus:outline-none focus:border-gold-400" />
+                <button onclick="joinRoomAsClient(document.getElementById('input-room-code').value)" ${isBusy ? 'disabled' : ''}
+                  class="flex-1 min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 border border-gold-400/30 text-white font-semibold text-sm active:scale-95 transition">
+                  Entrar na Sala →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-center text-[11px] text-indigo-300/55 pb-1">
+            Sem cadastro • Jogue direto pelo navegador em celulares diferentes
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLobbyScreen() {
+      const gs = appState.gameState;
+      if (!gs) return '';
+      const count = gs.players.length;
+      const canStart = count >= 3 && count <= 8;
+
+      return `
+        <div class="flex-1 flex flex-col p-4 gap-3 overflow-hidden animate-in">
+          <!-- Topo -->
+          <div class="flex items-center justify-between">
+            <button onclick="leaveRoom()" class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-indigo-200">
+              ← Sair
+            </button>
+            <span class="font-display text-gold-400 font-bold tracking-wider">SALA DE ESPERA</span>
+            <button onclick="openRulesModal()" class="w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-lg flex items-center justify-center">📖</button>
+          </div>
+
+          <!-- Cartão de Código + Convite -->
+          <div class="glass rounded-2xl p-4 text-center space-y-2.5">
+            <div class="text-xs uppercase tracking-widest text-indigo-200/70">Código da Sala</div>
+            <div class="font-display text-4xl font-extrabold tracking-[0.25em] text-gold-400 pl-2">${gs.roomCode}</div>
+            <button onclick="copyInviteLink()" class="w-full min-h-[44px] rounded-xl bg-gold-400/15 border border-gold-400/40 text-gold-300 font-semibold text-sm active:scale-95 transition">
+              🔗 Copiar Link de Convite
+            </button>
+          </div>
+
+          <!-- Configurações (Host edita) -->
+          <div class="glass rounded-2xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-semibold text-indigo-200">Meta de Pontos:</span>
+            <div class="flex gap-1.5">
+              ${[20, 30, 40].map(pts => `
+                <button ${appState.isHost ? `onclick="sendAction({ type: 'UPDATE_SETTINGS', targetScore: ${pts} })"` : 'disabled'}
+                  class="min-w-[46px] min-h-[38px] rounded-lg text-xs font-bold transition ${gs.targetScore === pts ? 'bg-gold-400 text-night-950' : 'bg-white/5 text-indigo-200/70 border border-white/10'}">
+                  ${pts}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Lista de Jogadores -->
+          <div class="flex-1 glass rounded-2xl p-3.5 flex flex-col overflow-hidden">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-gold-300">Jogadores (${count}/8)</span>
+              <span class="text-[11px] text-indigo-200/60">${count === 3 ? 'Modo 3 jog. (7 cartas)' : 'Padrão (6 cartas)'}</span>
+            </div>
+            <div class="scroll-smooth-area flex-1 space-y-2 pr-1">
+              ${gs.players.map(p => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border ${p.id === appState.myId ? 'border-gold-400/40' : 'border-white/10'}">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">${p.avatar}</span>
+                    <div>
+                      <div class="text-sm font-semibold text-white">
+                        ${escapeHtml(p.name)} ${p.id === appState.myId ? '<span class="text-xs text-gold-300">(Você)</span>' : ''}
+                      </div>
+                      <div class="text-[11px] ${p.connected ? 'text-emerald-400' : 'text-rose-400'}">${p.connected ? '● Conectado' : '○ Reconectando...'}</div>
+                    </div>
+                  </div>
+                  ${p.isHost ? '<span class="text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-gold-400/20 text-gold-300">Host</span>' : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Rodapé Iniciar -->
+          <div>
+            ${appState.isHost ? `
+              ${!canStart ? `<p class="text-center text-xs text-amber-300 mb-2">Aguardando pelo menos 3 jogadores para começar (${count}/3).</p>` : ''}
+              <button onclick="sendAction({ type: 'START_GAME' })" ${!canStart ? 'disabled' : ''}
+                class="w-full min-h-[50px] rounded-2xl btn-gold text-base">
+                ✨ Iniciar Partida
+              </button>
+            ` : `
+              <div class="w-full min-h-[48px] rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-xs text-indigo-200/80">
+                ⏳ Aguardando o Host iniciar a partida...
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGameScreen() {
+      const gs = appState.gameState;
+      if (!gs) return '';
+      const isNarrator = gs.narratorId === appState.myId;
+      const narrator = gs.players.find(p => p.id === gs.narratorId) || { name: '?', avatar: '🌙' };
+      const myPlayer = gs.players.find(p => p.id === appState.myId) || { score: 0 };
+
+      // Mensagem de status/turno
+      let statusBanner = '';
+      let isMyTurnHighlight = false;
+
+      if (gs.phase === 'NARRATOR_TURN') {
+        if (isNarrator) {
+          statusBanner = '✨ Sua vez como Narrador! Toque em uma carta abaixo e crie sua pista.';
+          isMyTurnHighlight = true;
+        } else {
+          statusBanner = `⏳ ${narrator.avatar} ${escapeHtml(narrator.name)} está escolhendo uma carta e uma pista...`;
+        }
+      } else if (gs.phase === 'PLAYERS_CHOOSE') {
+        if (isNarrator) {
+          statusBanner = '⏳ Aguardando os outros jogadores escolherem cartas para sua pista...';
+        } else if (gs.mySubmittedCount < gs.cardsPerSubmit) {
+          statusBanner = gs.cardsPerSubmit === 2
+            ? `🃏 Escolha 2 cartas que combinem com a pista! (${appState.selectedHandCards.length}/2)`
+            : '🃏 Sua vez! Toque em uma carta da mão que combine com a pista.';
+          isMyTurnHighlight = true;
+        } else {
+          statusBanner = '✅ Carta enviada! Aguardando os demais jogadores...';
+        }
+      } else if (gs.phase === 'VOTING') {
+        if (isNarrator) {
+          statusBanner = '🗳️ Os jogadores estão votando para descobrir sua carta...';
+        } else if (gs.myVote === null) {
+          statusBanner = '🗳️ Sua vez de votar! Qual carta pertence ao Narrador?';
+          isMyTurnHighlight = true;
+        } else {
+          statusBanner = '✅ Voto registrado! Aguardando os demais...';
+        }
+      } else if (gs.phase === 'REVEAL') {
+        statusBanner = gs.roundSummary ? gs.roundSummary.outcomeText : '✨ Revelação da Rodada!';
+      }
+
+      const showTable = gs.phase === 'VOTING' || gs.phase === 'REVEAL';
+
+      return `
+        <div class="flex-1 flex flex-col overflow-hidden">
+          <!-- HUD COMPACTO NO TOPO -->
+          <div class="px-3 pt-2.5 pb-2 flex items-center justify-between gap-2 border-b border-white/10 bg-night-950/60">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-bold px-2 py-1 rounded-lg bg-gold-400/15 text-gold-300 border border-gold-400/30">R${gs.round}</span>
+              <div class="truncate">
+                <div class="text-xs font-semibold text-white truncate">Narrador: ${narrator.avatar} ${escapeHtml(narrator.name)}</div>
+                <div class="text-[10px] text-indigo-300/75">Seus pts: <strong class="text-gold-300">${myPlayer.score}</strong>/${gs.targetScore} • Baralho: ${gs.deckRemaining}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openScoreModal()" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-base" title="Placar">🏆</button>
+              <button onclick="openRulesModal()" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-base" title="Regras">📖</button>
+              <button onclick="toggleSoundUI()" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-base" title="Som">${SoundEngine.muted ? '🔇' : '🔊'}</button>
+            </div>
+          </div>
+
+          <!-- FAIXA DE PISTA E STATUS -->
+          <div class="px-3 pt-2 space-y-2">
+            ${gs.clue ? `
+              <div class="glass rounded-xl px-3.5 py-2 text-center border-gold-400/35">
+                <div class="text-[10px] uppercase tracking-widest text-gold-300/80">Pista do Narrador</div>
+                <div class="font-display text-base font-bold text-white leading-tight mt-0.5">"${escapeHtml(gs.clue)}"</div>
+              </div>
+            ` : ''}
+
+            <div class="rounded-xl px-3 py-2 text-xs font-medium text-center ${isMyTurnHighlight ? 'bg-gold-400/20 border border-gold-400 text-gold-200 pulse-turn' : 'bg-white/5 border border-white/10 text-indigo-100/90'}">
+              ${statusBanner}
+            </div>
+
+            ${appState.connectionStatus === 'reconnecting' ? `
+              <div class="rounded-lg bg-rose-950/90 border border-rose-400/50 text-rose-200 text-xs text-center py-1.5">
+                ⚠️ Conexão instável — reconectando automaticamente...
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- ÁREA CENTRAL (MESA DE CARTAS OU STATUS DOS JOGADORES) -->
+          <div class="flex-1 overflow-y-auto scroll-smooth-area px-3 py-2.5">
+            ${showTable ? renderTableArea(gs) : renderWaitingPlayersArea(gs)}
+          </div>
+
+          <!-- MÃO DO JOGADOR (VISÍVEL NAS FASES DE ESCOLHA) OU BOTÃO PRÓXIMA RODADA -->
+          <div class="border-t border-white/10 bg-night-950/80 px-3 pt-2 pb-2 space-y-2">
+            ${gs.phase === 'REVEAL' ? `
+              <div class="flex items-center justify-between gap-2">
+                ${appState.isHost ? `
+                  <button onclick="sendAction({ type: 'NEXT_ROUND' })" class="w-full min-h-[46px] rounded-xl btn-gold text-sm">
+                    Próxima Rodada →
+                  </button>
+                ` : `
+                  <div class="w-full min-h-[44px] rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-xs text-indigo-200/80">
+                    ⏳ Aguardando o Host avançar para a próxima rodada...
+                  </div>
+                `}
+              </div>
+            ` : `
+              ${gs.phase === 'PLAYERS_CHOOSE' && !isNarrator && gs.cardsPerSubmit === 2 && gs.mySubmittedCount < 2 && appState.selectedHandCards.length === 2 ? `
+                <button onclick="submitMultiSelectedCards()" class="w-full min-h-[44px] rounded-xl btn-gold text-sm">
+                  ✨ Enviar 2 Cartas Selecionadas
+                </button>
+              ` : ''}
+
+              <div>
+                <div class="flex justify-between items-center mb-1 px-0.5">
+                  <span class="text-[11px] font-semibold text-gold-300 uppercase tracking-wider">Sua Mão (${gs.myHand.length})</span>
+                  <span class="text-[10px] text-indigo-300/70">Toque para ampliar</span>
+                </div>
+                <div class="scroll-x-area flex gap-2.5 pb-1">
+                  ${gs.myHand.map(cid => {
+                    const isSel = appState.selectedHandCards.includes(cid);
+                    return `
+                      <div onclick="onHandCardClick(${cid})"
+                        class="dixit-card shrink-0 w-[82px] sm:w-[92px] ${isSel ? 'selected' : ''}">
+                        ${getCardSVG(cid)}
+                        ${isSel ? '<div class="absolute top-1 right-1 w-5 h-5 rounded-full bg-gold-400 text-night-950 text-xs font-bold flex items-center justify-center">✓</div>' : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `}
+
+            <!-- BARRA DE REAÇÕES RÁPIDAS -->
+            <div class="flex items-center justify-between gap-1 pt-0.5">
+              ${REACTIONS.map(em => `
+                <button onclick="sendReaction('${em}')"
+                  class="flex-1 min-h-[38px] rounded-xl bg-white/5 hover:bg-white/10 active:scale-90 text-lg flex items-center justify-center transition">
+                  ${em}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWaitingPlayersArea(gs) {
+      return `
+        <div class="space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300/70 px-1">
+            Progresso da Rodada
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${gs.players.map(p => {
+              const isNar = p.id === gs.narratorId;
+              const done = p.hasSubmitted;
+              return `
+                <div class="glass rounded-xl p-2.5 flex items-center gap-2.5 ${done ? 'border-emerald-400/40' : 'border-white/10'}">
+                  <span class="text-2xl">${p.avatar}</span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-white truncate">${escapeHtml(p.name)}</div>
+                    <div class="text-[10px] ${done ? 'text-emerald-400' : 'text-amber-300/80'}">
+                      ${isNar ? (done ? '✓ Pista enviada' : '✍️ Criando pista...') : (done ? '✓ Carta pronta' : '🤔 Escolhendo...')}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTableArea(gs) {
+      const isReveal = gs.phase === 'REVEAL';
+      return `
+        <div class="space-y-3">
+          <div class="grid grid-cols-3 gap-2.5">
+            ${gs.tableCards.map((tc, idx) => {
+              const isVotedByMe = gs.myVote === tc.cardId;
+              return `
+                <div class="flex flex-col gap-1">
+                  <div onclick="onTableCardClick(${idx})"
+                    class="dixit-card w-full ${isReveal && tc.isNarrator ? 'narrator-reveal' : ''} ${isVotedByMe ? 'selected' : ''}">
+                    ${getCardSVG(tc.cardId)}
+                    <div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 text-gold-300 text-[11px] font-bold">
+                      #${idx + 1}
+                    </div>
+                    ${tc.isMine && !isReveal ? `
+                      <div class="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-amber-300 text-[10px] font-semibold whitespace-nowrap">
+                        Sua carta
+                      </div>
+                    ` : ''}
+                    ${isVotedByMe && !isReveal ? `
+                      <div class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-gold-400 text-night-950 text-xs font-bold flex items-center justify-center">✓</div>
+                    ` : ''}
+                    ${isReveal && tc.isNarrator ? `
+                      <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-gold-400 text-night-950 text-[10px] font-extrabold">★</div>
+                    ` : ''}
+                  </div>
+
+                  ${isReveal ? `
+                    <div class="bg-white/5 rounded-lg p-1.5 text-center space-y-1 border border-white/10">
+                      <div class="text-[10px] font-semibold text-white truncate">${tc.ownerAvatar} ${escapeHtml(tc.ownerName)}</div>
+                      <div class="flex flex-wrap justify-center gap-0.5 min-h-[16px]">
+                        ${tc.voters && tc.voters.length
+                          ? tc.voters.map(v => `<span class="text-xs" title="${escapeHtml(v.name)}">${v.avatar}</span>`).join('')
+                          : '<span class="text-[9px] text-indigo-300/50">0 votos</span>'}
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${isReveal ? `
+            <div class="glass rounded-xl p-3 space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-gold-300">Pontos da Rodada</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${gs.players.map(p => `
+                  <div class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs flex items-center gap-1.5">
+                    <span>${p.avatar}</span>
+                    <span class="text-white font-medium">${escapeHtml(p.name)}</span>
+                    <span class="font-bold ${p.lastDelta > 0 ? 'text-emerald-400' : 'text-indigo-300/60'}">+${p.lastDelta}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderGameOverScreen() {
+      const gs = appState.gameState;
+      if (!gs) return '';
+      const sorted = [...gs.players].sort((a, b) => b.score - a.score);
+
+      // Cálculo de colocação tratando empates corretamente
+      let rank = 1;
+      const ranked = sorted.map((p, idx) => {
+        if (idx > 0 && p.score < sorted[idx - 1].score) rank = idx + 1;
+        return { ...p, rank };
+      });
+
+      const winners = ranked.filter(p => p.rank === 1);
+
+      return `
+        <div class="flex-1 flex flex-col p-5 gap-4 overflow-hidden animate-in">
+          <div class="text-center pt-2">
+            <div class="text-4xl mb-1">🏆</div>
+            <h2 class="font-display text-2xl font-extrabold text-gold-400">Fim de Jogo!</h2>
+            <p class="text-sm text-indigo-100 mt-1">
+              ${winners.length > 1 ? 'Empate na liderança:' : 'Grande Vencedor:'}
+              <strong class="text-gold-300">${winners.map(w => `${w.avatar} ${escapeHtml(w.name)}`).join(' & ')}</strong>
+            </p>
+          </div>
+
+          <!-- Placar Final -->
+          <div class="flex-1 glass rounded-2xl p-4 overflow-y-auto scroll-smooth-area space-y-2.5">
+            ${ranked.map(p => {
+              const medal = p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : p.rank === 3 ? '🥉' : `${p.rank}º`;
+              return `
+                <div class="flex items-center justify-between p-3 rounded-xl ${p.rank === 1 ? 'bg-gold-400/20 border border-gold-400/60' : 'bg-white/5 border border-white/10'}">
+                  <div class="flex items-center gap-3">
+                    <span class="text-xl w-7 text-center font-bold">${medal}</span>
+                    <span class="text-2xl">${p.avatar}</span>
+                    <span class="font-semibold text-white text-sm">${escapeHtml(p.name)}</span>
+                  </div>
+                  <span class="font-display text-lg font-bold text-gold-300">${p.score} pts</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="space-y-2">
+            ${appState.isHost ? `
+              <button onclick="sendAction({ type: 'PLAY_AGAIN' })" class="w-full min-h-[50px] rounded-2xl btn-gold text-base">
+                🔄 Jogar Novamente
+              </button>
+            ` : `
+              <div class="w-full min-h-[46px] rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-xs text-indigo-200/80">
+                ⏳ Aguardando o Host iniciar uma nova partida...
+              </div>
+            `}
+            <button onclick="leaveRoom()" class="w-full min-h-[44px] rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-indigo-200">
+              Sair para a Tela Inicial
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+       10. INICIALIZAÇÃO E RECONEXÃO AUTOMÁTICA (VISIBILITYCHANGE / ONLINE)
+       ============================================================================ */
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && appState.roomCode && !appState.isHost) {
+        if (!hostConn || !hostConn.open) {
+          scheduleReconnect();
+        }
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (appState.roomCode && !appState.isHost && (!hostConn || !hostConn.open)) {
+        scheduleReconnect();
+      }
+    });
+
+    window.onload = function () {
+      loadSession();
+      render();
+    };
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,2959 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Jaipur — Bazar Real Multiplayer</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS para Multiplayer WebRTC P2P sem necessidade de backend -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- Fontes elegantes e altamente legíveis -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            royal: ['Cinzel', 'serif'],
+          },
+          colors: {
+            bazaar: {
+              bg: '#140c1c',
+              felt: '#1f132b',
+              card: '#2b1b3d',
+              gold: '#f5b942',
+              goldLight: '#fde68a',
+              sand: '#e8d5b7',
+              crimson: '#be123c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Configurações Mobile-First: trava zoom, seleção acidental e pull-to-refresh */
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #140c1c;
+      color: #fdf8f0;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Padrão sutil de tapete/azulejo indiano (Rajasthan) no fundo */
+    .bazaar-pattern {
+      background-color: #160d20;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(245, 185, 66, 0.16) 0%, rgba(22, 13, 32, 0) 60%),
+        radial-gradient(rgba(245, 185, 66, 0.06) 1px, transparent 1px),
+        radial-gradient(rgba(190, 18, 60, 0.06) 1px, #160d20 1px);
+      background-size: 100% 100%, 24px 24px, 24px 24px;
+      background-position: 0 0, 0 0, 12px 12px;
+    }
+
+    /* Cartas táteis com borda ornamentada */
+    .jaipur-card {
+      position: relative;
+      border-radius: 12px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
+                  border-color 0.2s ease;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      will-change: transform;
+    }
+
+    .jaipur-card:active {
+      transform: scale(0.95);
+    }
+
+    .jaipur-card.selected {
+      transform: translateY(-10px) scale(1.04);
+      box-shadow: 0 12px 22px rgba(245, 185, 66, 0.45), 0 0 0 2.5px #fde047;
+      z-index: 20;
+    }
+
+    .jaipur-card.market-selected {
+      transform: translateY(-8px) scale(1.04);
+      box-shadow: 0 10px 20px rgba(56, 189, 248, 0.45), 0 0 0 2.5px #38bdf8;
+      z-index: 20;
+    }
+
+    /* Efeito de entrada suave de cartas */
+    @keyframes cardPopIn {
+      0% { opacity: 0; transform: translateY(-14px) scale(0.88); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card-in {
+      animation: cardPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    /* Pulso suave no banner de turno */
+    @keyframes turnGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(245, 185, 66, 0.25); }
+      50% { box-shadow: 0 0 18px rgba(245, 185, 66, 0.6); }
+    }
+    .turn-active-glow {
+      animation: turnGlow 2s ease-in-out infinite;
+    }
+
+    /* Emojis flutuantes de reação */
+    @keyframes floatReaction {
+      0% { opacity: 0; transform: translateY(20px) scale(0.5); }
+      15% { opacity: 1; transform: translateY(0) scale(1.15); }
+      80% { opacity: 1; transform: translateY(-110px) scale(1); }
+      100% { opacity: 0; transform: translateY(-150px) scale(0.8); }
+    }
+    .floating-emoji {
+      position: fixed;
+      pointer-events: none;
+      z-index: 80;
+      animation: floatReaction 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+    }
+
+    /* Confete de vitória */
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0.2; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -20px;
+      pointer-events: none;
+      z-index: 90;
+      animation: confettiFall linear forwards;
+    }
+
+    /* Estilização de fichas redondas com relevo */
+    .token-coin {
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.35), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Scrollbar discreta apenas em modais */
+    .modal-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .modal-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 185, 66, 0.35);
+      border-radius: 99px;
+    }
+
+    /* Ajuste para inputs permitirem seleção de texto */
+    input {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    /* Área segura iOS */
+    .safe-pb {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .safe-pt {
+      padding-top: max(0.35rem, env(safe-area-inset-top));
+    }
+  </style>
+</head>
+<body class="bazaar-pattern flex flex-col items-center justify-center">
+
+  <!-- Container Principal Mobile-First (ocupa 100dvh sem rolagem) -->
+  <div id="app" class="relative w-full max-w-lg h-[100dvh] flex flex-col overflow-hidden bg-gradient-to-b from-[#1e122c]/95 via-[#170e22]/95 to-[#12091b]/95 sm:border-x sm:border-amber-500/20 sm:shadow-2xl">
+
+    <!-- Banner de Reconexão / Status de Rede -->
+    <div id="connection-banner" class="hidden absolute top-0 inset-x-0 z-50 bg-amber-600/95 text-white text-xs font-semibold py-1.5 px-3 text-center shadow-lg flex items-center justify-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-white animate-ping"></span>
+      <span id="connection-banner-text">Reconectando à sala...</span>
+    </div>
+
+    <!-- Container de Toast / Notificações Rápidas (sem alert!) -->
+    <div id="toast-container" class="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-1.5 w-[90%] max-w-sm"></div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 1: INÍCIO (HOME) -->
+    <!-- ===================================================================== -->
+    <section id="screen-home" class="flex-1 flex flex-col justify-between p-5 safe-pt safe-pb overflow-y-auto modal-scroll">
+      <!-- Cabeçalho / Brasão -->
+      <div class="text-center mt-2">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-rose-600 shadow-lg shadow-amber-500/30 border-2 border-amber-200/70 mb-2">
+          <span class="text-3xl" role="img" aria-label="Camelo Real">🐪</span>
+        </div>
+        <h1 class="font-royal text-3xl sm:text-4xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 drop-shadow">
+          JAIPUR
+        </h1>
+        <p class="text-xs sm:text-sm text-amber-100/70 tracking-widest uppercase mt-0.5">
+          Bazar Real • Duelo de Mercadores
+        </p>
+      </div>
+
+      <!-- Card de Perfil e Entrada -->
+      <div class="bg-[#241634]/90 border border-amber-400/25 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4 my-auto">
+        <!-- Escolha de Avatar -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80 mb-2">
+            Escolha seu Mercador
+          </label>
+          <div id="avatar-picker" class="grid grid-cols-6 gap-2">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- Apelido -->
+        <div>
+          <label for="input-nickname" class="block text-xs font-semibold uppercase tracking-wider text-amber-200/80 mb-1.5">
+            Seu Apelido
+          </label>
+          <input
+            id="input-nickname"
+            type="text"
+            maxlength="14"
+            placeholder="Ex: Raj, Amina, Lucas..."
+            class="w-full h-12 px-4 rounded-xl bg-[#140b1f] border border-amber-400/30 text-white placeholder-purple-300/40 font-semibold focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30 transition"
+          />
+        </div>
+
+        <!-- Botão Criar Sala -->
+        <button
+          id="btn-create-room"
+          class="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-[#1d0f05] font-extrabold text-base shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>🏰</span>
+          <span>Criar Nova Sala</span>
+        </button>
+
+        <!-- Divisor -->
+        <div class="flex items-center gap-3">
+          <div class="h-px flex-1 bg-amber-200/15"></div>
+          <span class="text-[11px] uppercase tracking-wider text-amber-200/50 font-semibold">ou entre com código</span>
+          <div class="h-px flex-1 bg-amber-200/15"></div>
+        </div>
+
+        <!-- Entrar na Sala -->
+        <div class="flex gap-2">
+          <input
+            id="input-room-code"
+            type="text"
+            maxlength="4"
+            placeholder="EX: K7MX"
+            autocomplete="off"
+            autocapitalize="characters"
+            class="w-32 sm:w-36 h-12 px-3 rounded-xl bg-[#140b1f] border border-purple-400/35 text-center font-mono text-lg font-extrabold tracking-[0.25em] uppercase text-amber-300 placeholder-purple-300/30 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30 transition"
+          />
+          <button
+            id="btn-join-room"
+            class="flex-1 min-h-[48px] px-4 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 border border-purple-400/40 text-white font-bold text-sm sm:text-base shadow-lg hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+          >
+            <span>🚪</span>
+            <span>Entrar na Sala</span>
+          </button>
+        </div>
+
+        <!-- Botão de Reconectar última sala (se existir no localStorage) -->
+        <button
+          id="btn-resume-room"
+          class="hidden w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-600/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold hover:bg-emerald-600/35 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>🔄</span>
+          <span id="btn-resume-text">Voltar para a sala anterior</span>
+        </button>
+      </div>
+
+      <!-- Rodapé: Regras e Som -->
+      <div class="flex items-center justify-between pt-2">
+        <button id="btn-home-rules" class="min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-amber-200/90 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/10 active:scale-95 transition">
+          <span>📜</span>
+          <span>Regras do Jaipur</span>
+        </button>
+        <button id="btn-home-sound" class="sound-toggle-btn min-h-[44px] min-w-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-amber-200/90 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/10 active:scale-95 transition">
+          <span class="sound-icon">🔊</span>
+          <span class="sound-label">Som</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 2: SALA DE ESPERA (LOBBY) -->
+    <!-- ===================================================================== -->
+    <section id="screen-lobby" class="hidden flex-1 flex flex-col justify-between p-5 safe-pt safe-pb overflow-y-auto modal-scroll">
+      <!-- Top Bar Lobby -->
+      <div class="flex items-center justify-between">
+        <button id="btn-leave-lobby" class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition flex items-center gap-1">
+          <span>←</span>
+          <span>Sair</span>
+        </button>
+        <span class="font-royal text-amber-300 font-bold tracking-wider text-sm">SALA DE ESPERA</span>
+        <button class="sound-toggle-btn min-h-[44px] min-w-[44px] rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-base active:scale-95 transition">
+          <span class="sound-icon">🔊</span>
+        </button>
+      </div>
+
+      <!-- Código da Sala + Botão Copiar Convite -->
+      <div class="bg-gradient-to-b from-[#2b1a3f] to-[#1e122c] border border-amber-400/35 rounded-2xl p-5 text-center shadow-xl my-3">
+        <p class="text-[11px] uppercase tracking-widest text-amber-200/70 font-semibold">Código da Sala</p>
+        <div id="lobby-room-code" class="font-mono text-4xl sm:text-5xl font-extrabold tracking-[0.28em] text-amber-300 my-2 drop-shadow pl-[0.28em]">
+          ----
+        </div>
+        <button
+          id="btn-copy-invite"
+          class="w-full min-h-[46px] mt-2 py-2.5 px-4 rounded-xl bg-amber-400/15 border border-amber-400/45 text-amber-200 font-bold text-sm hover:bg-amber-400/25 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>🔗</span>
+          <span>Copiar Link de Convite</span>
+        </button>
+        <p class="text-[11px] text-purple-200/60 mt-2">
+          Envie o link no WhatsApp — o código já entra preenchido!
+        </p>
+      </div>
+
+      <!-- Lista de Jogadores (2 vagas para Jaipur) -->
+      <div class="bg-[#231533]/85 border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-200/80">Mercadores na Sala</h2>
+          <span id="lobby-player-count" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">1 / 2</span>
+        </div>
+
+        <div id="lobby-players-list" class="space-y-2.5">
+          <!-- Renderizado dinamicamente -->
+        </div>
+
+        <!-- Configuração da Partida (Host) -->
+        <div id="lobby-settings" class="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+          <span class="text-purple-200/80 font-medium">Vitória por Selos:</span>
+          <div class="flex items-center gap-1.5">
+            <button data-seals="2" class="seal-setting-btn min-h-[36px] px-3 rounded-lg font-bold border transition bg-amber-400 text-[#1d0f05] border-amber-300">
+              Melhor de 3 (2)
+            </button>
+            <button data-seals="1" class="seal-setting-btn min-h-[36px] px-3 rounded-lg font-bold border transition bg-white/5 text-purple-200 border-white/15">
+              Rápida (1)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ações do Host / Aguardando -->
+      <div class="space-y-2.5 mt-4">
+        <button
+          id="btn-start-game"
+          disabled
+          class="hidden w-full min-h-[52px] py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-base shadow-lg shadow-emerald-600/30 disabled:opacity-40 disabled:grayscale hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>⚔️</span>
+          <span>Iniciar Duelo no Bazar</span>
+        </button>
+
+        <!-- Botão opcional para testar ou jogar sozinho contra Bot IA -->
+        <button
+          id="btn-add-bot"
+          class="hidden w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-white/5 border border-amber-300/30 text-amber-200 font-bold text-xs sm:text-sm hover:bg-white/10 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>🤖</span>
+          <span>Adicionar Bot (IA) para Jogar Agora</span>
+        </button>
+
+        <div id="lobby-guest-wait" class="hidden text-center py-3 px-4 rounded-xl bg-purple-900/40 border border-purple-400/25 text-xs text-purple-200 font-medium flex items-center justify-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Aguardando o Anfitrião iniciar a partida...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 3: PARTIDA (GAMEPLAY MOBILE-FIRST 100dvh SEM ROLAGEM) -->
+    <!-- ===================================================================== -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between overflow-hidden safe-pt safe-pb">
+
+      <!-- 1. BARRA SUPERIOR: OPONENTE + CONTROLES -->
+      <header class="px-2.5 pt-1 pb-1.5 flex items-center justify-between gap-1.5 bg-[#12091c]/80 border-b border-amber-500/20 shrink-0">
+        <!-- Info do Oponente -->
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <div class="relative shrink-0">
+            <div id="opp-avatar" class="w-9 h-9 rounded-xl bg-purple-900/70 border border-purple-400/40 flex items-center justify-center text-lg shadow">
+              👳
+            </div>
+            <span id="opp-status-dot" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#12091c]"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span id="opp-name" class="text-xs font-bold text-amber-100 truncate">Oponente</span>
+              <div id="opp-seals" class="flex items-center gap-0.5 shrink-0"></div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-purple-200/80 font-semibold mt-0.5">
+              <span title="Cartas na mão" class="inline-flex items-center gap-0.5 bg-white/5 px-1.5 py-0.5 rounded-md">
+                <span>🎴</span><span id="opp-hand-count">5</span><span class="text-purple-300/50">/7</span>
+              </span>
+              <span title="Rebanho de Camelos" class="inline-flex items-center gap-0.5 bg-amber-500/15 text-amber-300 px-1.5 py-0.5 rounded-md">
+                <span>🐪</span><span id="opp-herd-count">0</span>
+              </span>
+              <span title="Pontos públicos + Bônus ocultos" class="inline-flex items-center gap-0.5 bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded-md">
+                <span>💰</span><span id="opp-score-public">0</span><span id="opp-bonus-hidden" class="text-amber-300 ml-0.5"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões utilitários compactos (≥44px toque confortável) -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-reaction-toggle" aria-label="Reações" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-base active:scale-90 transition hover:bg-white/10">
+            😊
+          </button>
+          <button id="btn-game-rules" aria-label="Regras" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-sm font-bold text-amber-200 active:scale-90 transition hover:bg-white/10">
+            ?
+          </button>
+          <button aria-label="Som" class="sound-toggle-btn w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-sm active:scale-90 transition hover:bg-white/10">
+            <span class="sound-icon">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de Reações Flutuante (abre ao tocar em 😊) -->
+      <div id="reaction-drawer" class="hidden absolute top-14 right-2.5 z-40 bg-[#261738]/95 border border-amber-400/35 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1">
+        <button data-emoji="👏" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">👏</button>
+        <button data-emoji="🐪" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">🐪</button>
+        <button data-emoji="💎" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">💎</button>
+        <button data-emoji="🔥" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">🔥</button>
+        <button data-emoji="😱" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">😱</button>
+        <button data-emoji="😅" class="reaction-btn w-11 h-11 rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">😅</button>
+      </div>
+
+      <!-- 2. PAINEL DE FICHAS (MERCADORIAS + BÔNUS + CAMELO) -->
+      <section class="px-2 pt-1.5 pb-1 shrink-0">
+        <!-- 6 Pilhas de Mercadorias -->
+        <div id="goods-tokens-grid" class="grid grid-cols-6 gap-1.5">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <!-- Linha Compacta de Bônus + Ficha de Camelo + Contador de Pilhas Vazias -->
+        <div class="mt-1.5 flex items-center justify-between gap-1.5 bg-[#12091b]/70 border border-white/10 rounded-xl px-2 py-1 text-[10px] sm:text-[11px]">
+          <div class="flex items-center gap-1.5">
+            <span class="text-amber-200/70 font-semibold">Bônus:</span>
+            <span id="bonus-3-pill" class="px-1.5 py-0.5 rounded-md bg-amber-900/50 border border-amber-500/30 text-amber-200 font-bold">3★ <span id="bonus-3-count">7</span></span>
+            <span id="bonus-4-pill" class="px-1.5 py-0.5 rounded-md bg-sky-900/50 border border-sky-400/30 text-sky-200 font-bold">4★ <span id="bonus-4-count">6</span></span>
+            <span id="bonus-5-pill" class="px-1.5 py-0.5 rounded-md bg-rose-900/50 border border-rose-400/30 text-rose-200 font-bold">5★ <span id="bonus-5-count">5</span></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="empty-stacks-pill" class="px-1.5 py-0.5 rounded-md bg-white/5 text-purple-200/80 font-semibold" title="A rodada acaba quando 3 pilhas de mercadorias esvaziarem">
+              Vazias: <strong id="empty-stacks-count" class="text-amber-300">0</strong>/3
+            </span>
+            <span class="px-1.5 py-0.5 rounded-md bg-yellow-500/20 border border-yellow-400/40 text-yellow-200 font-extrabold" title="Maior rebanho ganha +5 pontos no fim da rodada">
+              🐪 +5
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. FAIXA DE TURNO E ÚLTIMA JOGADA -->
+      <div class="px-2.5 py-0.5 shrink-0">
+        <div id="turn-banner" class="rounded-xl px-3 py-1.5 flex items-center justify-between border transition-all">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="turn-icon" class="text-sm shrink-0">✨</span>
+            <span id="turn-text" class="text-xs font-extrabold tracking-wide truncate">Sua vez!</span>
+          </div>
+          <span id="last-action-text" class="text-[10px] text-amber-100/75 truncate max-w-[48%] text-right">
+            Rodada 1
+          </span>
+        </div>
+      </div>
+
+      <!-- 4. ARENA CENTRAL: MERCADO (5 CARTAS) + BARALHO -->
+      <section class="flex-1 flex flex-col justify-center px-2 py-1 min-h-0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="text-[10px] uppercase tracking-widest font-bold text-amber-200/70">
+            🏪 Mercado do Bazar
+          </span>
+          <div class="flex items-center gap-2 text-[11px] font-bold">
+            <span id="deck-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2c1a40] border border-amber-400/30 text-amber-200">
+              <span>🃏</span>
+              <span>Baralho: <strong id="deck-count">40</strong></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Grid das 5 cartas do mercado -->
+        <div id="market-cards" class="grid grid-cols-5 gap-1.5 sm:gap-2 items-center">
+          <!-- Renderizado via JS -->
+        </div>
+      </section>
+
+      <!-- 5. BARRA DE AÇÕES CONTEXTUAIS (MÍNIMO 48px PARA POLEGARES) -->
+      <section class="px-2.5 py-1.5 shrink-0">
+        <div id="action-bar" class="min-h-[50px] flex items-center justify-center gap-2">
+          <!-- Botões contextuais renderizados dinamicamente -->
+        </div>
+      </section>
+
+      <!-- 6. ÁREA DO JOGADOR: STATUS + REBANHO + MÃO (ATÉ 7 CARTAS) -->
+      <section class="px-2 pt-1.5 pb-1.5 bg-gradient-to-t from-[#0d0614] via-[#180d25] to-[#1e112e]/90 border-t border-amber-400/25 shrink-0">
+        <!-- Status Pessoal + Botão do Rebanho (selecionável para trocas!) -->
+        <div class="flex items-center justify-between gap-1.5 mb-1.5 px-0.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="me-avatar" class="text-base">🧕</span>
+            <span id="me-name" class="text-xs font-bold text-white truncate max-w-[85px]">Você</span>
+            <div id="me-seals" class="flex items-center gap-0.5"></div>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300">
+              💰 <span id="me-score">0</span>
+            </span>
+            <span id="me-hand-limit" class="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-white/5 text-purple-200">
+              🎴 5/7
+            </span>
+          </div>
+
+          <!-- Controle Interativo do Rebanho de Camelos -->
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              id="btn-herd-dec"
+              class="hidden w-8 h-9 rounded-lg bg-rose-500/25 border border-rose-400/40 text-rose-200 font-extrabold text-sm active:scale-90 transition"
+              aria-label="Remover camelo da troca"
+            >−</button>
+            <button
+              id="btn-herd-select"
+              class="min-h-[38px] px-2.5 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 font-extrabold text-xs flex items-center gap-1.5 active:scale-95 transition"
+              title="Toque para incluir camelos na troca"
+            >
+              <span>🐪</span>
+              <span id="me-herd-label">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cartas na Mão do Jogador -->
+        <div id="player-hand" class="flex items-end justify-center gap-1 sm:gap-1.5 min-h-[86px] sm:min-h-[96px] pt-2 pb-0.5">
+          <!-- Renderizado via JS -->
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 4: FIM DE PARTIDA (PÓDIO FINAL) -->
+    <!-- ===================================================================== -->
+    <section id="screen-gameover" class="hidden flex-1 flex flex-col justify-between p-5 safe-pt safe-pb overflow-y-auto modal-scroll text-center">
+      <div class="mt-4">
+        <div id="gameover-trophy" class="text-6xl mb-2 drop-shadow-lg">🏆</div>
+        <p class="text-xs uppercase tracking-[0.25em] text-amber-300/80 font-bold">Fim da Disputa</p>
+        <h2 id="gameover-title" class="font-royal text-2xl sm:text-3xl font-extrabold text-amber-300 mt-1">
+          Mercador do Marajá!
+        </h2>
+        <p id="gameover-subtitle" class="text-sm text-purple-200/80 mt-1"></p>
+      </div>
+
+      <!-- Placar Final dos Selos e Última Rodada -->
+      <div id="gameover-scoreboard" class="bg-[#241634]/95 border border-amber-400/35 rounded-2xl p-4 space-y-3 shadow-2xl my-4">
+        <!-- Preenchido via JS -->
+      </div>
+
+      <!-- Botões Pós-Jogo -->
+      <div class="space-y-2.5">
+        <button
+          id="btn-play-again"
+          class="hidden w-full min-h-[52px] py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-[#1d0f05] font-extrabold text-base shadow-lg shadow-amber-500/30 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>🔁</span>
+          <span>Jogar Novamente (Mesma Sala)</span>
+        </button>
+
+        <div id="gameover-guest-wait" class="hidden py-3 px-4 rounded-xl bg-purple-900/40 border border-purple-400/25 text-xs text-purple-200 font-medium">
+          Aguardando o Anfitrião iniciar uma nova partida...
+        </div>
+
+        <button
+          id="btn-back-home"
+          class="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-white/5 border border-white/15 text-purple-200 font-bold text-sm hover:bg-white/10 active:scale-[0.98] transition"
+        >
+          Voltar à Tela Inicial
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: RESUMO DE FIM DE RODADA -->
+    <!-- ===================================================================== -->
+    <div id="modal-round-end" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-gradient-to-b from-[#2b1a3f] to-[#1a1026] border border-amber-400/40 rounded-2xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto modal-scroll">
+        <div class="text-center mb-3">
+          <span class="inline-block px-3 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+            Fim da Rodada <span id="re-round-num">1</span>
+          </span>
+          <h3 id="re-winner-title" class="font-royal text-xl font-extrabold text-amber-200 mt-1.5">
+            Vencedor da Rodada!
+          </h3>
+          <p id="re-reason" class="text-xs text-purple-200/75 mt-0.5"></p>
+        </div>
+
+        <div id="re-breakdown" class="space-y-2.5 mb-4">
+          <!-- Detalhamento de pontos de cada jogador -->
+        </div>
+
+        <button
+          id="btn-next-round"
+          class="hidden w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm shadow-lg active:scale-[0.98] transition"
+        >
+          Iniciar Próxima Rodada →
+        </button>
+        <p id="re-guest-wait" class="hidden text-center text-xs text-purple-200/80 py-2">
+          Aguardando o Anfitrião iniciar a próxima rodada...
+        </p>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: REGRAS OFICIAIS DO JAIPUR -->
+    <!-- ===================================================================== -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-[#211331] border border-amber-400/35 rounded-2xl p-5 shadow-2xl max-h-[85dvh] flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 class="font-royal text-lg font-extrabold text-amber-300">📜 Regras Oficiais — Jaipur</h3>
+          <button id="btn-close-rules" class="w-10 h-10 rounded-xl bg-white/10 text-white font-bold flex items-center justify-center active:scale-90">✕</button>
+        </div>
+        <div class="overflow-y-auto modal-scroll py-3 space-y-3 text-xs text-purple-100/90 leading-relaxed">
+          <p><strong class="text-amber-300">Objetivo:</strong> Acumule mais Rúpias que seu rival para vencer <strong>2 Selos de Excelência</strong> (melhor de 3 rodadas) e tornar-se o Mercador do Marajá.</p>
+          <div>
+            <strong class="text-amber-300 block mb-1">Na sua vez, faça UMA ação:</strong>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Pegar 1 mercadoria</strong> do Mercado (respeitando o limite máximo de <strong>7 cartas</strong> na mão).</li>
+              <li><strong>Pegar TODOS os Camelos 🐪</strong> do Mercado para o seu Rebanho (camelos não ocupam espaço na mão).</li>
+              <li><strong>Trocar (2 a 5 cartas):</strong> Selecione 2+ mercadorias no Mercado e dê a mesma quantidade da sua Mão e/ou Rebanho. Não pode trocar itens do mesmo tipo nem ultrapassar 7 cartas na mão.</li>
+              <li><strong>Vender cartas:</strong> Selecione cartas do <strong>mesmo tipo</strong> na mão para ganhar fichas de valor + <strong>Ficha de Bônus secreta</strong> ao vender 3, 4 ou 5+ cartas de uma vez!</li>
+            </ul>
+          </div>
+          <div class="bg-rose-500/15 border border-rose-400/30 rounded-xl p-2.5">
+            <strong class="text-rose-300">⚠️ Itens Preciosos (💎 Ouro, Prata, Diamante):</strong> Você precisa vender no mínimo <strong>2 cartas</strong> por venda! (Tecido, Especiaria e Couro podem ser vendidos de 1 em 1).
+          </div>
+          <div>
+            <strong class="text-amber-300 block mb-1">Fim da Rodada & Desempates:</strong>
+            <p>A rodada termina imediatamente quando <strong>3 pilhas de fichas de mercadorias</strong> esvaziarem OU quando o <strong>Baralho acabar</strong> e não for possível repor o Mercado para 5 cartas. Quem tiver mais camelos ganha <strong>+5 pts</strong> (empate: ninguém ganha). Em caso de empate nos pontos, vence quem tiver mais <strong>Fichas de Bônus</strong>; persistindo, mais <strong>Fichas de Mercadorias</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: DETALHE DA PILHA DE FICHAS (TOCAR NA FICHA) -->
+    <!-- ===================================================================== -->
+    <div id="modal-token-info" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-[#241536] border border-amber-400/40 rounded-2xl p-4 text-center shadow-2xl">
+        <div id="token-info-icon" class="w-12 h-12 mx-auto mb-1"></div>
+        <h4 id="token-info-name" class="font-royal text-base font-extrabold text-amber-300"></h4>
+        <p id="token-info-rule" class="text-[11px] text-purple-200/75 mt-0.5 mb-3"></p>
+        <div id="token-info-values" class="flex flex-wrap justify-center gap-1.5 mb-4"></div>
+        <button id="btn-close-token-info" class="w-full min-h-[44px] rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 font-bold text-xs">
+          Fechar
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+     * 1. CONSTANTES E DEFINIÇÕES OFICIAIS DO JAIPUR
+     * ========================================================================= */
+    const PEER_PREFIX = 'jaipur-br-v1-';
+    const AVATARS = ['👳', '🧕', '🧔', '👸', '🤴', '🧙'];
+
+    const GOODS_CONFIG = {
+      diamond: {
+        id: 'diamond',
+        name: 'Diamante',
+        short: 'Diam.',
+        deckCount: 6,
+        tokens: [7, 7, 5, 5, 5], // Topo -> Base (maior valor no índice 0)
+        expensive: true,
+        bgGradient: 'from-rose-600 via-red-600 to-rose-800',
+        border: 'border-rose-300/70',
+        tokenBg: 'bg-gradient-to-b from-rose-500 to-rose-700 border-rose-200',
+        accent: '#fb7185',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <polygon points="18,12 46,12 58,26 32,56 6,26" fill="#fda4af" stroke="#fff" stroke-width="2.5"/>
+                <polygon points="18,12 32,26 46,12" fill="#ffe4e6"/>
+                <polygon points="6,26 32,26 32,56" fill="#e11d48" opacity="0.8"/>
+                <polygon points="58,26 32,26 32,56" fill="#be123c" opacity="0.9"/>
+                <polyline points="6,26 58,26" stroke="#fff" stroke-width="2" fill="none"/>
+                <polyline points="18,12 22,26 32,56 42,26 46,12" stroke="#fff" stroke-width="1.5" fill="none" opacity="0.8"/>
+              </svg>`
+      },
+      gold: {
+        id: 'gold',
+        name: 'Ouro',
+        short: 'Ouro',
+        deckCount: 6,
+        tokens: [6, 6, 5, 5, 5],
+        expensive: true,
+        bgGradient: 'from-amber-400 via-yellow-500 to-amber-700',
+        border: 'border-yellow-200/80',
+        tokenBg: 'bg-gradient-to-b from-amber-400 to-amber-600 border-yellow-100',
+        accent: '#fbbf24',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <path d="M12 42 L20 28 L44 28 L52 42 Z" fill="#fef08a" stroke="#78350f" stroke-width="2"/>
+                <path d="M8 50 L14 38 L50 38 L56 50 Z" fill="#f59e0b" stroke="#fffbeb" stroke-width="2"/>
+                <path d="M22 28 L27 16 L37 16 L42 28 Z" fill="#fde047" stroke="#fffbeb" stroke-width="2"/>
+                <circle cx="48" cy="18" r="4" fill="#fff" opacity="0.85"/>
+                <path d="M48 10 L48 26 M40 18 L56 18" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+              </svg>`
+      },
+      silver: {
+        id: 'silver',
+        name: 'Prata',
+        short: 'Prata',
+        deckCount: 6,
+        tokens: [5, 5, 5, 5, 5],
+        expensive: true,
+        bgGradient: 'from-slate-400 via-slate-500 to-slate-700',
+        border: 'border-slate-200/80',
+        tokenBg: 'bg-gradient-to-b from-slate-300 to-slate-500 border-white',
+        accent: '#cbd5e1',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <ellipse cx="32" cy="34" rx="22" ry="18" fill="#e2e8f0" stroke="#fff" stroke-width="2.5"/>
+                <ellipse cx="32" cy="34" rx="15" ry="11" fill="#94a3b8" stroke="#f8fafc" stroke-width="1.5"/>
+                <path d="M24 22 L40 46 M40 22 L24 46" stroke="#fff" stroke-width="2" opacity="0.45"/>
+                <circle cx="22" cy="22" r="3" fill="#fff"/>
+              </svg>`
+      },
+      cloth: {
+        id: 'cloth',
+        name: 'Tecido',
+        short: 'Tecido',
+        deckCount: 8,
+        tokens: [5, 3, 3, 2, 2, 1, 1],
+        expensive: false,
+        bgGradient: 'from-purple-500 via-fuchsia-600 to-purple-800',
+        border: 'border-fuchsia-300/70',
+        tokenBg: 'bg-gradient-to-b from-purple-500 to-purple-700 border-fuchsia-200',
+        accent: '#e879f9',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <rect x="12" y="16" width="40" height="34" rx="6" fill="#d946ef" stroke="#fdf4ff" stroke-width="2.5"/>
+                <path d="M12 26 Q32 34 52 26" stroke="#fde047" stroke-width="3" fill="none"/>
+                <path d="M12 36 Q32 44 52 36" stroke="#fde047" stroke-width="3" fill="none"/>
+                <circle cx="32" cy="21" r="3" fill="#fef08a"/>
+              </svg>`
+      },
+      spice: {
+        id: 'spice',
+        name: 'Especiaria',
+        short: 'Espec.',
+        deckCount: 8,
+        tokens: [5, 3, 3, 2, 2, 1, 1],
+        expensive: false,
+        bgGradient: 'from-emerald-500 via-green-600 to-emerald-800',
+        border: 'border-emerald-300/70',
+        tokenBg: 'bg-gradient-to-b from-emerald-500 to-emerald-700 border-emerald-200',
+        accent: '#34d399',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <path d="M10 34 Q32 60 54 34 Z" fill="#854d0e" stroke="#fef08a" stroke-width="2"/>
+                <path d="M14 34 Q24 14 32 18 Q42 12 50 34 Z" fill="#f97316" stroke="#ffedd5" stroke-width="2"/>
+                <circle cx="28" cy="26" r="3" fill="#fde047"/>
+                <circle cx="38" cy="28" r="2.5" fill="#dc2626"/>
+                <circle cx="32" cy="21" r="2.5" fill="#4ade80"/>
+              </svg>`
+      },
+      leather: {
+        id: 'leather',
+        name: 'Couro',
+        short: 'Couro',
+        deckCount: 10,
+        tokens: [4, 3, 2, 1, 1, 1, 1, 1, 1],
+        expensive: false,
+        bgGradient: 'from-amber-700 via-orange-800 to-stone-900',
+        border: 'border-orange-300/60',
+        tokenBg: 'bg-gradient-to-b from-amber-700 to-amber-900 border-amber-300',
+        accent: '#d97706',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <path d="M20 12 Q32 18 44 12 L52 20 Q46 32 52 44 L44 54 Q32 48 20 54 L12 44 Q18 32 12 20 Z" fill="#b45309" stroke="#fde68a" stroke-width="2.5"/>
+                <path d="M24 22 L40 22 M22 32 L42 32 M24 42 L40 42" stroke="#fef3c7" stroke-width="2" stroke-dasharray="3 3" opacity="0.7"/>
+              </svg>`
+      },
+      camel: {
+        id: 'camel',
+        name: 'Camelo',
+        short: 'Camelo',
+        deckCount: 11,
+        tokens: [],
+        expensive: false,
+        bgGradient: 'from-yellow-600 via-amber-600 to-yellow-800',
+        border: 'border-amber-200/80',
+        tokenBg: 'bg-gradient-to-b from-yellow-500 to-amber-700 border-yellow-200',
+        accent: '#facc15',
+        svg: `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <path d="M14 48 L16 34 Q18 26 24 26 Q28 26 30 30 Q34 22 40 22 Q45 22 47 28 L52 22 Q56 18 58 22 Q59 25 55 27 L50 32 L50 48 L45 48 L44 37 L24 38 L22 48 Z" fill="#fef08a" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/>
+                <circle cx="54" cy="22" r="1.4" fill="#451a03"/>
+                <path d="M31 30 Q37 35 43 30" stroke="#dc2626" stroke-width="3" fill="none" stroke-linecap="round"/>
+              </svg>`
+      }
+    };
+
+    const GOOD_TYPES = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
+    const CARD_SORT_ORDER = { diamond: 0, gold: 1, silver: 2, cloth: 3, spice: 4, leather: 5, camel: 6 };
+    const BONUS_POOLS = {
+      3: [1, 1, 2, 2, 2, 3, 3],
+      4: [4, 4, 5, 5, 6, 6],
+      5: [8, 8, 9, 10, 10]
+    };
+
+    /* =========================================================================
+     * 2. MOTOR DE ÁUDIO SINTETIZADO (WEB AUDIO API — ZERO MP3 EXTERNO) + HÁPTICO
+     * ========================================================================= */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = localStorage.getItem('jaipur_muted') === '1';
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        localStorage.setItem('jaipur_muted', this.muted ? '1' : '0');
+        updateSoundButtons();
+        if (!this.muted) this.play('tap');
+      }
+
+      tone(freq, duration, type = 'sine', volume = 0.14, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (_) {}
+      }
+
+      play(kind) {
+        if (this.muted) return;
+        switch (kind) {
+          case 'tap':
+            this.tone(520, 0.06, 'triangle', 0.09);
+            break;
+          case 'draw':
+            this.tone(330, 0.08, 'sine', 0.1, 0);
+            this.tone(490, 0.1, 'triangle', 0.1, 0.05);
+            break;
+          case 'camel':
+            this.tone(280, 0.09, 'triangle', 0.12, 0);
+            this.tone(392, 0.11, 'triangle', 0.12, 0.07);
+            this.tone(523, 0.14, 'sine', 0.11, 0.14);
+            break;
+          case 'exchange':
+            this.tone(420, 0.07, 'triangle', 0.1, 0);
+            this.tone(350, 0.07, 'triangle', 0.1, 0.06);
+            this.tone(540, 0.1, 'sine', 0.12, 0.12);
+            break;
+          case 'sell':
+            this.tone(587, 0.1, 'triangle', 0.13, 0);
+            this.tone(784, 0.12, 'triangle', 0.14, 0.06);
+            this.tone(1046, 0.18, 'sine', 0.15, 0.13);
+            break;
+          case 'turn':
+            this.tone(440, 0.14, 'sine', 0.11, 0);
+            this.tone(659, 0.22, 'triangle', 0.12, 0.09);
+            break;
+          case 'win':
+            [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.15, i * 0.09));
+            break;
+          case 'reaction':
+            this.tone(640, 0.07, 'sine', 0.09, 0);
+            this.tone(880, 0.09, 'sine', 0.08, 0.05);
+            break;
+          case 'error':
+            this.tone(190, 0.14, 'sawtooth', 0.08, 0);
+            break;
+        }
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    function haptic(pattern) {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+     * 3. ESTADO DO CLIENTE, IDENTIDADE PERSISTENTE E SELEÇÃO DE CARTAS
+     * ========================================================================= */
+    function getOrCreatePlayerId() {
+      let id = localStorage.getItem('jaipur_player_id');
+      if (!id) {
+        id = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        localStorage.setItem('jaipur_player_id', id);
+      }
+      return id;
+    }
+
+    const client = {
+      playerId: getOrCreatePlayerId(),
+      nickname: localStorage.getItem('jaipur_nickname') || '',
+      avatar: localStorage.getItem('jaipur_avatar') || AVATARS[0],
+      role: null, // 'host' | 'guest'
+      roomCode: '',
+      peer: null,
+      hostConn: null, // Usado pelo Guest para falar com o Host
+      guestConns: new Map(), // Usado pelo Host: playerId -> DataConnection
+      reconnectTimer: null,
+      heartbeatTimer: null,
+      lastPong: Date.now(),
+
+      // Estado sanitizado recebido do Host para renderização
+      viewState: null,
+      prevTurnPlayerId: null,
+
+      // Estado local de seleção (apenas UI do jogador)
+      selectedMarket: [], // índices no mercado
+      selectedHand: [],   // índices na mão
+      selectedCamels: 0   // quantidade de camelos selecionados para troca
+    };
+
+    // Estado Autoritativo (EXISTE E É MUTADO APENAS NO HOST!)
+    let hostState = null;
+    let botTimeout = null;
+
+    /* =========================================================================
+     * 4. UTILITÁRIOS (SHUFFLE, CÓDIGO DE SALA, TOASTS, CONFETE)
+     * ========================================================================= */
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-[#2a1940]/95 border-amber-400/50 text-amber-100',
+        success: 'bg-emerald-700/95 border-emerald-300/60 text-white',
+        error: 'bg-rose-700/95 border-rose-300/60 text-white'
+      };
+      el.className = `px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md text-center transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function spawnFloatingReaction(emoji, fromMe) {
+      const el = document.createElement('div');
+      el.className = 'floating-emoji text-4xl sm:text-5xl';
+      el.textContent = emoji;
+      const xPercent = fromMe ? (58 + Math.random() * 24) : (18 + Math.random() * 24);
+      el.style.left = `${xPercent}%`;
+      el.style.bottom = fromMe ? '24%' : '62%';
+      document.body.appendChild(el);
+      sfx.play('reaction');
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    function launchConfetti() {
+      const colors = ['#f5b942', '#fb7185', '#34d399', '#38bdf8', '#c084fc', '#fde047'];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece rounded-sm';
+        piece.style.width = `${6 + Math.random() * 6}px`;
+        piece.style.height = `${10 + Math.random() * 8}px`;
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDuration = `${2 + Math.random() * 2}s`;
+        piece.style.animationDelay = `${Math.random() * 0.6}s`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 4600);
+      }
+    }
+
+    function setConnectionBanner(show, text = 'Reconectando à sala...') {
+      const banner = document.getElementById('connection-banner');
+      document.getElementById('connection-banner-text').textContent = text;
+      banner.classList.toggle('hidden', !show);
+    }
+
+    function showScreen(name) {
+      ['home', 'lobby', 'game', 'gameover'].forEach(s => {
+        document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+      });
+    }
+
+    function copyTextSafe(text) {
+      // Usa document.execCommand('copy') como método principal seguro em iframes/mobile
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {}
+      document.body.removeChild(ta);
+
+      if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+        ok = true;
+      }
+      return ok;
+    }
+
+    /* =========================================================================
+     * 5. LÓGICA AUTORITATIVA DO JAIPUR (EXCLUSIVA DO HOST — ANTI-DESYNC)
+     * ========================================================================= */
+    function createInitialHostState(roomCode, hostPlayer) {
+      return {
+        roomCode,
+        phase: 'lobby', // 'lobby' | 'playing' | 'round_end' | 'match_end'
+        sealsToWin: 2,  // Melhor de 3 oficial (2 selos)
+        roundNumber: 0,
+        players: [
+          {
+            id: hostPlayer.id,
+            name: hostPlayer.name,
+            avatar: hostPlayer.avatar,
+            isHost: true,
+            isBot: false,
+            connected: true,
+            seals: 0,
+            hand: [],
+            herd: 0,
+            goodsTokens: [], // { type, value }
+            bonusTokens: []  // { tier, value }
+          }
+        ],
+        deck: [],
+        market: [],
+        discard: [],
+        goodsStacks: {},
+        bonusStacks: {},
+        turnPlayerId: null,
+        lastActionText: '',
+        lastSound: null,
+        roundSummary: null,
+        winnerId: null
+      };
+    }
+
+    function sortHand(hand) {
+      return [...hand].sort((a, b) => CARD_SORT_ORDER[a] - CARD_SORT_ORDER[b]);
+    }
+
+    function setupNewRound(startingPlayerId = null) {
+      if (!hostState || hostState.players.length < 2) return;
+      hostState.roundNumber += 1;
+      hostState.phase = 'playing';
+      hostState.roundSummary = null;
+      hostState.discard = [];
+
+      // 1. Montar baralho oficial de 55 cartas (separando 3 camelos para o mercado)
+      const deck = [];
+      GOOD_TYPES.forEach(type => {
+        for (let i = 0; i < GOODS_CONFIG[type].deckCount; i++) deck.push(type);
+      });
+      // 11 camelos no total: 3 vão direto para o mercado, 8 entram no baralho
+      for (let i = 0; i < GOODS_CONFIG.camel.deckCount - 3; i++) deck.push('camel');
+
+      const shuffled = shuffle(deck);
+
+      // 2. Mercado inicial: 3 camelos + 2 cartas aleatórias do baralho
+      hostState.market = ['camel', 'camel', 'camel', shuffled.pop(), shuffled.pop()];
+
+      // 3. Distribuir 5 cartas para cada jogador (camelos vão direto para o Rebanho!)
+      hostState.players.forEach(p => {
+        p.hand = [];
+        p.herd = 0;
+        p.goodsTokens = [];
+        p.bonusTokens = [];
+        for (let i = 0; i < 5; i++) {
+          const card = shuffled.pop();
+          if (card === 'camel') p.herd += 1;
+          else p.hand.push(card);
+        }
+        p.hand = sortHand(p.hand);
+      });
+
+      hostState.deck = shuffled;
+
+      // 4. Montar pilhas de fichas de mercadorias (maior valor no topo = índice 0)
+      hostState.goodsStacks = {};
+      GOOD_TYPES.forEach(type => {
+        hostState.goodsStacks[type] = [...GOODS_CONFIG[type].tokens];
+      });
+
+      // 5. Embaralhar pilhas de fichas de bônus secretas
+      hostState.bonusStacks = {
+        3: shuffle(BONUS_POOLS[3]),
+        4: shuffle(BONUS_POOLS[4]),
+        5: shuffle(BONUS_POOLS[5])
+      };
+
+      // 6. Definir jogador inicial (Rodada 1 aleatório; demais rodadas: perdedor anterior)
+      if (startingPlayerId && hostState.players.some(p => p.id === startingPlayerId)) {
+        hostState.turnPlayerId = startingPlayerId;
+      } else {
+        const randIdx = Math.floor(Math.random() * 2);
+        hostState.turnPlayerId = hostState.players[randIdx].id;
+      }
+
+      const starter = hostState.players.find(p => p.id === hostState.turnPlayerId);
+      hostState.lastActionText = `Rodada ${hostState.roundNumber} • ${starter.name} começa`;
+      hostState.lastSound = 'turn';
+
+      broadcastGameState();
+      scheduleBotIfNeeded();
+    }
+
+    function countEmptyGoodsStacks(stacks) {
+      return GOOD_TYPES.filter(t => stacks[t].length === 0).length;
+    }
+
+    function refillMarketToFive() {
+      let cannotRefill = false;
+      while (hostState.market.length < 5) {
+        if (hostState.deck.length === 0) {
+          cannotRefill = true;
+          break;
+        }
+        hostState.market.push(hostState.deck.pop());
+      }
+      return cannotRefill;
+    }
+
+    function finishRound(endReason) {
+      const [p0, p1] = hostState.players;
+
+      // Pontuação de cada jogador
+      const calcPlayerStats = (p) => {
+        const goodsPts = p.goodsTokens.reduce((s, t) => s + t.value, 0);
+        const bonusPts = p.bonusTokens.reduce((s, t) => s + t.value, 0);
+        return {
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          goodsPts,
+          goodsCount: p.goodsTokens.length,
+          bonusPts,
+          bonusCount: p.bonusTokens.length,
+          bonusValues: p.bonusTokens.map(b => b.value),
+          herd: p.herd,
+          camelPts: 0,
+          total: goodsPts + bonusPts
+        };
+      };
+
+      const s0 = calcPlayerStats(p0);
+      const s1 = calcPlayerStats(p1);
+
+      // Ficha de Camelo (+5 pontos para quem tiver estritamente MAIS camelos)
+      let camelWinnerId = null;
+      if (s0.herd > s1.herd) {
+        s0.camelPts = 5;
+        s0.total += 5;
+        camelWinnerId = s0.id;
+      } else if (s1.herd > s0.herd) {
+        s1.camelPts = 5;
+        s1.total += 5;
+        camelWinnerId = s1.id;
+      }
+
+      // Determinar vencedor com desempates oficiais do Jaipur
+      let roundWinner = null;
+      let tieBreakerText = '';
+
+      if (s0.total !== s1.total) {
+        roundWinner = s0.total > s1.total ? p0 : p1;
+      } else if (s0.bonusCount !== s1.bonusCount) {
+        roundWinner = s0.bonusCount > s1.bonusCount ? p0 : p1;
+        tieBreakerText = 'Desempate por maior nº de Fichas de Bônus!';
+      } else if (s0.goodsCount !== s1.goodsCount) {
+        roundWinner = s0.goodsCount > s1.goodsCount ? p0 : p1;
+        tieBreakerText = 'Desempate por maior nº de Fichas de Mercadorias!';
+      } else if (s0.herd !== s1.herd) {
+        roundWinner = s0.herd > s1.herd ? p0 : p1;
+        tieBreakerText = 'Desempate por maior Rebanho de Camelos!';
+      } else {
+        // Empate absoluto raríssimo: sorteia
+        roundWinner = Math.random() < 0.5 ? p0 : p1;
+        tieBreakerText = 'Empate absoluto resolvido pelo Marajá!';
+      }
+
+      roundWinner.seals += 1;
+      const roundLoser = roundWinner.id === p0.id ? p1 : p0;
+
+      hostState.roundSummary = {
+        roundNumber: hostState.roundNumber,
+        endReason,
+        tieBreakerText,
+        camelWinnerId,
+        winnerId: roundWinner.id,
+        winnerName: roundWinner.name,
+        loserId: roundLoser.id,
+        stats: [s0, s1]
+      };
+
+      hostState.lastSound = 'win';
+
+      // Verificar se alguém atingiu os Selos necessários para vencer o jogo
+      if (roundWinner.seals >= hostState.sealsToWin) {
+        hostState.phase = 'match_end';
+        hostState.winnerId = roundWinner.id;
+        hostState.lastActionText = `🏆 ${roundWinner.name} venceu a partida!`;
+      } else {
+        hostState.phase = 'round_end';
+        hostState.lastActionText = `🏅 ${roundWinner.name} venceu a Rodada ${hostState.roundNumber}!`;
+      }
+
+      broadcastGameState();
+    }
+
+    /**
+     * Valida e executa uma jogada no Host (Single Source of Truth)
+     * Retorna { ok: boolean, error?: string }
+     */
+    function processHostAction(playerId, action, payload = {}) {
+      if (!hostState || hostState.phase !== 'playing') {
+        return { ok: false, error: 'A partida não está ativa.' };
+      }
+      if (hostState.turnPlayerId !== playerId) {
+        return { ok: false, error: 'Aguarde a sua vez!' };
+      }
+
+      const player = hostState.players.find(p => p.id === playerId);
+      const opponent = hostState.players.find(p => p.id !== playerId);
+      if (!player || !opponent) return { ok: false, error: 'Jogador inválido.' };
+
+      let cannotRefill = false;
+
+      if (action === 'TAKE_ONE') {
+        const idx = payload.marketIndex;
+        if (typeof idx !== 'number' || idx < 0 || idx >= hostState.market.length) {
+          return { ok: false, error: 'Carta do mercado inválida.' };
+        }
+        const card = hostState.market[idx];
+        if (card === 'camel') {
+          return { ok: false, error: 'Use "Pegar Camelos" para levar todos os camelos.' };
+        }
+        if (player.hand.length >= 7) {
+          return { ok: false, error: 'Limite de 7 cartas na mão atingido!' };
+        }
+
+        hostState.market.splice(idx, 1);
+        player.hand.push(card);
+        player.hand = sortHand(player.hand);
+        cannotRefill = refillMarketToFive();
+
+        hostState.lastActionText = `${player.name} pegou 1x ${GOODS_CONFIG[card].name}`;
+        hostState.lastSound = 'draw';
+      }
+      else if (action === 'TAKE_CAMELS') {
+        const camelCount = hostState.market.filter(c => c === 'camel').length;
+        if (camelCount === 0) {
+          return { ok: false, error: 'Não há camelos no mercado.' };
+        }
+        hostState.market = hostState.market.filter(c => c !== 'camel');
+        player.herd += camelCount;
+        cannotRefill = refillMarketToFive();
+
+        hostState.lastActionText = `${player.name} pegou ${camelCount} camelo${camelCount > 1 ? 's' : ''} 🐪`;
+        hostState.lastSound = 'camel';
+      }
+      else if (action === 'EXCHANGE') {
+        const marketIndices = [...new Set(payload.marketIndices || [])];
+        const handIndices = [...new Set(payload.handIndices || [])];
+        const camelsGiven = Number(payload.camelsGiven || 0);
+
+        if (marketIndices.length < 2) {
+          return { ok: false, error: 'Selecione pelo menos 2 mercadorias no mercado para trocar.' };
+        }
+        if (marketIndices.some(i => i < 0 || i >= hostState.market.length)) {
+          return { ok: false, error: 'Seleção do mercado inválida.' };
+        }
+        if (handIndices.some(i => i < 0 || i >= player.hand.length)) {
+          return { ok: false, error: 'Seleção da mão inválida.' };
+        }
+        if (camelsGiven < 0 || camelsGiven > player.herd) {
+          return { ok: false, error: 'Quantidade de camelos inválida.' };
+        }
+
+        const totalGiven = handIndices.length + camelsGiven;
+        if (totalGiven !== marketIndices.length) {
+          return { ok: false, error: `Entregue exatamente ${marketIndices.length} cartas (mão + camelos).` };
+        }
+
+        const takenCards = marketIndices.map(i => hostState.market[i]);
+        if (takenCards.includes('camel')) {
+          return { ok: false, error: 'Não é permitido pegar camelos em uma troca.' };
+        }
+
+        const givenHandCards = handIndices.map(i => player.hand[i]);
+        // Regra oficial: não pode trocar um tipo de mercadoria pelo mesmo tipo
+        const takenSet = new Set(takenCards);
+        for (const g of givenHandCards) {
+          if (takenSet.has(g)) {
+            return { ok: false, error: `Não pode dar e pegar ${GOODS_CONFIG[g].name} na mesma troca.` };
+          }
+        }
+
+        // Regra oficial: limite de 7 cartas após a troca
+        const resultingHandSize = player.hand.length - handIndices.length + takenCards.length;
+        if (resultingHandSize > 7) {
+          return { ok: false, error: `Essa troca deixaria sua mão com ${resultingHandSize}/7 cartas!` };
+        }
+
+        // Executar a troca sem mexer no baralho
+        // Remover do mercado (do maior índice para o menor)
+        marketIndices.sort((a, b) => b - a).forEach(i => hostState.market.splice(i, 1));
+        // Remover da mão
+        handIndices.sort((a, b) => b - a).forEach(i => player.hand.splice(i, 1));
+        // Remover camelos do rebanho
+        player.herd -= camelsGiven;
+
+        // Adicionar novas cartas à mão e devolver dadas ao mercado
+        player.hand.push(...takenCards);
+        player.hand = sortHand(player.hand);
+
+        hostState.market.push(...givenHandCards);
+        for (let c = 0; c < camelsGiven; c++) hostState.market.push('camel');
+
+        hostState.lastActionText = `${player.name} trocou ${takenCards.length} cartas 🔄`;
+        hostState.lastSound = 'exchange';
+      }
+      else if (action === 'SELL') {
+        const handIndices = [...new Set(payload.handIndices || [])];
+        if (handIndices.length === 0) {
+          return { ok: false, error: 'Selecione cartas da mão para vender.' };
+        }
+        if (handIndices.some(i => i < 0 || i >= player.hand.length)) {
+          return { ok: false, error: 'Cartas inválidas.' };
+        }
+
+        const cardsToSell = handIndices.map(i => player.hand[i]);
+        const goodType = cardsToSell[0];
+        if (!GOOD_TYPES.includes(goodType) || !cardsToSell.every(c => c === goodType)) {
+          return { ok: false, error: 'Você só pode vender cartas do mesmo tipo!' };
+        }
+
+        const cfg = GOODS_CONFIG[goodType];
+        if (cfg.expensive && cardsToSell.length < 2) {
+          return { ok: false, error: `${cfg.name} exige venda mínima de 2 cartas!` };
+        }
+
+        // Remover cartas da mão -> pilha de descarte
+        handIndices.sort((a, b) => b - a).forEach(i => player.hand.splice(i, 1));
+        hostState.discard.push(...cardsToSell);
+
+        // Coletar fichas da mercadoria (uma por carta vendida, enquanto houver na pilha)
+        let earnedGoodsPts = 0;
+        const stack = hostState.goodsStacks[goodType];
+        for (let i = 0; i < cardsToSell.length; i++) {
+          if (stack.length > 0) {
+            const val = stack.shift();
+            player.goodsTokens.push({ type: goodType, value: val });
+            earnedGoodsPts += val;
+          }
+        }
+
+        // Coletar ficha de bônus secreta (3, 4 ou 5+ cartas)
+        let bonusTag = '';
+        if (cardsToSell.length >= 3) {
+          const tier = cardsToSell.length >= 5 ? 5 : cardsToSell.length;
+          const bStack = hostState.bonusStacks[tier];
+          if (bStack.length > 0) {
+            const bonusVal = bStack.shift();
+            player.bonusTokens.push({ tier, value: bonusVal });
+            bonusTag = ` + Bônus ${tier}★`;
+          }
+        }
+
+        hostState.lastActionText = `${player.name} vendeu ${cardsToSell.length}x ${cfg.name} (+${earnedGoodsPts}${bonusTag})`;
+        hostState.lastSound = 'sell';
+      }
+      else {
+        return { ok: false, error: 'Ação desconhecida.' };
+      }
+
+      // Verificar condições oficiais de Fim de Rodada
+      const emptyCount = countEmptyGoodsStacks(hostState.goodsStacks);
+      if (emptyCount >= 3) {
+        finishRound('3 pilhas de fichas de mercadorias esgotaram!');
+        return { ok: true };
+      }
+      if (cannotRefill) {
+        finishRound('O baralho acabou e o mercado não pôde ser reposto!');
+        return { ok: true };
+      }
+
+      // Passar a vez para o oponente
+      hostState.turnPlayerId = opponent.id;
+      broadcastGameState();
+      scheduleBotIfNeeded();
+      return { ok: true };
+    }
+
+    /**
+     * Sanitização rigorosa de Informação Privada vs Pública antes de enviar a cada jogador
+     */
+    function sanitizeStateFor(targetPlayerId) {
+      const revealAll = hostState.phase === 'round_end' || hostState.phase === 'match_end';
+
+      return {
+        roomCode: hostState.roomCode,
+        phase: hostState.phase,
+        sealsToWin: hostState.sealsToWin,
+        roundNumber: hostState.roundNumber,
+        deckCount: hostState.deck.length,
+        market: [...hostState.market],
+        goodsStacks: JSON.parse(JSON.stringify(hostState.goodsStacks)),
+        bonusCounts: {
+          3: hostState.bonusStacks[3] ? hostState.bonusStacks[3].length : 0,
+          4: hostState.bonusStacks[4] ? hostState.bonusStacks[4].length : 0,
+          5: hostState.bonusStacks[5] ? hostState.bonusStacks[5].length : 0
+        },
+        turnPlayerId: hostState.turnPlayerId,
+        lastActionText: hostState.lastActionText,
+        lastSound: hostState.lastSound,
+        roundSummary: hostState.roundSummary,
+        winnerId: hostState.winnerId,
+        players: hostState.players.map(p => {
+          const isTarget = p.id === targetPlayerId;
+          const goodsScore = p.goodsTokens.reduce((s, t) => s + t.value, 0);
+          const bonusScore = p.bonusTokens.reduce((s, t) => s + t.value, 0);
+
+          return {
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            isHost: p.isHost,
+            isBot: p.isBot,
+            connected: p.connected,
+            seals: p.seals,
+            herd: p.herd,
+            handCount: p.hand.length,
+            // MÃO PRIVADA: enviada apenas ao dono!
+            hand: isTarget ? [...p.hand] : null,
+            goodsScore,
+            goodsTokenCount: p.goodsTokens.length,
+            bonusTokenCount: p.bonusTokens.length,
+            // VALOR DOS BÔNUS: secreto para o oponente até o fim da rodada!
+            bonusScore: (isTarget || revealAll) ? bonusScore : null
+          };
+        })
+      };
+    }
+
+    function broadcastGameState() {
+      if (!hostState) return;
+      // 1. Atualiza o próprio Host localmente
+      const hostView = sanitizeStateFor(client.playerId);
+      applyIncomingState(hostView);
+
+      // 2. Envia visão sanitizada para o Guest conectado via PeerJS
+      hostState.players.forEach(p => {
+        if (p.id === client.playerId || p.isBot) return;
+        const conn = client.guestConns.get(p.id);
+        if (conn && conn.open) {
+          conn.send({ type: 'STATE', state: sanitizeStateFor(p.id) });
+        }
+      });
+    }
+
+    /* =========================================================================
+     * 6. BOT IA OPCIONAL (SOLO / TESTE RÁPIDO NA SALA)
+     * ========================================================================= */
+    function scheduleBotIfNeeded() {
+      if (botTimeout) {
+        clearTimeout(botTimeout);
+        botTimeout = null;
+      }
+      if (!hostState || hostState.phase !== 'playing') return;
+      const current = hostState.players.find(p => p.id === hostState.turnPlayerId);
+      if (!current || !current.isBot) return;
+
+      botTimeout = setTimeout(() => {
+        executeBotTurn(current);
+      }, 950);
+    }
+
+    function executeBotTurn(bot) {
+      if (!hostState || hostState.phase !== 'playing' || hostState.turnPlayerId !== bot.id) return;
+
+      // Agrupar mão do bot por tipo
+      const groups = {};
+      bot.hand.forEach((card, idx) => {
+        if (!groups[card]) groups[card] = [];
+        groups[card].push(idx);
+      });
+
+      // 1. Vender conjuntos de 3+ cartas (para ganhar bônus!) ou 2+ de itens preciosos com fichas boas
+      let bestSell = null;
+      let bestSellScore = -1;
+      Object.entries(groups).forEach(([type, indices]) => {
+        const cfg = GOODS_CONFIG[type];
+        if (cfg.expensive && indices.length < 2) return;
+        const stack = hostState.goodsStacks[type];
+        let val = 0;
+        for (let i = 0; i < Math.min(indices.length, stack.length); i++) val += stack[i];
+        if (indices.length >= 3) val += indices.length * 2.5;
+        if (indices.length >= 3 || (cfg.expensive && indices.length >= 2 && val >= 10) || (bot.hand.length === 7 && indices.length >= 2)) {
+          if (val > bestSellScore) {
+            bestSellScore = val;
+            bestSell = indices;
+          }
+        }
+      });
+
+      if (bestSell) {
+        processHostAction(bot.id, 'SELL', { handIndices: bestSell });
+        return;
+      }
+
+      // 2. Pegar 1 carta valiosa ou que complete conjunto se mão < 7
+      const marketNonCamels = hostState.market
+        .map((c, idx) => ({ c, idx }))
+        .filter(x => x.c !== 'camel');
+
+      if (bot.hand.length < 7 && marketNonCamels.length > 0) {
+        let bestPick = null;
+        let bestPickScore = -1;
+        marketNonCamels.forEach(({ c, idx }) => {
+          const stackTop = hostState.goodsStacks[c][0] || 0;
+          const alreadyHas = (groups[c] ? groups[c].length : 0);
+          const score = stackTop + alreadyHas * 4 + (GOODS_CONFIG[c].expensive ? 2 : 0);
+          if (score > bestPickScore) {
+            bestPickScore = score;
+            bestPick = idx;
+          }
+        });
+        const camelsInMarket = hostState.market.filter(c => c === 'camel').length;
+        // Se houver 3+ camelos e a carta não for super urgente, pega camelos
+        if (camelsInMarket >= 3 && bestPickScore < 11) {
+          processHostAction(bot.id, 'TAKE_CAMELS');
+          return;
+        }
+        if (bestPick !== null) {
+          processHostAction(bot.id, 'TAKE_ONE', { marketIndex: bestPick });
+          return;
+        }
+      }
+
+      // 3. Tentar trocar se mão cheia ou camelos disponíveis
+      if (marketNonCamels.length >= 2) {
+        const want = marketNonCamels
+          .sort((a, b) => ((hostState.goodsStacks[b.c][0] || 0) - (hostState.goodsStacks[a.c][0] || 0)))
+          .slice(0, 2);
+        const wantTypes = new Set(want.map(w => w.c));
+        const giveHand = [];
+        bot.hand.forEach((c, idx) => {
+          if (!wantTypes.has(c) && giveHand.length < 2 && !GOODS_CONFIG[c].expensive) {
+            giveHand.push(idx);
+          }
+        });
+        const needCamels = 2 - giveHand.length;
+        if (needCamels <= bot.herd && (bot.hand.length - giveHand.length + 2) <= 7) {
+          const res = processHostAction(bot.id, 'EXCHANGE', {
+            marketIndices: want.map(w => w.idx),
+            handIndices: giveHand,
+            camelsGiven: needCamels
+          });
+          if (res.ok) return;
+        }
+      }
+
+      // 4. Pegar camelos se houver algum
+      if (hostState.market.includes('camel')) {
+        processHostAction(bot.id, 'TAKE_CAMELS');
+        return;
+      }
+
+      // 5. Fallback: vender qualquer carta legal disponível
+      for (const [type, indices] of Object.entries(groups)) {
+        if (!GOODS_CONFIG[type].expensive || indices.length >= 2) {
+          processHostAction(bot.id, 'SELL', { handIndices: indices });
+          return;
+        }
+      }
+
+      // 6. Fallback final: pegar primeira carta se couber
+      if (bot.hand.length < 7 && marketNonCamels.length > 0) {
+        processHostAction(bot.id, 'TAKE_ONE', { marketIndex: marketNonCamels[0].idx });
+      }
+    }
+
+    /* =========================================================================
+     * 7. CAMADA DE REDE PEERJS (WEBRTC P2P + RECONEXÃO AUTOMÁTICA)
+     * ========================================================================= */
+    function cleanupPeer() {
+      if (client.heartbeatTimer) { clearInterval(client.heartbeatTimer); client.heartbeatTimer = null; }
+      if (client.reconnectTimer) { clearTimeout(client.reconnectTimer); client.reconnectTimer = null; }
+      if (botTimeout) { clearTimeout(botTimeout); botTimeout = null; }
+      if (client.hostConn) {
+        try { client.hostConn.close(); } catch (_) {}
+        client.hostConn = null;
+      }
+      client.guestConns.forEach(c => { try { c.close(); } catch (_) {} });
+      client.guestConns.clear();
+      if (client.peer) {
+        try { client.peer.destroy(); } catch (_) {}
+        client.peer = null;
+      }
+      setConnectionBanner(false);
+    }
+
+    function saveSession(roomCode, role) {
+      localStorage.setItem('jaipur_last_room', roomCode);
+      localStorage.setItem('jaipur_last_role', role);
+    }
+
+    function clearSession() {
+      localStorage.removeItem('jaipur_last_room');
+      localStorage.removeItem('jaipur_last_role');
+    }
+
+    function createRoomAsHost(forcedCode = null) {
+      const nick = getValidNickname();
+      if (!nick) return;
+      cleanupPeer();
+
+      const roomCode = forcedCode || generateRoomCode();
+      client.role = 'host';
+      client.roomCode = roomCode;
+      saveSession(roomCode, 'host');
+
+      setConnectionBanner(true, `Criando sala ${roomCode}...`);
+
+      const peerId = PEER_PREFIX + roomCode;
+      const peer = new Peer(peerId, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+      client.peer = peer;
+
+      peer.on('open', () => {
+        setConnectionBanner(false);
+        hostState = createInitialHostState(roomCode, {
+          id: client.playerId,
+          name: client.nickname,
+          avatar: client.avatar
+        });
+        broadcastGameState();
+        showToast(`Sala ${roomCode} criada!`, 'success');
+        sfx.play('turn');
+      });
+
+      peer.on('connection', (conn) => {
+        setupHostIncomingConnection(conn);
+      });
+
+      peer.on('disconnected', () => {
+        if (client.peer && !client.peer.destroyed) {
+          setConnectionBanner(true, 'Sinal oscilou, reconectando...');
+          client.peer.reconnect();
+        }
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          if (!forcedCode) {
+            createRoomAsHost(generateRoomCode());
+          } else {
+            setConnectionBanner(false);
+            showToast('Esta sala já está ativa em outro dispositivo.', 'error');
+          }
+        } else {
+          setConnectionBanner(false);
+          showToast('Erro de conexão P2P. Tente novamente.', 'error');
+        }
+      });
+    }
+
+    function setupHostIncomingConnection(conn) {
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'PING') {
+          if (conn.open) conn.send({ type: 'PONG' });
+          return;
+        }
+
+        if (msg.type === 'JOIN') {
+          const { playerId, name, avatar } = msg;
+          if (!hostState) return;
+
+          // Verificar se é reconexão de jogador já existente
+          let existing = hostState.players.find(p => p.id === playerId);
+          if (existing) {
+            existing.connected = true;
+            existing.name = name || existing.name;
+            existing.avatar = avatar || existing.avatar;
+            client.guestConns.set(playerId, conn);
+            conn._playerId = playerId;
+            showToast(`${existing.name} reconectou!`, 'success');
+            broadcastGameState();
+            return;
+          }
+
+          // Se houver Bot no lobby e entrar um humano, substitui o Bot!
+          const botIdx = hostState.players.findIndex(p => p.isBot);
+          if (hostState.phase === 'lobby' && botIdx !== -1) {
+            hostState.players.splice(botIdx, 1);
+          }
+
+          if (hostState.players.length >= 2) {
+            conn.send({ type: 'REJECT', reason: 'A sala já está cheia (máximo 2 jogadores no Jaipur).' });
+            setTimeout(() => conn.close(), 300);
+            return;
+          }
+
+          hostState.players.push({
+            id: playerId,
+            name: (name || 'Mercador').slice(0, 14),
+            avatar: avatar || AVATARS[1],
+            isHost: false,
+            isBot: false,
+            connected: true,
+            seals: 0,
+            hand: [],
+            herd: 0,
+            goodsTokens: [],
+            bonusTokens: []
+          });
+          client.guestConns.set(playerId, conn);
+          conn._playerId = playerId;
+          sfx.play('turn');
+          haptic(30);
+          showToast(`${name} entrou na sala!`, 'success');
+          broadcastGameState();
+          return;
+        }
+
+        if (msg.type === 'ACTION') {
+          const pid = conn._playerId;
+          if (!pid) return;
+          const result = processHostAction(pid, msg.action, msg.payload);
+          if (!result.ok && conn.open) {
+            conn.send({ type: 'ERROR', message: result.error });
+          }
+          return;
+        }
+
+        if (msg.type === 'REACTION') {
+          spawnFloatingReaction(msg.emoji, false);
+          return;
+        }
+      });
+
+      conn.on('close', () => {
+        const pid = conn._playerId;
+        if (pid && hostState) {
+          const p = hostState.players.find(x => x.id === pid);
+          if (p && client.guestConns.get(pid) === conn) {
+            p.connected = false;
+            showToast(`${p.name} desconectou. Aguardando reconexão...`, 'info');
+            broadcastGameState();
+          }
+        }
+      });
+    }
+
+    function joinRoomAsGuest(rawCode, isAutoReconnect = false) {
+      const nick = getValidNickname();
+      if (!nick) return;
+      const roomCode = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (roomCode.length !== 4) {
+        showToast('Digite um código de sala com 4 caracteres.', 'error');
+        sfx.play('error');
+        return;
+      }
+
+      cleanupPeer();
+      client.role = 'guest';
+      client.roomCode = roomCode;
+      saveSession(roomCode, 'guest');
+
+      setConnectionBanner(true, isAutoReconnect ? `Reconectando à sala ${roomCode}...` : `Entrando na sala ${roomCode}...`);
+
+      const peer = new Peer(undefined, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+      client.peer = peer;
+
+      const connectToHost = () => {
+        if (!client.peer || client.peer.destroyed) return;
+        const conn = client.peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+        client.hostConn = conn;
+
+        const openTimeout = setTimeout(() => {
+          if (!conn.open) {
+            setConnectionBanner(false);
+            if (!client.viewState) {
+              showToast(`Sala ${roomCode} não encontrada ou offline.`, 'error');
+              cleanupPeer();
+            } else {
+              scheduleGuestReconnect();
+            }
+          }
+        }, 7000);
+
+        conn.on('open', () => {
+          clearTimeout(openTimeout);
+          setConnectionBanner(false);
+          client.lastPong = Date.now();
+          conn.send({
+            type: 'JOIN',
+            playerId: client.playerId,
+            name: client.nickname,
+            avatar: client.avatar
+          });
+          startGuestHeartbeat();
+        });
+
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'PONG') {
+            client.lastPong = Date.now();
+            return;
+          }
+          if (msg.type === 'REJECT') {
+            clearSession();
+            cleanupPeer();
+            showScreen('home');
+            showToast(msg.reason || 'Não foi possível entrar na sala.', 'error');
+            return;
+          }
+          if (msg.type === 'ERROR') {
+            showToast(msg.message, 'error');
+            sfx.play('error');
+            return;
+          }
+          if (msg.type === 'REACTION') {
+            spawnFloatingReaction(msg.emoji, false);
+            return;
+          }
+          if (msg.type === 'STATE') {
+            applyIncomingState(msg.state);
+          }
+        });
+
+        conn.on('close', () => {
+          clearTimeout(openTimeout);
+          if (client.role === 'guest' && client.viewState) {
+            scheduleGuestReconnect();
+          }
+        });
+
+        conn.on('error', () => {
+          clearTimeout(openTimeout);
+          if (client.role === 'guest' && client.viewState) {
+            scheduleGuestReconnect();
+          }
+        });
+      };
+
+      peer.on('open', () => {
+        connectToHost();
+      });
+
+      peer.on('disconnected', () => {
+        if (client.peer && !client.peer.destroyed) {
+          setConnectionBanner(true, 'Reconectando sinal...');
+          client.peer.reconnect();
+        }
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') {
+          setConnectionBanner(false);
+          if (!client.viewState) {
+            showToast(`Sala ${roomCode} não encontrada!`, 'error');
+            cleanupPeer();
+          } else {
+            scheduleGuestReconnect();
+          }
+        }
+      });
+    }
+
+    function startGuestHeartbeat() {
+      if (client.heartbeatTimer) clearInterval(client.heartbeatTimer);
+      client.heartbeatTimer = setInterval(() => {
+        if (client.role !== 'guest') return;
+        if (client.hostConn && client.hostConn.open) {
+          client.hostConn.send({ type: 'PING' });
+          if (Date.now() - client.lastPong > 12000) {
+            scheduleGuestReconnect();
+          }
+        } else {
+          scheduleGuestReconnect();
+        }
+      }, 4000);
+    }
+
+    function scheduleGuestReconnect() {
+      if (client.reconnectTimer || client.role !== 'guest' || !client.roomCode) return;
+      setConnectionBanner(true, `Conexão perdida. Reconectando à sala ${client.roomCode}...`);
+      client.reconnectTimer = setTimeout(() => {
+        client.reconnectTimer = null;
+        if (client.role === 'guest' && client.roomCode) {
+          joinRoomAsGuest(client.roomCode, true);
+        }
+      }, 2500);
+    }
+
+    // Resiliência quando a tela do celular apaga ou o jogador troca de aba
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (client.peer && client.peer.disconnected && !client.peer.destroyed) {
+          client.peer.reconnect();
+        }
+        if (client.role === 'guest' && client.roomCode && (!client.hostConn || !client.hostConn.open)) {
+          joinRoomAsGuest(client.roomCode, true);
+        }
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (client.role === 'guest' && client.roomCode && (!client.hostConn || !client.hostConn.open)) {
+        joinRoomAsGuest(client.roomCode, true);
+      } else if (client.role === 'host' && client.peer && client.peer.disconnected) {
+        client.peer.reconnect();
+      }
+    });
+
+    // Envia ação do jogador atual (Host executa direto; Guest envia ao Host)
+    function dispatchPlayerAction(action, payload = {}) {
+      if (client.role === 'host') {
+        const res = processHostAction(client.playerId, action, payload);
+        if (!res.ok) {
+          showToast(res.error, 'error');
+          sfx.play('error');
+          haptic(40);
+        } else {
+          clearSelections();
+        }
+      } else if (client.role === 'guest') {
+        if (!client.hostConn || !client.hostConn.open) {
+          showToast('Reconectando ao anfitrião...', 'info');
+          return;
+        }
+        client.hostConn.send({ type: 'ACTION', action, payload });
+        clearSelections();
+      }
+    }
+
+    function sendReaction(emoji) {
+      spawnFloatingReaction(emoji, true);
+      haptic(15);
+      document.getElementById('reaction-drawer').classList.add('hidden');
+      if (client.role === 'host') {
+        client.guestConns.forEach(c => {
+          if (c.open) c.send({ type: 'REACTION', emoji });
+        });
+      } else if (client.role === 'guest' && client.hostConn && client.hostConn.open) {
+        client.hostConn.send({ type: 'REACTION', emoji });
+      }
+    }
+
+    /* =========================================================================
+     * 8. RENDERIZAÇÃO DE UI (LOBBY, TABULEIRO, CARTAS, FICHAS, MODAIS)
+     * ========================================================================= */
+    function clearSelections() {
+      client.selectedMarket = [];
+      client.selectedHand = [];
+      client.selectedCamels = 0;
+    }
+
+    function applyIncomingState(newState) {
+      const prevPhase = client.viewState ? client.viewState.phase : null;
+      const prevTurn = client.viewState ? client.viewState.turnPlayerId : null;
+      client.viewState = newState;
+
+      // Limpar seleções quando o estado do jogo muda
+      clearSelections();
+
+      // Som e vibração quando muda estado ou chega a vez do jogador
+      if (newState.phase === 'playing') {
+        if (newState.lastSound) sfx.play(newState.lastSound);
+        if (newState.turnPlayerId === client.playerId && prevTurn !== client.playerId) {
+          haptic([25, 45, 25]);
+          if (prevPhase === 'playing') {
+            setTimeout(() => sfx.play('turn'), 180);
+          }
+        }
+      } else if (newState.phase === 'round_end' && prevPhase !== 'round_end') {
+        sfx.play('win');
+        haptic([40, 60, 80]);
+      } else if (newState.phase === 'match_end' && prevPhase !== 'match_end') {
+        sfx.play('win');
+        haptic([50, 50, 120]);
+        launchConfetti();
+      }
+
+      renderAll();
+    }
+
+    function renderAll() {
+      const st = client.viewState;
+      if (!st) return;
+
+      if (st.phase === 'lobby') {
+        document.getElementById('modal-round-end').classList.add('hidden');
+        showScreen('lobby');
+        renderLobby(st);
+      } else if (st.phase === 'playing' || st.phase === 'round_end') {
+        showScreen('game');
+        renderGame(st);
+        if (st.phase === 'round_end') {
+          renderRoundEndModal(st);
+        } else {
+          document.getElementById('modal-round-end').classList.add('hidden');
+        }
+      } else if (st.phase === 'match_end') {
+        document.getElementById('modal-round-end').classList.add('hidden');
+        showScreen('gameover');
+        renderGameOver(st);
+      }
+    }
+
+    function renderLobby(st) {
+      document.getElementById('lobby-room-code').textContent = st.roomCode;
+      document.getElementById('lobby-player-count').textContent = `${st.players.length} / 2`;
+
+      const list = document.getElementById('lobby-players-list');
+      list.innerHTML = '';
+
+      for (let i = 0; i < 2; i++) {
+        const p = st.players[i];
+        if (p) {
+          const isMe = p.id === client.playerId;
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between p-3 rounded-xl bg-[#160d22] border border-amber-400/25';
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-xl shrink-0">
+                ${p.avatar}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</span>
+                  ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">VOCÊ</span>' : ''}
+                  ${p.isHost ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 font-bold">HOST</span>' : ''}
+                  ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/30 text-sky-200 font-bold">BOT IA</span>' : ''}
+                </div>
+                <span class="text-[11px] ${p.connected ? 'text-emerald-400' : 'text-amber-400'} font-medium">
+                  ${p.connected ? '● Conectado e pronto' : '○ Reconectando...'}
+                </span>
+              </div>
+            </div>
+            ${p.isBot && client.role === 'host' ? '<button id="btn-remove-bot" class="min-h-[36px] px-2.5 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold">Remover</button>' : ''}
+          `;
+          list.appendChild(row);
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'flex items-center justify-center gap-2 p-3.5 rounded-xl border border-dashed border-purple-400/30 text-purple-300/60 text-xs font-medium';
+          empty.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span><span>Aguardando 2º Mercador entrar...</span>`;
+          list.appendChild(empty);
+        }
+      }
+
+      const removeBotBtn = document.getElementById('btn-remove-bot');
+      if (removeBotBtn) {
+        removeBotBtn.onclick = () => {
+          if (!hostState) return;
+          hostState.players = hostState.players.filter(x => !x.isBot);
+          broadcastGameState();
+        };
+      }
+
+      // Controles de Host vs Guest
+      const isHost = client.role === 'host';
+      document.getElementById('lobby-settings').classList.toggle('opacity-60', !isHost);
+      document.querySelectorAll('.seal-setting-btn').forEach(btn => {
+        const val = Number(btn.dataset.seals);
+        const active = st.sealsToWin === val;
+        btn.className = `seal-setting-btn min-h-[36px] px-3 rounded-lg font-bold border transition ${
+          active ? 'bg-amber-400 text-[#1d0f05] border-amber-300' : 'bg-white/5 text-purple-200 border-white/15'
+        }`;
+        btn.disabled = !isHost;
+      });
+
+      const startBtn = document.getElementById('btn-start-game');
+      const addBotBtn = document.getElementById('btn-add-bot');
+      const guestWait = document.getElementById('lobby-guest-wait');
+
+      if (isHost) {
+        startBtn.classList.remove('hidden');
+        startBtn.disabled = st.players.length < 2;
+        addBotBtn.classList.toggle('hidden', st.players.length >= 2);
+        guestWait.classList.add('hidden');
+      } else {
+        startBtn.classList.add('hidden');
+        addBotBtn.classList.add('hidden');
+        guestWait.classList.remove('hidden');
+      }
+    }
+
+    function renderSealsHtml(seals, totalRequired) {
+      let html = '';
+      for (let i = 0; i < totalRequired; i++) {
+        const earned = i < seals;
+        html += `<span class="text-xs ${earned ? 'opacity-100 scale-110' : 'opacity-25 grayscale'}" title="Selo de Excelência">🏅</span>`;
+      }
+      return html;
+    }
+
+    function renderGame(st) {
+      const me = st.players.find(p => p.id === client.playerId);
+      const opp = st.players.find(p => p.id !== client.playerId);
+      if (!me || !opp) return;
+
+      const isMyTurn = st.phase === 'playing' && st.turnPlayerId === me.id;
+
+      // 1. Oponente (topo)
+      document.getElementById('opp-avatar').textContent = opp.avatar;
+      document.getElementById('opp-name').textContent = opp.name;
+      document.getElementById('opp-seals').innerHTML = renderSealsHtml(opp.seals, st.sealsToWin);
+      document.getElementById('opp-hand-count').textContent = opp.handCount;
+      document.getElementById('opp-herd-count').textContent = opp.herd;
+      document.getElementById('opp-score-public').textContent = opp.goodsScore;
+      document.getElementById('opp-bonus-hidden').textContent = opp.bonusTokenCount > 0 ? `+${opp.bonusTokenCount}★` : '';
+      const dot = document.getElementById('opp-status-dot');
+      dot.className = `absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#12091c] ${opp.connected ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'}`;
+
+      // 2. Fichas de Mercadorias
+      const tokensGrid = document.getElementById('goods-tokens-grid');
+      tokensGrid.innerHTML = '';
+      GOOD_TYPES.forEach(type => {
+        const cfg = GOODS_CONFIG[type];
+        const stack = st.goodsStacks[type] || [];
+        const isEmpty = stack.length === 0;
+        const topVal = isEmpty ? '—' : stack[0];
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex flex-col items-center justify-center py-1 px-0.5 rounded-xl border transition active:scale-95 ${
+          isEmpty
+            ? 'bg-white/[0.03] border-white/10 opacity-45'
+            : 'bg-[#231435]/90 border-amber-400/20 hover:border-amber-400/50'
+        }`;
+        btn.onclick = () => openTokenInfoModal(type, stack);
+        btn.innerHTML = `
+          <div class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 flex items-center justify-center token-coin ${isEmpty ? 'bg-slate-800 border-slate-600' : cfg.tokenBg}">
+            <span class="font-extrabold text-sm sm:text-base text-white drop-shadow">${topVal}</span>
+            <span class="absolute -bottom-1 -right-1 text-[9px] font-extrabold px-1 rounded-full bg-[#140c1c] text-amber-200 border border-white/20 leading-tight">
+              ${stack.length}
+            </span>
+          </div>
+          <div class="flex items-center gap-0.5 mt-1">
+            <span class="w-3 h-3 inline-block">${cfg.svg}</span>
+            <span class="text-[9px] font-bold text-amber-100/80 truncate">${cfg.short}</span>
+          </div>
+        `;
+        tokensGrid.appendChild(btn);
+      });
+
+      // Bônus e pilhas vazias
+      document.getElementById('bonus-3-count').textContent = st.bonusCounts[3];
+      document.getElementById('bonus-4-count').textContent = st.bonusCounts[4];
+      document.getElementById('bonus-5-count').textContent = st.bonusCounts[5];
+      const emptyStacks = countEmptyGoodsStacks(st.goodsStacks);
+      document.getElementById('empty-stacks-count').textContent = emptyStacks;
+      document.getElementById('empty-stacks-pill').classList.toggle('border', emptyStacks >= 2);
+      document.getElementById('empty-stacks-pill').classList.toggle('border-rose-400/60', emptyStacks >= 2);
+
+      // 3. Banner de Turno
+      const banner = document.getElementById('turn-banner');
+      const turnIcon = document.getElementById('turn-icon');
+      const turnText = document.getElementById('turn-text');
+      document.getElementById('last-action-text').textContent = st.lastActionText || `Rodada ${st.roundNumber}`;
+
+      if (isMyTurn) {
+        banner.className = 'rounded-xl px-3 py-1.5 flex items-center justify-between border bg-gradient-to-r from-amber-500/25 via-emerald-500/20 to-amber-500/20 border-amber-400/60 text-amber-200 turn-active-glow';
+        turnIcon.textContent = '✨';
+        turnText.textContent = 'SUA VEZ — Pegue, Troque ou Venda';
+      } else {
+        banner.className = 'rounded-xl px-3 py-1.5 flex items-center justify-between border bg-white/5 border-white/10 text-purple-200/80';
+        turnIcon.textContent = '⏳';
+        turnText.textContent = `Vez de ${opp.name}...`;
+      }
+
+      // 4. Baralho e Mercado
+      document.getElementById('deck-count').textContent = st.deckCount;
+      const deckBadge = document.getElementById('deck-badge');
+      if (st.deckCount === 0) {
+        deckBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/35 border border-rose-400 text-rose-100 animate-pulse';
+      } else {
+        deckBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2c1a40] border border-amber-400/30 text-amber-200';
+      }
+
+      renderMarketCards(st, isMyTurn);
+
+      // 5. Status Pessoal + Mão
+      document.getElementById('me-avatar').textContent = me.avatar;
+      document.getElementById('me-name').textContent = me.name;
+      document.getElementById('me-seals').innerHTML = renderSealsHtml(me.seals, st.sealsToWin);
+      const myTotalKnown = me.goodsScore + (me.bonusScore || 0);
+      document.getElementById('me-score').textContent = myTotalKnown;
+      const handLimitEl = document.getElementById('me-hand-limit');
+      handLimitEl.textContent = `🎴 ${me.hand.length}/7`;
+      handLimitEl.className = `text-[11px] font-bold px-1.5 py-0.5 rounded-md ${
+        me.hand.length >= 7 ? 'bg-rose-500/30 text-rose-200 border border-rose-400/50' : 'bg-white/5 text-purple-200'
+      }`;
+
+      renderHerdButton(me, isMyTurn);
+      renderPlayerHand(me, isMyTurn);
+      renderActionBar(st, me, isMyTurn);
+    }
+
+    function createCardElement(type, { isSelected = false, selectedClass = 'selected', compact = false, onClick = null }) {
+      const cfg = GOODS_CONFIG[type];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `jaipur-card flex flex-col items-center justify-between border-2 bg-gradient-to-b ${cfg.bgGradient} ${cfg.border} ${
+        compact ? 'w-full max-w-[66px] h-[84px] sm:h-[94px] p-1' : 'w-full aspect-[3/4.1] max-h-[118px] p-1.5'
+      } ${isSelected ? selectedClass : ''}`;
+
+      btn.innerHTML = `
+        <div class="w-full flex items-center justify-between text-[8px] font-extrabold text-white/90 leading-none">
+          <span>${cfg.expensive ? '★' : '•'}</span>
+          ${type === 'camel' ? '<span>🐪</span>' : ''}
+        </div>
+        <div class="${compact ? 'w-9 h-9 sm:w-10 sm:h-10' : 'w-10 h-10 sm:w-12 sm:h-12'} flex items-center justify-center">
+          ${cfg.svg}
+        </div>
+        <span class="text-[9px] sm:text-[10px] font-extrabold text-white drop-shadow leading-none truncate w-full text-center">
+          ${cfg.short}
+        </span>
+      `;
+      if (onClick) btn.onclick = onClick;
+      return btn;
+    }
+
+    function renderMarketCards(st, isMyTurn) {
+      const container = document.getElementById('market-cards');
+      container.innerHTML = '';
+
+      st.market.forEach((cardType, idx) => {
+        const isSelected = client.selectedMarket.includes(idx);
+        const cardEl = createCardElement(cardType, {
+          isSelected,
+          selectedClass: 'market-selected',
+          compact: false,
+          onClick: () => onMarketCardTap(idx, cardType, isMyTurn)
+        });
+        cardEl.classList.add('animate-card-in');
+        container.appendChild(cardEl);
+      });
+    }
+
+    function renderPlayerHand(me, isMyTurn) {
+      const container = document.getElementById('player-hand');
+      container.innerHTML = '';
+
+      if (!me.hand || me.hand.length === 0) {
+        container.innerHTML = `<div class="text-xs text-purple-300/50 font-medium self-center">Sua mão está vazia — pegue cartas do mercado!</div>`;
+        return;
+      }
+
+      me.hand.forEach((cardType, idx) => {
+        const isSelected = client.selectedHand.includes(idx);
+        const cardEl = createCardElement(cardType, {
+          isSelected,
+          selectedClass: 'selected',
+          compact: true,
+          onClick: () => onHandCardTap(idx, cardType, isMyTurn)
+        });
+        // Quando tiver 6 ou 7 cartas, leve sobreposição elegante para caber folgado no celular
+        if (me.hand.length >= 6) {
+          cardEl.style.minWidth = '44px';
+        }
+        container.appendChild(cardEl);
+      });
+    }
+
+    function renderHerdButton(me, isMyTurn) {
+      const btn = document.getElementById('btn-herd-select');
+      const decBtn = document.getElementById('btn-herd-dec');
+      const label = document.getElementById('me-herd-label');
+
+      if (client.selectedCamels > 0) {
+        label.textContent = `${client.selectedCamels}/${me.herd}`;
+        btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-amber-400 text-[#1d0f05] border-2 border-yellow-200 font-extrabold text-xs flex items-center gap-1 shadow-lg active:scale-95 transition';
+        decBtn.classList.remove('hidden');
+      } else {
+        label.textContent = `${me.herd}`;
+        btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 font-extrabold text-xs flex items-center gap-1.5 active:scale-95 transition';
+        decBtn.classList.add('hidden');
+      }
+
+      btn.onclick = () => {
+        if (!isMyTurn) {
+          showToast('Aguarde a sua vez para selecionar camelos.', 'info');
+          return;
+        }
+        if (me.herd === 0) {
+          showToast('Você não tem camelos no rebanho.', 'info');
+          return;
+        }
+        if (client.selectedCamels < me.herd) {
+          client.selectedCamels += 1;
+          sfx.play('tap');
+          haptic(12);
+          renderHerdButton(me, isMyTurn);
+          renderActionBar(client.viewState, me, isMyTurn);
+        }
+      };
+
+      decBtn.onclick = () => {
+        if (client.selectedCamels > 0) {
+          client.selectedCamels -= 1;
+          sfx.play('tap');
+          renderHerdButton(me, isMyTurn);
+          renderActionBar(client.viewState, me, isMyTurn);
+        }
+      };
+    }
+
+    /* =========================================================================
+     * 9. INTERAÇÃO INTELIGENTE DE TOQUE (SELEÇÃO + BARRA DE AÇÕES CONTEXTUAIS)
+     * ========================================================================= */
+    function onMarketCardTap(idx, cardType, isMyTurn) {
+      if (!isMyTurn) {
+        showToast('Aguarde a jogada do oponente.', 'info');
+        return;
+      }
+      const st = client.viewState;
+      const me = st.players.find(p => p.id === client.playerId);
+
+      // Tocar em um camelo no mercado oferece pegar todos os camelos imediatamente via seleção limpa
+      if (cardType === 'camel') {
+        clearSelections();
+        sfx.play('camel');
+        haptic(20);
+        dispatchPlayerAction('TAKE_CAMELS');
+        return;
+      }
+
+      const pos = client.selectedMarket.indexOf(idx);
+      if (pos !== -1) {
+        client.selectedMarket.splice(pos, 1);
+      } else {
+        client.selectedMarket.push(idx);
+      }
+      sfx.play('tap');
+      haptic(12);
+      renderMarketCards(st, isMyTurn);
+      renderActionBar(st, me, isMyTurn);
+    }
+
+    function onHandCardTap(idx, cardType, isMyTurn) {
+      if (!isMyTurn) {
+        showToast('Aguarde a jogada do oponente.', 'info');
+        return;
+      }
+      const st = client.viewState;
+      const me = st.players.find(p => p.id === client.playerId);
+
+      const pos = client.selectedHand.indexOf(idx);
+      if (pos !== -1) {
+        client.selectedHand.splice(pos, 1);
+      } else {
+        // Se NÃO há cartas no mercado selecionadas, estamos montando uma VENDA:
+        // ao tocar em um tipo diferente, troca automaticamente a seleção para o novo tipo (UX fluida!)
+        if (client.selectedMarket.length === 0 && client.selectedCamels === 0 && client.selectedHand.length > 0) {
+          const currentType = me.hand[client.selectedHand[0]];
+          if (currentType !== cardType) {
+            client.selectedHand = [idx];
+          } else {
+            client.selectedHand.push(idx);
+          }
+        } else {
+          client.selectedHand.push(idx);
+        }
+      }
+      sfx.play('tap');
+      haptic(12);
+      renderPlayerHand(me, isMyTurn);
+      renderActionBar(st, me, isMyTurn);
+    }
+
+    function renderActionBar(st, me, isMyTurn) {
+      const bar = document.getElementById('action-bar');
+      bar.innerHTML = '';
+
+      if (!isMyTurn) {
+        bar.innerHTML = `<div class="text-xs text-purple-300/60 font-medium">Aguardando jogada do oponente...</div>`;
+        return;
+      }
+
+      const mCount = client.selectedMarket.length;
+      const hCount = client.selectedHand.length;
+      const cCount = client.selectedCamels;
+      const camelsInMarket = st.market.filter(c => c === 'camel').length;
+
+      // CASO A: Nada selecionado ainda
+      if (mCount === 0 && hCount === 0 && cCount === 0) {
+        if (camelsInMarket > 0) {
+          const btnCamels = document.createElement('button');
+          btnCamels.className = 'min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-[#1d0f05] font-extrabold text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center gap-1.5';
+          btnCamels.innerHTML = `<span>🐪</span><span>Pegar ${camelsInMarket} Camelo${camelsInMarket > 1 ? 's' : ''}</span>`;
+          btnCamels.onclick = () => {
+            haptic(20);
+            dispatchPlayerAction('TAKE_CAMELS');
+          };
+          bar.appendChild(btnCamels);
+        }
+        const hint = document.createElement('div');
+        hint.className = 'text-[11px] text-amber-100/70 font-medium text-center leading-tight px-2';
+        hint.textContent = camelsInMarket > 0
+          ? 'ou toque nas cartas para Pegar / Trocar / Vender'
+          : 'Toque em cartas do Mercado para Pegar/Trocar ou da Mão para Vender';
+        bar.appendChild(hint);
+        return;
+      }
+
+      // Botão Limpar Seleção (sempre disponível quando algo está selecionado)
+      const clearBtn = document.createElement('button');
+      clearBtn.className = 'min-h-[46px] min-w-[44px] px-3 rounded-xl bg-white/10 border border-white/15 text-purple-200 font-bold text-xs active:scale-90 transition';
+      clearBtn.textContent = '✕';
+      clearBtn.title = 'Limpar seleção';
+      clearBtn.onclick = () => {
+        clearSelections();
+        sfx.play('tap');
+        renderMarketCards(st, isMyTurn);
+        renderPlayerHand(me, isMyTurn);
+        renderHerdButton(me, isMyTurn);
+        renderActionBar(st, me, isMyTurn);
+      };
+
+      // CASO B: 1 carta do mercado selecionada (e nenhuma da mão/camelos) -> PEGAR 1 CARTA
+      if (mCount === 1 && hCount === 0 && cCount === 0) {
+        const cardType = st.market[client.selectedMarket[0]];
+        const canTake = me.hand.length < 7;
+        const takeBtn = document.createElement('button');
+        takeBtn.disabled = !canTake;
+        takeBtn.className = `flex-1 min-h-[46px] px-4 rounded-xl font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 ${
+          canTake
+            ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white active:scale-95'
+            : 'bg-rose-900/50 border border-rose-400/40 text-rose-200 opacity-85'
+        }`;
+        takeBtn.innerHTML = canTake
+          ? `<span>✋</span><span>Pegar ${GOODS_CONFIG[cardType].name}</span>`
+          : `<span>🚫</span><span>Mão cheia (7/7) — Troque ou Venda!</span>`;
+        takeBtn.onclick = () => {
+          haptic(20);
+          dispatchPlayerAction('TAKE_ONE', { marketIndex: client.selectedMarket[0] });
+        };
+        bar.appendChild(takeBtn);
+        bar.appendChild(clearBtn);
+        return;
+      }
+
+      // CASO C: Apenas cartas da mão selecionadas (sem mercado e sem camelos) -> VENDER
+      if (mCount === 0 && cCount === 0 && hCount > 0) {
+        const cards = client.selectedHand.map(i => me.hand[i]);
+        const type = cards[0];
+        const sameType = cards.every(c => c === type);
+        const cfg = GOODS_CONFIG[type];
+        const minOk = !cfg.expensive || hCount >= 2;
+        const canSell = sameType && minOk;
+
+        // Estimativa de pontos de fichas
+        const stack = st.goodsStacks[type] || [];
+        let pts = 0;
+        for (let i = 0; i < Math.min(hCount, stack.length); i++) pts += stack[i];
+        const bonusTier = hCount >= 5 ? 5 : (hCount >= 3 ? hCount : 0);
+        const hasBonus = bonusTier > 0 && st.bonusCounts[bonusTier] > 0;
+
+        // Botão rápido "Selecionar todas desse tipo" se o jogador tiver mais na mão
+        const totalOfType = me.hand.filter(c => c === type).length;
+        if (sameType && totalOfType > hCount) {
+          const allBtn = document.createElement('button');
+          allBtn.className = 'min-h-[46px] px-2.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-200 font-bold text-[11px] active:scale-95 transition whitespace-nowrap';
+          allBtn.textContent = `Todas (${totalOfType})`;
+          allBtn.onclick = () => {
+            client.selectedHand = [];
+            me.hand.forEach((c, idx) => { if (c === type) client.selectedHand.push(idx); });
+            sfx.play('tap');
+            renderPlayerHand(me, isMyTurn);
+            renderActionBar(st, me, isMyTurn);
+          };
+          bar.appendChild(allBtn);
+        }
+
+        const sellBtn = document.createElement('button');
+        sellBtn.disabled = !canSell;
+        sellBtn.className = `flex-1 min-h-[46px] px-3 rounded-xl font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 ${
+          canSell
+            ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white active:scale-95'
+            : 'bg-rose-900/50 border border-rose-400/40 text-rose-200 opacity-85'
+        }`;
+
+        if (!sameType) {
+          sellBtn.innerHTML = `<span>🚫</span><span>Selecione só 1 tipo para vender</span>`;
+        } else if (!minOk) {
+          sellBtn.innerHTML = `<span>⚠️</span><span>${cfg.name} exige mín. 2 cartas</span>`;
+        } else {
+          sellBtn.innerHTML = `<span>💰</span><span>Vender ${hCount}x (+${pts}${hasBonus ? ` + Bônus ${bonusTier}★` : ''})</span>`;
+        }
+
+        sellBtn.onclick = () => {
+          haptic([20, 30, 20]);
+          dispatchPlayerAction('SELL', { handIndices: [...client.selectedHand] });
+        };
+
+        bar.appendChild(sellBtn);
+        bar.appendChild(clearBtn);
+        return;
+      }
+
+      // CASO D: Troca (2+ no mercado OU mistura mercado + mão/camelos)
+      const totalGiven = hCount + cCount;
+      const takenCards = client.selectedMarket.map(i => st.market[i]);
+      const givenHandCards = client.selectedHand.map(i => me.hand[i]);
+      const takenSet = new Set(takenCards);
+      const duplicateType = givenHandCards.find(g => takenSet.has(g));
+      const resultingHand = me.hand.length - hCount + mCount;
+
+      let invalidReason = '';
+      if (mCount < 2) {
+        invalidReason = 'Selecione ao menos 2 cartas no Mercado';
+      } else if (totalGiven !== mCount) {
+        const diff = mCount - totalGiven;
+        invalidReason = diff > 0
+          ? `Escolha +${diff} da Mão ou 🐪 Rebanho (${totalGiven}/${mCount})`
+          : `Remova ${Math.abs(diff)} da Mão/🐪 (${totalGiven}/${mCount})`;
+      } else if (duplicateType) {
+        invalidReason = `Não troque ${GOODS_CONFIG[duplicateType].name} por ${GOODS_CONFIG[duplicateType].name}`;
+      } else if (resultingHand > 7) {
+        invalidReason = `Excede limite de 7 cartas na mão (${resultingHand}/7)!`;
+      }
+
+      const exchBtn = document.createElement('button');
+      exchBtn.disabled = Boolean(invalidReason);
+      exchBtn.className = `flex-1 min-h-[46px] px-3 rounded-xl font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5 ${
+        !invalidReason
+          ? 'bg-gradient-to-r from-purple-500 via-indigo-500 to-sky-500 text-white active:scale-95'
+          : 'bg-[#2a1a3d] border border-amber-400/35 text-amber-200/90'
+      }`;
+      exchBtn.innerHTML = !invalidReason
+        ? `<span>🔄</span><span>Confirmar Troca (${mCount} ↔ ${totalGiven})</span>`
+        : `<span>🔄</span><span class="truncate">${invalidReason}</span>`;
+
+      exchBtn.onclick = () => {
+        haptic(25);
+        dispatchPlayerAction('EXCHANGE', {
+          marketIndices: [...client.selectedMarket],
+          handIndices: [...client.selectedHand],
+          camelsGiven: client.selectedCamels
+        });
+      };
+
+      bar.appendChild(exchBtn);
+      bar.appendChild(clearBtn);
+    }
+
+    function renderRoundEndModal(st) {
+      const sum = st.roundSummary;
+      if (!sum) return;
+
+      document.getElementById('re-round-num').textContent = sum.roundNumber;
+      document.getElementById('re-winner-title').textContent = `🏅 ${sum.winnerName} venceu a rodada!`;
+      document.getElementById('re-reason').textContent = sum.tieBreakerText
+        ? `${sum.endReason} • ${sum.tieBreakerText}`
+        : sum.endReason;
+
+      const box = document.getElementById('re-breakdown');
+      box.innerHTML = '';
+
+      sum.stats.forEach(ps => {
+        const pInfo = st.players.find(x => x.id === ps.id);
+        const isWin = ps.id === sum.winnerId;
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-xl border ${
+          isWin ? 'bg-amber-400/15 border-amber-400/60' : 'bg-[#170e23] border-white/10'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">${ps.avatar}</span>
+              <span class="font-bold text-sm text-white">${escapeHtml(ps.name)}</span>
+              <div>${renderSealsHtml(pInfo ? pInfo.seals : 0, st.sealsToWin)}</div>
+            </div>
+            <span class="font-extrabold text-xl ${isWin ? 'text-amber-300' : 'text-purple-200'}">${ps.total} pts</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] text-center">
+            <div class="bg-black/25 rounded-lg p-1.5">
+              <div class="text-purple-300/70">Mercadorias</div>
+              <div class="font-bold text-white">${ps.goodsPts} <span class="text-[10px] text-purple-300/60">(${ps.goodsCount})</span></div>
+            </div>
+            <div class="bg-black/25 rounded-lg p-1.5">
+              <div class="text-purple-300/70">Bônus ★</div>
+              <div class="font-bold text-amber-300">${ps.bonusPts} <span class="text-[10px] text-purple-300/60">(${ps.bonusCount})</span></div>
+            </div>
+            <div class="bg-black/25 rounded-lg p-1.5">
+              <div class="text-purple-300/70">Camelos (${ps.herd})</div>
+              <div class="font-bold ${ps.camelPts > 0 ? 'text-emerald-300' : 'text-purple-300/50'}">${ps.camelPts > 0 ? '+5' : '0'}</div>
+            </div>
+          </div>
+        `;
+        box.appendChild(card);
+      });
+
+      const isHost = client.role === 'host';
+      document.getElementById('btn-next-round').classList.toggle('hidden', !isHost);
+      document.getElementById('re-guest-wait').classList.toggle('hidden', isHost);
+      document.getElementById('modal-round-end').classList.remove('hidden');
+    }
+
+    function renderGameOver(st) {
+      const winner = st.players.find(p => p.id === st.winnerId);
+      const isMeWinner = winner && winner.id === client.playerId;
+
+      document.getElementById('gameover-trophy').textContent = isMeWinner ? '🏆' : '👑';
+      document.getElementById('gameover-title').textContent = isMeWinner
+        ? 'Você é o Mercador do Marajá!'
+        : `${winner ? winner.name : 'Oponente'} venceu o Bazar!`;
+      document.getElementById('gameover-subtitle').textContent = st.roundSummary
+        ? `Rodada final: ${st.roundSummary.endReason}`
+        : '';
+
+      const board = document.getElementById('gameover-scoreboard');
+      board.innerHTML = '';
+      const sorted = [...st.players].sort((a, b) => b.seals - a.seals);
+
+      sorted.forEach((p, idx) => {
+        const lastStat = st.roundSummary ? st.roundSummary.stats.find(s => s.id === p.id) : null;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-3.5 rounded-xl border ${
+          idx === 0 ? 'bg-amber-400/20 border-amber-300/60' : 'bg-[#160d22] border-white/10'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${idx === 0 ? '🥇' : '🥈'}</span>
+            <span class="text-2xl">${p.avatar}</span>
+            <div class="text-left">
+              <div class="font-bold text-sm text-white">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-purple-200/75">
+                Última rodada: ${lastStat ? `${lastStat.total} pts` : '—'}
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-lg font-extrabold text-amber-300">${renderSealsHtml(p.seals, st.sealsToWin)}</div>
+            <div class="text-[10px] text-amber-200/70 font-semibold">${p.seals} Selo${p.seals !== 1 ? 's' : ''}</div>
+          </div>
+        `;
+        board.appendChild(row);
+      });
+
+      const isHost = client.role === 'host';
+      document.getElementById('btn-play-again').classList.toggle('hidden', !isHost);
+      document.getElementById('gameover-guest-wait').classList.toggle('hidden', isHost);
+    }
+
+    function openTokenInfoModal(type, stack) {
+      const cfg = GOODS_CONFIG[type];
+      document.getElementById('token-info-icon').innerHTML = cfg.svg;
+      document.getElementById('token-info-name').textContent = `Fichas de ${cfg.name}`;
+      document.getElementById('token-info-rule').textContent = cfg.expensive
+        ? 'Item Precioso: exige venda mínima de 2 cartas!'
+        : 'Mercadoria comum: pode vender 1 ou mais cartas.';
+
+      const container = document.getElementById('token-info-values');
+      container.innerHTML = '';
+      if (stack.length === 0) {
+        container.innerHTML = `<span class="text-xs text-rose-300 font-semibold">Pilha esgotada!</span>`;
+      } else {
+        stack.forEach((v, idx) => {
+          const coin = document.createElement('span');
+          coin.className = `w-8 h-8 rounded-full border-2 flex items-center justify-center font-extrabold text-xs text-white token-coin ${cfg.tokenBg} ${idx === 0 ? 'ring-2 ring-amber-300 scale-110' : 'opacity-80'}`;
+          coin.textContent = v;
+          container.appendChild(coin);
+        });
+      }
+      sfx.play('tap');
+      document.getElementById('modal-token-info').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function updateSoundButtons() {
+      document.querySelectorAll('.sound-icon').forEach(el => {
+        el.textContent = sfx.muted ? '🔇' : '🔊';
+      });
+      document.querySelectorAll('.sound-label').forEach(el => {
+        el.textContent = sfx.muted ? 'Mudo' : 'Som';
+      });
+    }
+
+    function getValidNickname() {
+      const input = document.getElementById('input-nickname');
+      const val = input.value.trim().slice(0, 14);
+      if (!val) {
+        showToast('Digite seu apelido de mercador!', 'error');
+        sfx.play('error');
+        input.focus();
+        return null;
+      }
+      client.nickname = val;
+      localStorage.setItem('jaipur_nickname', val);
+      localStorage.setItem('jaipur_avatar', client.avatar);
+      return val;
+    }
+
+    /* =========================================================================
+     * 10. INICIALIZAÇÃO DE EVENTOS E URL (?room=XXXX)
+     * ========================================================================= */
+    function initApp() {
+      // 1. Renderizar seletor de avatares
+      const picker = document.getElementById('avatar-picker');
+      AVATARS.forEach(emoji => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `h-11 rounded-xl border text-xl flex items-center justify-center transition active:scale-90 ${
+          client.avatar === emoji
+            ? 'bg-amber-400/25 border-amber-300 ring-2 ring-amber-400/50 scale-105'
+            : 'bg-[#140b1f] border-white/10 hover:bg-white/5'
+        }`;
+        btn.textContent = emoji;
+        btn.onclick = () => {
+          client.avatar = emoji;
+          localStorage.setItem('jaipur_avatar', emoji);
+          sfx.play('tap');
+          picker.querySelectorAll('button').forEach(b => {
+            const active = b.textContent === emoji;
+            b.className = `h-11 rounded-xl border text-xl flex items-center justify-center transition active:scale-90 ${
+              active
+                ? 'bg-amber-400/25 border-amber-300 ring-2 ring-amber-400/50 scale-105'
+                : 'bg-[#140b1f] border-white/10 hover:bg-white/5'
+            }`;
+          });
+        };
+        picker.appendChild(btn);
+      });
+
+      // 2. Restaurar apelido salvo
+      const nickInput = document.getElementById('input-nickname');
+      nickInput.value = client.nickname;
+
+      // 3. Ler parâmetro ?room=XXXX da URL (Link de Convite)
+      const params = new URLSearchParams(window.location.search);
+      const invitedRoom = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      const roomInput = document.getElementById('input-room-code');
+      if (invitedRoom.length === 4) {
+        roomInput.value = invitedRoom;
+        showToast(`Convite para a sala ${invitedRoom}! Digite seu apelido e toque em Entrar.`, 'info');
+      }
+
+      // 4. Botão de retomar última sala salva (resiliência)
+      const lastRoom = localStorage.getItem('jaipur_last_room');
+      const lastRole = localStorage.getItem('jaipur_last_role');
+      if (lastRoom && lastRole === 'guest' && !invitedRoom) {
+        const resumeBtn = document.getElementById('btn-resume-room');
+        document.getElementById('btn-resume-text').textContent = `Reconectar à sala ${lastRoom}`;
+        resumeBtn.classList.remove('hidden');
+        resumeBtn.onclick = () => {
+          roomInput.value = lastRoom;
+          joinRoomAsGuest(lastRoom, true);
+        };
+      }
+
+      // 5. Botões da Tela Inicial
+      document.getElementById('btn-create-room').onclick = () => {
+        sfx.init();
+        createRoomAsHost();
+      };
+
+      document.getElementById('btn-join-room').onclick = () => {
+        sfx.init();
+        joinRoomAsGuest(roomInput.value);
+      };
+
+      roomInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') joinRoomAsGuest(roomInput.value);
+      });
+
+      // 6. Botões do Lobby
+      document.getElementById('btn-leave-lobby').onclick = () => {
+        clearSession();
+        cleanupPeer();
+        hostState = null;
+        client.viewState = null;
+        showScreen('home');
+      };
+
+      document.getElementById('btn-copy-invite').onclick = () => {
+        const url = `${window.location.origin}${window.location.pathname}?room=${client.roomCode}`;
+        const ok = copyTextSafe(url);
+        sfx.play('tap');
+        haptic(20);
+        showToast(ok ? `Link da sala ${client.roomCode} copiado!` : `Código da sala: ${client.roomCode}`, 'success');
+      };
+
+      document.querySelectorAll('.seal-setting-btn').forEach(btn => {
+        btn.onclick = () => {
+          if (client.role !== 'host' || !hostState) return;
+          hostState.sealsToWin = Number(btn.dataset.seals);
+          sfx.play('tap');
+          broadcastGameState();
+        };
+      });
+
+      document.getElementById('btn-add-bot').onclick = () => {
+        if (client.role !== 'host' || !hostState || hostState.players.length >= 2) return;
+        hostState.players.push({
+          id: 'bot_maharaja',
+          name: 'Bot Rajá',
+          avatar: '🤖',
+          isHost: false,
+          isBot: true,
+          connected: true,
+          seals: 0,
+          hand: [],
+          herd: 0,
+          goodsTokens: [],
+          bonusTokens: []
+        });
+        sfx.play('turn');
+        broadcastGameState();
+      };
+
+      document.getElementById('btn-start-game').onclick = () => {
+        if (client.role !== 'host' || !hostState || hostState.players.length < 2) return;
+        hostState.players.forEach(p => { p.seals = 0; });
+        hostState.roundNumber = 0;
+        setupNewRound();
+      };
+
+      // 7. Botão Próxima Rodada (Host)
+      document.getElementById('btn-next-round').onclick = () => {
+        if (client.role !== 'host' || !hostState || !hostState.roundSummary) return;
+        const nextStarter = hostState.roundSummary.loserId;
+        setupNewRound(nextStarter);
+      };
+
+      // 8. Botões de Fim de Jogo
+      document.getElementById('btn-play-again').onclick = () => {
+        if (client.role !== 'host' || !hostState) return;
+        hostState.players.forEach(p => { p.seals = 0; });
+        hostState.roundNumber = 0;
+        hostState.winnerId = null;
+        setupNewRound();
+      };
+
+      document.getElementById('btn-back-home').onclick = () => {
+        clearSession();
+        cleanupPeer();
+        hostState = null;
+        client.viewState = null;
+        showScreen('home');
+      };
+
+      // 9. Reações, Regras, Modais e Som
+      document.getElementById('btn-reaction-toggle').onclick = () => {
+        document.getElementById('reaction-drawer').classList.toggle('hidden');
+        sfx.play('tap');
+      };
+
+      document.querySelectorAll('.reaction-btn').forEach(btn => {
+        btn.onclick = () => sendReaction(btn.dataset.emoji);
+      });
+
+      const openRules = () => {
+        sfx.play('tap');
+        document.getElementById('modal-rules').classList.remove('hidden');
+      };
+      document.getElementById('btn-home-rules').onclick = openRules;
+      document.getElementById('btn-game-rules').onclick = openRules;
+      document.getElementById('btn-close-rules').onclick = () => {
+        document.getElementById('modal-rules').classList.add('hidden');
+      };
+
+      document.getElementById('btn-close-token-info').onclick = () => {
+        document.getElementById('modal-token-info').classList.add('hidden');
+      };
+
+      document.querySelectorAll('.sound-toggle-btn').forEach(btn => {
+        btn.onclick = () => sfx.toggleMute();
+      });
+
+      // Fecha gaveta de reação ao tocar fora
+      document.addEventListener('click', (e) => {
+        const drawer = document.getElementById('reaction-drawer');
+        const toggle = document.getElementById('btn-reaction-toggle');
+        if (!drawer.classList.contains('hidden') && !drawer.contains(e.target) && !toggle.contains(e.target)) {
+          drawer.classList.add('hidden');
+        }
+      });
+
+      updateSoundButtons();
+      showScreen('home');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  })();
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

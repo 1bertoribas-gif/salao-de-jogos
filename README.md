@@ -1,6 +1,6 @@
 # Salão de Jogos — Portal Multiplayer
 
-Portal web estático que reúne seus **9 jogos de tabuleiro multiplayer** em um único site pronto para rodar localmente e publicar gratuitamente na internet.
+Portal web estático que reúne seus **12 jogos de tabuleiro e cartas multiplayer** em um único site pronto para rodar localmente e publicar gratuitamente na internet.
 
 ## Jogos incluídos
 
@@ -12,7 +12,10 @@ Portal web estático que reúne seus **9 jogos de tabuleiro multiplayer** em um 
 6. **Kelp: Tubarão vs Polvo** (`jogos/kelp-tubarao-vs-polvo/index.html`) — Duelo 1v1 • Online P2P
 7. **Jaipur — Bazar Real** (`jogos/jaipur-online/index.html`) — Duelo 1v1 • Online P2P e vs IA
 8. **DIXIT — Fábula Onírica** (`jogos/dixit-online/index.html`) — 3 a 8 jogadores • Online P2P
-9. **Citadels — Cidadelas** (`jogos/citadels/index.html`) — 2 a 7 jogadores • Online P2P e Bots
+9. **Citadels — Cidadelas** (`jogos/citadels/index.html`) — 2 a 7 jogadores • Online P2P
+10. **Truco Raiz** (`jogos/truco/index.html`) — 2 ou 4 jogadores (1v1 / 2v2) • Online P2P e Bots
+11. **Brass: Birmingham** (`jogos/brass/index.html`) — 2 a 4 jogadores • Online P2P e Bots
+12. **District Noir** (`jogos/noir/index.html`) — Duelo 1v1 • Online P2P e vs IA
 
 Todos os jogos incluem um botão flutuante discreto (`← Portal`) no canto inferior esquerdo (recolhível e arrastável) para retornar ao catálogo sem perder a compatibilidade com links de convite (`?room=...`).
 
@@ -50,11 +53,9 @@ Todo o projeto é 100% estático (HTML, CSS e JavaScript puro) e os jogos usam W
 
 ---
 
-## Como adicionar novos jogos no futuro
+## Como atualizar jogos e adicionar novos (1 clique)
 
-1. Copie a pasta do novo jogo para `jogos/<nome-do-jogo>/index.html`.
-2. (Opcional) Antes de `</body>` no `index.html` do jogo, adicione:
-   ```html
-   <script src="../../portal-back.js" defer></script>
-   ```
-3. Abra `games.js` e adicione um novo bloco ao array `window.GAMES_CATALOG` seguindo o padrão dos jogos existentes.
+1. Coloque ou substitua o jogo em `jogos/<nome-do-jogo>/index.html` *(se o jogo estiver hospedado fora, basta colocar a URL em `sourceUrl` no `games.js`)*.
+2. Se for um jogo novo, adicione um bloco para ele em `games.js` — os contadores, filtros, busca e o build da Vercel leem tudo diretamente de `games.js`.
+3. Dê duplo clique em **`publicar.bat`**: ele compara seus arquivos com o GitHub, envia apenas o que mudou em um único commit e a Vercel atualiza o site automaticamente.
+   *(Na 1ª execução, pede apenas um Personal Access Token fino do GitHub para o repositório `salao-de-jogos` e salva criptografado na sua conta do Windows).*

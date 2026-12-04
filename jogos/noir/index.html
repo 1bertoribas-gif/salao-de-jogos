@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d13">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>District Noir — Duelo no Submundo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Cinzel', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            noir: {
+              950: '#07080d',
+              900: '#0b0d13',
+              850: '#12151f',
+              800: '#181c29',
+              700: '#242a3d'
+            },
+            gold: {
+              300: '#f7d58b',
+              400: '#efc05a',
+              500: '#e5a93c',
+              600: '#c4871f'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #0b0d13;
+      color: #f4efe6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+      touch-action: manipulation;
+    }
+
+    .app-bg {
+      background:
+        radial-gradient(circle at 50% -10%, rgba(229, 169, 60, 0.14), transparent 52%),
+        radial-gradient(circle at 85% 90%, rgba(59, 130, 246, 0.08), transparent 45%),
+        radial-gradient(circle at 15% 80%, rgba(239, 68, 68, 0.07), transparent 45%),
+        linear-gradient(180deg, #0b0d13 0%, #0e111a 55%, #080a0f 100%);
+    }
+
+    .deco-border {
+      border: 1px solid rgba(229, 169, 60, 0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .line-scroll {
+      touch-action: pan-x;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(229, 169, 60, 0.35) transparent;
+    }
+    .line-scroll::-webkit-scrollbar {
+      height: 4px;
+    }
+    .line-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .line-scroll::-webkit-scrollbar-thumb {
+      background: rgba(229, 169, 60, 0.35);
+      border-radius: 9999px;
+    }
+
+    .modal-scroll {
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    @keyframes cardEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.86);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-card-enter {
+      animation: cardEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes cardPulseGold {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(229, 169, 60, 0.45), 0 0 16px rgba(229, 169, 60, 0.16);
+      }
+      50% {
+        box-shadow: 0 0 0 1.5px rgba(247, 213, 139, 0.85), 0 0 24px rgba(229, 169, 60, 0.32);
+      }
+    }
+    .animate-pulse-gold {
+      animation: cardPulseGold 2s ease-in-out infinite;
+    }
+
+    @keyframes floatEmoji {
+      0% {
+        opacity: 0;
+        transform: translateY(16px) scale(0.6);
+      }
+      15% {
+        opacity: 1;
+        transform: translateY(0px) scale(1.15);
+      }
+      80% {
+        opacity: 0.95;
+        transform: translateY(-95px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-135px) scale(0.85);
+      }
+    }
+    .animate-float-emoji {
+      animation: floatEmoji 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    @keyframes bannerPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.88) translateY(8px);
+      }
+      15% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+      85% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.96) translateY(-6px);
+      }
+    }
+    .animate-banner-pop {
+      animation: bannerPop 1.9s ease-in-out forwards;
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(-20px) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(105dvh) rotate(520deg);
+        opacity: 0.15;
+      }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      pointer-events: none;
+      z-index: 70;
+      animation: confettiFall linear forwards;
+    }
+
+    /* Card theme palettes */
+    .card-support-5 {
+      background: linear-gradient(155deg, #162238 0%, #0d1424 100%);
+      border-color: rgba(59, 130, 246, 0.65);
+    }
+    .card-support-6 {
+      background: linear-gradient(155deg, #112a2b 0%, #0a181a 100%);
+      border-color: rgba(20, 184, 166, 0.65);
+    }
+    .card-support-7 {
+      background: linear-gradient(155deg, #241638 0%, #140c21 100%);
+      border-color: rgba(168, 85, 247, 0.65);
+    }
+    .card-support-8 {
+      background: linear-gradient(155deg, #2e200d 0%, #181007 100%);
+      border-color: rgba(245, 158, 11, 0.72);
+    }
+    .card-alliance {
+      background: linear-gradient(155deg, #0d2b20 0%, #071711 100%);
+      border-color: rgba(16, 185, 129, 0.75);
+    }
+    .card-betrayal {
+      background: linear-gradient(155deg, #331015 0%, #19070a 100%);
+      border-color: rgba(239, 68, 68, 0.75);
+    }
+    .card-city {
+      background: linear-gradient(155deg, #2c2210 0%, #110d07 60%, #1c1509 100%);
+      border-color: rgba(251, 191, 36, 0.92);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.22);
+    }
+
+    .hand-card {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+  </style>
+</head>
+<body class="app-bg text-[#f4efe6] antialiased selection:bg-gold-500/30">
+
+  <!-- Global App Shell -->
+  <div id="app" class="relative w-full h-[100dvh] overflow-hidden flex flex-col">
+
+    <!-- ==================== SCREEN 1: HOME ==================== -->
+    <section id="screen-home" class="screen flex-1 flex flex-col justify-between px-4 py-4 max-w-md w-full mx-auto overflow-y-auto modal-scroll">
+      <div class="flex items-center justify-between pt-1">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-400/90 bg-gold-500/10 border border-gold-500/25 px-2.5 py-1 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+          2 Jogadores · Tempo Real
+        </span>
+        <button onclick="UI.toggleMute()" class="btn-mute min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-noir-800/80 border border-white/10 text-lg active:scale-95 transition" aria-label="Alternar Som">
+          🔊
+        </button>
+      </div>
+
+      <div class="my-auto py-2 flex flex-col gap-4">
+        <!-- Noir Emblem & Title -->
+        <div class="text-center">
+          <div class="mx-auto mb-2 w-14 h-14 rounded-2xl bg-gradient-to-br from-gold-500/25 via-noir-800 to-noir-900 border border-gold-500/40 flex items-center justify-center shadow-lg">
+            <svg viewBox="0 0 48 48" class="w-9 h-9 text-gold-400" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 22c0-7 7-12 16-12s16 5 16 12" stroke-linecap="round"/>
+              <path d="M5 24h38" stroke-linecap="round"/>
+              <path d="M13 24l3 14h16l3-14" stroke-linejoin="round"/>
+              <circle cx="19" cy="31" r="2" fill="currentColor"/>
+              <circle cx="29" cy="31" r="2" fill="currentColor"/>
+            </svg>
+          </div>
+          <h1 class="font-display text-3xl sm:text-4xl font-black tracking-[0.14em] text-transparent bg-clip-text bg-gradient-to-b from-gold-300 via-gold-400 to-amber-600 drop-shadow">
+            DISTRICT NOIR
+          </h1>
+          <p class="text-xs text-slate-400 mt-1 tracking-wide">
+            Blefe, controle a fila e domine os 3 locais da cidade
+          </p>
+        </div>
+
+        <!-- Invite Banner (shown when ?room=XXXX in URL) -->
+        <div id="invite-banner" class="hidden rounded-2xl bg-gradient-to-r from-gold-500/20 to-amber-500/10 border border-gold-400/50 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="text-xs">
+            <p class="font-bold text-gold-300">Convite detectado!</p>
+            <p class="text-slate-300">Sala <span id="invite-room-label" class="font-mono font-bold text-white"></span> pronta para entrar.</p>
+          </div>
+          <span class="text-xl">✉️</span>
+        </div>
+
+        <!-- Player Identity Card -->
+        <div class="deco-border rounded-2xl bg-noir-850/90 p-3.5 space-y-3">
+          <div>
+            <label for="input-nickname" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Seu Codinome
+            </label>
+            <input
+              id="input-nickname"
+              type="text"
+              maxlength="16"
+              placeholder="Ex: Detetive Silva"
+              autocomplete="off"
+              class="w-full min-h-[46px] px-3.5 rounded-xl bg-noir-900 border border-white/15 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-gold-400 transition"
+            />
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Escolha seu Avatar
+            </span>
+            <div id="avatar-picker" class="grid grid-cols-8 gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Multiplayer Actions -->
+        <div class="space-y-2.5">
+          <button
+            id="btn-create-room"
+            onclick="App.createRoom()"
+            class="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 text-noir-950 font-extrabold text-base tracking-wide shadow-lg shadow-gold-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2"
+          >
+            <span>🎩</span>
+            <span>Criar Sala Online</span>
+          </button>
+
+          <div class="flex gap-2">
+            <input
+              id="input-room-code"
+              type="text"
+              maxlength="4"
+              placeholder="CÓDIGO"
+              autocomplete="off"
+              autocapitalize="characters"
+              class="w-[116px] shrink-0 min-h-[50px] px-3 rounded-2xl bg-noir-850 border border-white/15 text-center font-mono text-lg font-extrabold tracking-[0.22em] uppercase text-gold-300 placeholder-slate-500 focus:outline-none focus:border-gold-400 transition"
+            />
+            <button
+              id="btn-join-room"
+              onclick="App.joinRoomFromInput()"
+              class="flex-1 min-h-[50px] rounded-2xl bg-noir-800 hover:bg-noir-700 border border-gold-500/40 text-gold-300 font-bold text-sm sm:text-base active:scale-[0.98] transition flex items-center justify-center gap-2"
+            >
+              <span>🚪</span>
+              <span>Entrar na Sala</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Secondary Actions -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button
+            onclick="App.startBotGame()"
+            class="min-h-[46px] rounded-xl bg-noir-850/90 border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+          >
+            <span>🤖</span>
+            <span>Treinar vs Bot</span>
+          </button>
+          <button
+            onclick="UI.openRules()"
+            class="min-h-[46px] rounded-xl bg-noir-850/90 border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+          >
+            <span>📖</span>
+            <span>Regras Oficiais</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-center text-[11px] text-slate-500 pb-1">
+        Sem cadastro · P2P WebRTC direto entre celulares
+      </p>
+    </section>
+
+    <!-- ==================== SCREEN 2: LOBBY ==================== -->
+    <section id="screen-lobby" class="screen hidden flex-1 flex flex-col justify-between px-4 py-4 max-w-md w-full mx-auto overflow-y-auto modal-scroll">
+      <div class="flex items-center justify-between">
+        <button onclick="App.leaveRoom()" class="min-h-[44px] px-3 rounded-xl bg-noir-800/90 border border-white/10 text-xs font-semibold text-slate-300 active:scale-95 transition flex items-center gap-1.5">
+          <span>←</span>
+          <span>Sair</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="UI.openRules()" class="min-w-[44px] min-h-[44px] rounded-xl bg-noir-800/90 border border-white/10 text-sm font-bold text-gold-300 active:scale-95 transition">
+            ?
+          </button>
+          <button onclick="UI.toggleMute()" class="btn-mute min-w-[44px] min-h-[44px] rounded-xl bg-noir-800/90 border border-white/10 text-lg active:scale-95 transition">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <div class="my-auto py-3 space-y-4">
+        <!-- Room Code Card -->
+        <div class="deco-border rounded-2xl bg-noir-850/95 p-4 text-center space-y-3">
+          <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">Código da Sala</p>
+          <div id="lobby-room-code" class="font-display text-4xl font-black tracking-[0.28em] text-gold-300 select-all">
+            ----
+          </div>
+          <div class="flex gap-2">
+            <button
+              id="btn-copy-link"
+              onclick="App.copyInviteLink()"
+              class="flex-1 min-h-[46px] rounded-xl bg-gold-500/15 border border-gold-400/50 text-gold-300 font-bold text-xs sm:text-sm active:scale-95 transition flex items-center justify-center gap-1.5"
+            >
+              <span>🔗</span>
+              <span>Copiar Link de Convite</span>
+            </button>
+            <button
+              id="btn-native-share"
+              onclick="App.shareInviteLink()"
+              class="hidden min-w-[46px] min-h-[46px] px-3 rounded-xl bg-noir-800 border border-white/15 text-slate-200 font-semibold text-xs active:scale-95 transition flex items-center justify-center"
+              aria-label="Compartilhar"
+            >
+              📤
+            </button>
+          </div>
+          <p id="lobby-conn-hint" class="text-[11px] text-slate-400">
+            Envie o link pelo WhatsApp para seu oponente entrar direto.
+          </p>
+        </div>
+
+        <!-- Players List -->
+        <div class="deco-border rounded-2xl bg-noir-850/90 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Jogadores na Mesa</span>
+            <span id="lobby-player-count" class="text-xs font-bold text-gold-400">1/2</span>
+          </div>
+          <div id="lobby-players-list" class="space-y-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Match Settings -->
+        <div class="deco-border rounded-2xl bg-noir-850/90 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Configurações da Partida</span>
+            <span id="lobby-settings-badge" class="text-[10px] text-slate-500 uppercase font-semibold">Host controla</span>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-300 font-medium">1º Jogador (R1)</span>
+              <div class="flex rounded-xl bg-noir-900 p-0.5 border border-white/10" id="setting-first-player">
+                <button data-val="random" onclick="App.updateSetting('firstPlayerMode','random')" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">Aleatório</button>
+                <button data-val="host" onclick="App.updateSetting('firstPlayerMode','host')" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">Host</button>
+                <button data-val="guest" onclick="App.updateSetting('firstPlayerMode','guest')" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">Amigo</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-300 font-medium">Tempo por Turno</span>
+              <div class="flex rounded-xl bg-noir-900 p-0.5 border border-white/10" id="setting-turn-timer">
+                <button data-val="0" onclick="App.updateSetting('turnTimer',0)" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">Livre</button>
+                <button data-val="30" onclick="App.updateSetting('turnTimer',30)" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">30s</button>
+                <button data-val="60" onclick="App.updateSetting('turnTimer',60)" class="setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition">60s</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Button (Host Only) -->
+      <div class="pt-1 pb-1">
+        <button
+          id="btn-start-match"
+          onclick="App.startMatchFromLobby()"
+          disabled
+          class="hidden w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-noir-950 font-extrabold text-base tracking-wide shadow-lg active:scale-[0.98] transition"
+        >
+          Iniciar Partida
+        </button>
+        <div id="guest-waiting-msg" class="hidden min-h-[52px] rounded-2xl bg-noir-850 border border-white/10 flex items-center justify-center gap-2 text-xs text-slate-300 font-medium">
+          <span class="w-2 h-2 rounded-full bg-gold-400 animate-ping"></span>
+          <span>Aguardando o Host iniciar a partida...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: MATCH ==================== -->
+    <section id="screen-game" class="screen hidden h-[100dvh] w-full max-w-lg mx-auto flex flex-col justify-between overflow-hidden px-2.5 pt-1.5 pb-2 relative">
+
+      <!-- Floating Reactions Layer -->
+      <div id="reactions-layer" class="pointer-events-none fixed inset-0 z-40 overflow-hidden max-w-lg mx-auto"></div>
+
+      <!-- Top Bar (~44px) -->
+      <header class="shrink-0 h-[44px] flex items-center justify-between gap-1.5 px-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="hud-round" class="px-2 py-1 rounded-lg bg-gold-500/15 border border-gold-500/40 text-gold-300 font-display font-bold text-xs whitespace-nowrap">
+            R1/4
+          </span>
+          <span id="hud-deck" class="px-2 py-1 rounded-lg bg-noir-850 border border-white/10 text-slate-300 font-semibold text-xs whitespace-nowrap" title="Cartas restantes no baralho">
+            🂠 30
+          </span>
+          <span id="hud-timer" class="hidden px-2 py-1 rounded-lg bg-noir-850 border border-white/10 font-mono font-bold text-xs whitespace-nowrap">
+            30s
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <span id="hud-conn-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 mr-0.5" title="Conexão"></span>
+          <button onclick="UI.toggleReactionPicker()" class="min-w-[40px] min-h-[40px] rounded-xl bg-noir-850/90 border border-white/10 text-base active:scale-95 transition flex items-center justify-center" aria-label="Reações">
+            😀
+          </button>
+          <button onclick="UI.openRules()" class="min-w-[40px] min-h-[40px] rounded-xl bg-noir-850/90 border border-white/10 text-xs font-bold text-gold-300 active:scale-95 transition flex items-center justify-center" aria-label="Regras">
+            ?
+          </button>
+          <button onclick="UI.toggleMute()" class="btn-mute min-w-[40px] min-h-[40px] rounded-xl bg-noir-850/90 border border-white/10 text-sm active:scale-95 transition flex items-center justify-center" aria-label="Som">
+            🔊
+          </button>
+          <button onclick="App.confirmLeaveGame()" class="min-w-[40px] min-h-[40px] rounded-xl bg-noir-850/90 border border-white/10 text-xs font-bold text-slate-400 active:scale-95 transition flex items-center justify-center" aria-label="Sair">
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <!-- Compact Reaction Picker Popover -->
+      <div id="reaction-picker" class="hidden absolute top-[50px] right-3 z-50 bg-noir-850 border border-gold-500/40 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1">
+        <button onclick="App.sendReaction('😎')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">😎</button>
+        <button onclick="App.sendReaction('🔥')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">🔥</button>
+        <button onclick="App.sendReaction('😱')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">😱</button>
+        <button onclick="App.sendReaction('😈')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">😈</button>
+        <button onclick="App.sendReaction('👏')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">👏</button>
+        <button onclick="App.sendReaction('💀')" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 active:scale-90 text-xl transition">💀</button>
+      </div>
+
+      <!-- Opponent Zone -->
+      <div id="opponent-panel" onclick="UI.openTableauModal(1)" class="shrink-0 rounded-2xl bg-noir-850/90 border border-white/10 px-2.5 py-1.5 cursor-pointer active:bg-noir-800 transition">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="opp-avatar" class="w-8 h-8 rounded-xl bg-noir-900 border border-white/15 flex items-center justify-center text-lg shrink-0">🕵️</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="opp-name" class="text-xs font-bold text-white truncate">Oponente</span>
+                <span id="opp-first-badge" class="hidden text-[10px] px-1.5 py-0.2 rounded bg-gold-500/20 text-gold-300 font-bold" title="1º Jogador da Rodada">1º</span>
+                <span id="opp-take-badge" class="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"></span>
+              </div>
+              <div id="opp-hand-backs" class="flex items-center gap-0.5 mt-0.5">
+                <!-- Mini card backs -->
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div id="opp-cities" class="flex items-center gap-0.5 text-xs"></div>
+            <div class="text-right pl-1 border-l border-white/10">
+              <div id="opp-score-total" class="text-sm font-extrabold text-gold-300 leading-none">0</div>
+              <div class="text-[9px] text-slate-400 uppercase tracking-wider">pts ▾</div>
+            </div>
+          </div>
+        </div>
+        <!-- Opponent compact breakdown strip -->
+        <div id="opp-strip" class="mt-1 pt-1 border-t border-white/5 flex items-center justify-between text-[10px] font-semibold">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Center Table: Turn Status + Central Line + Action Buttons -->
+      <div class="flex-1 min-h-0 flex flex-col justify-center gap-1.5 py-1">
+        <!-- Turn Indicator Bar -->
+        <div id="turn-banner" class="shrink-0 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 transition-all border">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="turn-dot" class="w-2 h-2 rounded-full shrink-0"></span>
+            <span id="turn-text" class="text-xs font-bold truncate">Aguardando...</span>
+          </div>
+          <span id="last-action-text" class="text-[10px] text-slate-400 truncate max-w-[44%] text-right"></span>
+        </div>
+
+        <!-- Central Line Wrapper -->
+        <div class="relative rounded-2xl bg-noir-900/85 border border-white/10 px-2 pt-2 pb-1.5 flex flex-col min-h-[126px] sm:min-h-[144px] justify-center shadow-inner">
+          <div class="flex items-center justify-between px-1 mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Fila Central (<span id="line-count">0</span>)
+            </span>
+            <span id="take-zone-hint" class="text-[10px] font-bold uppercase tracking-wider text-gold-400">
+              Zona de Coleta (últimas 5) →
+            </span>
+          </div>
+
+          <div id="central-line" class="line-scroll flex items-end gap-1.5 overflow-x-auto pb-1 px-1 min-h-[92px] sm:min-h-[106px]">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Two Big Action Buttons -->
+        <div class="shrink-0 grid grid-cols-2 gap-2">
+          <button
+            id="btn-play-card"
+            onclick="App.playSelectedCard()"
+            disabled
+            class="min-h-[48px] rounded-xl font-bold text-xs sm:text-sm transition active:scale-[0.97] flex items-center justify-center gap-1.5 border disabled:opacity-40 disabled:cursor-not-allowed bg-noir-800 border-white/15 text-slate-200"
+          >
+            <span>🃏</span>
+            <span id="btn-play-label">Selecione uma carta</span>
+          </button>
+
+          <button
+            id="btn-take-cards"
+            onclick="App.takeLineCards()"
+            disabled
+            class="min-h-[48px] rounded-xl font-extrabold text-xs sm:text-sm transition active:scale-[0.97] flex items-center justify-center gap-1.5 border disabled:opacity-40 disabled:cursor-not-allowed bg-gold-500/20 border-gold-400/60 text-gold-300"
+          >
+            <span>✋</span>
+            <span id="btn-take-label">Coletar (0)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- My Collected Strip (Compact, Tap for Full Breakdown) -->
+      <div id="my-collected-panel" onclick="UI.openTableauModal(0)" class="shrink-0 rounded-xl bg-noir-850/90 border border-white/10 px-2.5 py-1.5 cursor-pointer active:bg-noir-800 transition">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="my-avatar-mini" class="text-sm">🕵️</span>
+            <span id="my-name-mini" class="text-[11px] font-bold text-white truncate">Você</span>
+            <span id="my-first-badge" class="hidden text-[9px] px-1.5 py-0.2 rounded bg-gold-500/20 text-gold-300 font-bold">1º</span>
+            <span id="my-take-badge" class="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div id="my-cities" class="flex items-center gap-0.5 text-xs"></div>
+            <span class="text-xs font-extrabold text-gold-300 pl-1 border-l border-white/10"><span id="my-score-total">0</span> pts ▾</span>
+          </div>
+        </div>
+        <div id="my-strip" class="mt-1 pt-1 border-t border-white/5 flex items-center justify-between text-[10px] font-semibold">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- My Private Hand -->
+      <div class="shrink-0 pt-1.5">
+        <div id="my-hand" class="grid grid-cols-5 gap-1.5 items-end min-h-[96px] sm:min-h-[110px]">
+          <!-- Up to 5 cards populated by JS -->
+        </div>
+      </div>
+
+      <!-- Round Transition Banner Overlay -->
+      <div id="round-banner-overlay" class="hidden pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-6">
+        <div id="round-banner-box" class="bg-noir-900/95 border-2 border-gold-400 rounded-3xl px-7 py-5 text-center shadow-2xl">
+          <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-gold-400">District Noir</p>
+          <h2 id="round-banner-title" class="font-display text-2xl font-black text-white mt-1">Rodada 2 de 4</h2>
+          <p id="round-banner-sub" class="text-xs text-slate-300 mt-1">Novo primeiro jogador definido</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: GAME OVER ==================== -->
+    <section id="screen-gameover" class="screen hidden flex-1 flex flex-col justify-between px-4 py-4 max-w-md w-full mx-auto overflow-y-auto modal-scroll">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-gold-400">Fim de Partida</span>
+        <button onclick="UI.toggleMute()" class="btn-mute min-w-[44px] min-h-[44px] rounded-xl bg-noir-850 border border-white/10 text-lg active:scale-95 transition">🔊</button>
+      </div>
+
+      <div class="my-auto py-2 space-y-3.5">
+        <!-- Winner Headline -->
+        <div class="deco-border rounded-2xl bg-noir-850/95 p-4 text-center space-y-1.5">
+          <div id="go-trophy" class="text-4xl">🏆</div>
+          <h2 id="go-headline" class="font-display text-2xl font-black text-gold-300 tracking-wide">Vitória!</h2>
+          <p id="go-reason" class="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-gold-500/15 border border-gold-500/35 text-gold-300">
+            Vitória por Pontos
+          </p>
+        </div>
+
+        <!-- Score Comparison Table -->
+        <div class="deco-border rounded-2xl bg-noir-850/90 p-3.5">
+          <div id="go-score-table" class="text-xs space-y-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 3 Removed Cards Reveal -->
+        <div class="deco-border rounded-2xl bg-noir-850/90 p-3">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 text-center">
+            As 3 Cartas Removidas da Partida
+          </p>
+          <div id="go-removed-cards" class="flex items-center justify-center gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Rematch Actions -->
+      <div class="space-y-2 pt-1 pb-1">
+        <button
+          id="btn-play-again"
+          onclick="App.playAgain()"
+          class="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-gold-500 to-amber-500 text-noir-950 font-extrabold text-base tracking-wide shadow-lg active:scale-[0.98] transition"
+        >
+          🔄 Jogar Novamente
+        </button>
+        <button
+          onclick="App.backToLobbyOrHome()"
+          class="w-full min-h-[46px] rounded-2xl bg-noir-850 border border-white/15 text-slate-300 font-semibold text-sm active:scale-[0.98] transition"
+        >
+          Voltar ao Lobby
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== RECONNECT BANNER ==================== -->
+    <div id="reconnect-banner" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-[60] max-w-sm w-[92%] rounded-2xl bg-amber-950/95 border border-amber-400/60 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+        <span id="reconnect-text" class="text-xs font-semibold text-amber-100 truncate">Reconectando à sala...</span>
+      </div>
+      <button onclick="App.manualReconnect()" class="shrink-0 min-h-[34px] px-2.5 rounded-lg bg-amber-400 text-noir-950 text-xs font-extrabold active:scale-95">
+        Reconectar
+      </button>
+    </div>
+
+    <!-- ==================== TOAST ==================== -->
+    <div id="toast-box" class="hidden pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-[65] max-w-xs w-max px-4 py-2.5 rounded-xl bg-noir-850/95 border border-gold-400/50 text-xs font-semibold text-gold-200 shadow-2xl text-center">
+    </div>
+
+    <!-- ==================== MODAL: RULES ==================== -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) UI.closeModal('modal-rules')">
+      <div class="w-full max-w-md max-h-[88dvh] rounded-t-3xl sm:rounded-3xl bg-noir-850 border border-gold-500/35 flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <h3 class="font-display text-lg font-bold text-gold-300">Regras Oficiais — District Noir</h3>
+          <button onclick="UI.closeModal('modal-rules')" class="min-w-[44px] min-h-[44px] rounded-xl bg-noir-900 text-slate-300 font-bold active:scale-95">✕</button>
+        </div>
+        <div class="modal-scroll overflow-y-auto p-4 space-y-3.5 text-xs text-slate-300 leading-relaxed">
+          <div class="rounded-xl bg-noir-900/90 p-3 border border-white/10">
+            <p class="font-bold text-gold-300 mb-1">1. Preparação (45 Cartas)</p>
+            <p>No início de cada partida, <strong>3 cartas são removidas</strong> secretamente do jogo. Depois, <strong>2 cartas</strong> são abertas no centro para iniciar a Fila, e cada jogador recebe <strong>5 cartas</strong> na mão. A partida dura <strong>4 rodadas</strong>.</p>
+          </div>
+          <div class="rounded-xl bg-noir-900/90 p-3 border border-white/10">
+            <p class="font-bold text-gold-300 mb-1">2. Seu Turno (2 Ações Possíveis)</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Jogar uma Carta:</strong> Escolha 1 carta da sua mão e coloque-a no final (à direita) da Fila Central.</li>
+              <li><strong>Coletar até 5 Cartas:</strong> Pegue as <strong>5 últimas cartas</strong> da direita da Fila (ou todas, se houver menos de 5). <span class="text-amber-300 font-semibold">Você só pode Coletar 1 vez por rodada!</span></li>
+            </ul>
+          </div>
+          <div class="rounded-xl bg-noir-900/90 p-3 border border-white/10">
+            <p class="font-bold text-gold-300 mb-1">3. Fim de Rodada</p>
+            <p>Quando ambos esvaziarem a mão e usarem sua coleta (12 turnos ao todo), a rodada termina. As cartas que sobrarem na Fila <strong>permanecem lá</strong> para a próxima rodada! O marcador de 1º Jogador alterna e 5 novas cartas são compradas.</p>
+          </div>
+          <div class="rounded-xl bg-noir-900/90 p-3 border border-amber-400/30">
+            <p class="font-bold text-amber-300 mb-1">4. Vitória Imediata (Morte Súbita)</p>
+            <p>Se a qualquer momento você coletar as <strong>3 Cartas de Cidade</strong> (⚓ As Docas, 🛡️ A Delegacia e 🏛️ A Prefeitura), <strong>você vence instantaneamente!</strong></p>
+          </div>
+          <div class="rounded-xl bg-noir-900/90 p-3 border border-white/10">
+            <p class="font-bold text-gold-300 mb-1">5. Pontuação Final (após 4 Rodadas)</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Apoiadores (5, 6, 7, 8):</strong> Quem tiver a <strong>maioria</strong> de cada número ganha os pontos daquele valor (Ex: mais cartas 8 = +8 pts). Empate na quantidade = 0 pts para ambos!</li>
+              <li><strong>Conjuntos (Sets):</strong> Cada quarteto completo (um 5 + um 6 + um 7 + um 8) vale <strong>+5 pts extras</strong>.</li>
+              <li><strong>Alianças (+2, +3, +4):</strong> Somam direto na pontuação.</li>
+              <li><strong>Traições (-1, -2, -3):</strong> Subtraem direto da pontuação.</li>
+              <li><strong>Desempate:</strong> Em caso de empate total, vence quem tiver maioria de <strong>8</strong>, depois <strong>7</strong>, depois <strong>6</strong>, depois <strong>5</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: TABLEAU DETAIL ==================== -->
+    <div id="modal-tableau" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) UI.closeModal('modal-tableau')">
+      <div class="w-full max-w-md max-h-[86dvh] rounded-t-3xl sm:rounded-3xl bg-noir-850 border border-gold-500/35 flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <h3 id="tableau-modal-title" class="font-display text-base font-bold text-gold-300">Cartas Coletadas</h3>
+          <button onclick="UI.closeModal('modal-tableau')" class="min-w-[44px] min-h-[44px] rounded-xl bg-noir-900 text-slate-300 font-bold active:scale-95">✕</button>
+        </div>
+        <div id="tableau-modal-body" class="modal-scroll overflow-y-auto p-4 space-y-4 text-xs">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. SOUND ENGINE (Web Audio API) & HAPTICS
+       ========================================================================== */
+    const SoundEngine = (() => {
+      let ctx = null;
+      let muted = false;
+      try {
+        muted = localStorage.getItem('dn_muted') === '1';
+      } catch (_) {}
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (typeof window === 'undefined') return null;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!ctx) ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, duration, type = 'triangle', gainVal = 0.08, delay = 0, endFreq = null) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        isMuted: () => muted,
+        toggleMute() {
+          muted = !muted;
+          try { localStorage.setItem('dn_muted', muted ? '1' : '0'); } catch (_) {}
+          return muted;
+        },
+        unlock() { ensureCtx(); },
+        select() { tone(520, 0.055, 'sine', 0.045, 0, 620); },
+        playCard() {
+          tone(210, 0.09, 'triangle', 0.09, 0, 130);
+          tone(440, 0.06, 'sine', 0.04, 0.02);
+        },
+        takeCards(count = 3) {
+          const steps = Math.min(5, Math.max(1, count));
+          for (let i = 0; i < steps; i++) {
+            tone(330 + i * 55, 0.08, 'triangle', 0.06, i * 0.045);
+          }
+        },
+        yourTurn() {
+          tone(440, 0.14, 'sine', 0.07, 0);
+          tone(554.37, 0.22, 'sine', 0.08, 0.1);
+        },
+        cityCard() {
+          tone(220, 0.35, 'sawtooth', 0.06, 0);
+          tone(440, 0.4, 'triangle', 0.08, 0.06);
+          tone(659.25, 0.45, 'sine', 0.07, 0.14);
+        },
+        roundNew() {
+          [293.66, 349.23, 440, 523.25].forEach((f, idx) => {
+            tone(f, 0.25, 'triangle', 0.06, idx * 0.07);
+          });
+        },
+        victory() {
+          [261.63, 329.63, 392.00, 493.88, 587.33].forEach((f, idx) => {
+            tone(f, 0.55, 'triangle', 0.075, idx * 0.08);
+          });
+        },
+        defeat() {
+          [329.63, 293.66, 261.63, 220.00].forEach((f, idx) => {
+            tone(f, 0.4, 'sine', 0.07, idx * 0.12);
+          });
+        },
+        reaction() { tone(660, 0.08, 'sine', 0.045, 0, 880); },
+        error() { tone(140, 0.14, 'sawtooth', 0.06, 0, 95); }
+      };
+    })();
+
+    const Haptics = {
+      vibrate(pattern) {
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(pattern);
+          }
+        } catch (_) {}
+      }
+    };
+
+    /* ==========================================================================
+       2. DISTRICT NOIR AUTHORITATIVE GAME ENGINE
+       ========================================================================== */
+    class DistrictNoirEngine {
+      constructor() {
+        this.state = null;
+      }
+
+      static createDeck() {
+        const deck = [];
+        let uid = 1;
+        // 26 Support cards: 5x5, 6x6, 7x7, 8x8
+        const supportMeta = {
+          5: { label: 'Informante', sublabel: 'Apoiador 5' },
+          6: { label: 'Contrabando', sublabel: 'Apoiador 6' },
+          7: { label: 'Político', sublabel: 'Apoiador 7' },
+          8: { label: 'Chefão', sublabel: 'Apoiador 8' }
+        };
+        [5, 6, 7, 8].forEach(val => {
+          for (let i = 0; i < val; i++) {
+            deck.push({
+              id: `c${uid++}`,
+              type: 'support',
+              value: val,
+              label: supportMeta[val].label,
+              sublabel: supportMeta[val].sublabel
+            });
+          }
+        });
+
+        // 7 Alliance cards: 4x +2, 2x +3, 1x +4
+        const alliances = [2, 2, 2, 2, 3, 3, 4];
+        alliances.forEach(val => {
+          deck.push({
+            id: `c${uid++}`,
+            type: 'alliance',
+            value: val,
+            label: `+${val}`,
+            sublabel: 'Aliança'
+          });
+        });
+
+        // 9 Betrayal cards: 3x -1, 4x -2, 2x -3
+        const betrayals = [-1, -1, -1, -2, -2, -2, -2, -3, -3];
+        betrayals.forEach(val => {
+          deck.push({
+            id: `c${uid++}`,
+            type: 'betrayal',
+            value: val,
+            label: `${val}`,
+            sublabel: 'Traição'
+          });
+        });
+
+        // 3 City cards
+        const cities = [
+          { key: 'city_docks', label: 'As Docas', icon: '⚓' },
+          { key: 'city_police', label: 'A Delegacia', icon: '🛡️' },
+          { key: 'city_hall', label: 'A Prefeitura', icon: '🏛️' }
+        ];
+        cities.forEach(c => {
+          deck.push({
+            id: `c${uid++}`,
+            type: 'city',
+            cityKey: c.key,
+            value: 0,
+            label: c.label,
+            icon: c.icon,
+            sublabel: 'Cidade'
+          });
+        });
+
+        return deck;
+      }
+
+      static shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      startMatch(playersMeta, settings = {}) {
+        const cleanSettings = {
+          firstPlayerMode: settings.firstPlayerMode || 'random',
+          turnTimer: Number(settings.turnTimer || 0)
+        };
+
+        const shuffled = DistrictNoirEngine.shuffle(DistrictNoirEngine.createDeck());
+        const removedCards = shuffled.splice(0, 3);
+        const line = shuffled.splice(0, 2);
+        const hand0 = shuffled.splice(0, 5);
+        const hand1 = shuffled.splice(0, 5);
+        const deck = shuffled; // 30 cards remaining
+
+        let firstPlayer = 0;
+        if (cleanSettings.firstPlayerMode === 'random') {
+          firstPlayer = Math.random() < 0.5 ? 0 : 1;
+        } else if (cleanSettings.firstPlayerMode === 'guest') {
+          firstPlayer = 1;
+        }
+
+        const now = Date.now();
+        this.state = {
+          matchId: `m_${now}_${Math.random().toString(36).slice(2, 6)}`,
+          phase: 'playing',
+          round: 1,
+          firstPlayer,
+          turnSeat: firstPlayer,
+          deck,
+          removedCards,
+          line,
+          hands: [hand0, hand1],
+          collected: [[], []],
+          hasTaken: [false, false],
+          players: playersMeta.map((p, idx) => ({
+            seat: idx,
+            uid: p.uid,
+            nickname: p.nickname,
+            avatar: p.avatar,
+            connected: p.connected !== false,
+            isBot: !!p.isBot
+          })),
+          settings: cleanSettings,
+          turnDeadline: cleanSettings.turnTimer > 0 ? now + cleanSettings.turnTimer * 1000 : null,
+          lastAction: null,
+          roundBannerSeq: 1,
+          winReason: null,
+          winnerSeat: null,
+          tiebreakerText: null,
+          rematchRequestedBy: null
+        };
+        return this.state;
+      }
+
+      static computeScores(collected) {
+        const counts = [
+          { 5: 0, 6: 0, 7: 0, 8: 0 },
+          { 5: 0, 6: 0, 7: 0, 8: 0 }
+        ];
+        const allianceTotals = [0, 0];
+        const betrayalTotals = [0, 0];
+        const cityCards = [[], []];
+
+        for (let seat = 0; seat < 2; seat++) {
+          for (const card of collected[seat]) {
+            if (card.type === 'support') {
+              counts[seat][card.value] += 1;
+            } else if (card.type === 'alliance') {
+              allianceTotals[seat] += card.value;
+            } else if (card.type === 'betrayal') {
+              betrayalTotals[seat] += card.value;
+            } else if (card.type === 'city') {
+              cityCards[seat].push(card);
+            }
+          }
+        }
+
+        const result = [0, 1].map(seat => {
+          const opp = 1 - seat;
+          const majorities = {};
+          let majoritiesTotal = 0;
+          [5, 6, 7, 8].forEach(v => {
+            const won = counts[seat][v] > counts[opp][v];
+            majorities[v] = won ? v : 0;
+            majoritiesTotal += majorities[v];
+          });
+          const setsCount = Math.min(counts[seat][5], counts[seat][6], counts[seat][7], counts[seat][8]);
+          const setsScore = setsCount * 5;
+          const allianceScore = allianceTotals[seat];
+          const betrayalScore = betrayalTotals[seat];
+          const total = majoritiesTotal + setsScore + allianceScore + betrayalScore;
+
+          return {
+            supportCounts: counts[seat],
+            majorities,
+            majoritiesTotal,
+            setsCount,
+            setsScore,
+            allianceScore,
+            betrayalScore,
+            cityCards: cityCards[seat],
+            total
+          };
+        });
+
+        return result;
+      }
+
+      static resolveWinnerByPoints(scores) {
+        if (scores[0].total > scores[1].total) {
+          return { winnerSeat: 0, tiebreakerText: null };
+        }
+        if (scores[1].total > scores[0].total) {
+          return { winnerSeat: 1, tiebreakerText: null };
+        }
+        for (const v of [8, 7, 6, 5]) {
+          if (scores[0].supportCounts[v] > scores[1].supportCounts[v]) {
+            return { winnerSeat: 0, tiebreakerText: `Desempate: Maioria de cartas ${v}` };
+          }
+          if (scores[1].supportCounts[v] > scores[0].supportCounts[v]) {
+            return { winnerSeat: 1, tiebreakerText: `Desempate: Maioria de cartas ${v}` };
+          }
+        }
+        return { winnerSeat: null, tiebreakerText: 'Empate Técnico Absoluto' };
+      }
+
+      playCard(seat, cardId) {
+        const s = this.state;
+        if (!s || s.phase !== 'playing') return { ok: false, error: 'Partida não está ativa.' };
+        if (s.turnSeat !== seat) return { ok: false, error: 'Não é a sua vez.' };
+
+        const idx = s.hands[seat].findIndex(c => c.id === cardId);
+        if (idx === -1) return { ok: false, error: 'Carta inválida ou não está na sua mão.' };
+
+        const [card] = s.hands[seat].splice(idx, 1);
+        s.line.push(card);
+        s.lastAction = {
+          type: 'play',
+          seat,
+          card,
+          timestamp: Date.now()
+        };
+
+        this._advanceTurnOrRound();
+        return { ok: true };
+      }
+
+      takeCards(seat) {
+        const s = this.state;
+        if (!s || s.phase !== 'playing') return { ok: false, error: 'Partida não está ativa.' };
+        if (s.turnSeat !== seat) return { ok: false, error: 'Não é a sua vez.' };
+        if (s.hasTaken[seat]) return { ok: false, error: 'Você já coletou nesta rodada.' };
+        if (s.line.length === 0) return { ok: false, error: 'A fila está vazia.' };
+
+        const count = Math.min(5, s.line.length);
+        const taken = s.line.splice(s.line.length - count, count);
+        s.collected[seat].push(...taken);
+        s.hasTaken[seat] = true;
+        s.lastAction = {
+          type: 'take',
+          seat,
+          cards: taken,
+          count: taken.length,
+          timestamp: Date.now()
+        };
+
+        // Check sudden death: 3 distinct City cards
+        const cityKeys = new Set(s.collected[seat].filter(c => c.type === 'city').map(c => c.cityKey));
+        if (cityKeys.size >= 3) {
+          s.phase = 'gameover';
+          s.winReason = 'city_control';
+          s.winnerSeat = seat;
+          s.tiebreakerText = 'Domínio da Cidade (3/3 Locais)';
+          s.turnDeadline = null;
+          return { ok: true };
+        }
+
+        this._advanceTurnOrRound();
+        return { ok: true };
+      }
+
+      _advanceTurnOrRound() {
+        const s = this.state;
+        const roundFinished =
+          s.hands[0].length === 0 &&
+          s.hands[1].length === 0 &&
+          s.hasTaken[0] &&
+          s.hasTaken[1];
+
+        if (!roundFinished) {
+          let nextSeat = 1 - s.turnSeat;
+          // Defensive check: if nextSeat has no legal move left, keep current seat
+          const nextHasMove = s.hands[nextSeat].length > 0 || (!s.hasTaken[nextSeat] && s.line.length > 0);
+          if (!nextHasMove) {
+            nextSeat = s.turnSeat;
+          }
+          s.turnSeat = nextSeat;
+          s.turnDeadline = s.settings.turnTimer > 0 ? Date.now() + s.settings.turnTimer * 1000 : null;
+          return;
+        }
+
+        // End of round
+        if (s.round < 4) {
+          // Remaining cards in s.line carry over to next round (official rule)
+          s.round += 1;
+          s.firstPlayer = 1 - s.firstPlayer;
+          s.turnSeat = s.firstPlayer;
+          s.hasTaken = [false, false];
+          s.hands[0] = s.deck.splice(0, 5);
+          s.hands[1] = s.deck.splice(0, 5);
+          s.roundBannerSeq += 1;
+          s.turnDeadline = s.settings.turnTimer > 0 ? Date.now() + s.settings.turnTimer * 1000 : null;
+        } else {
+          // Game over after 4 rounds
+          const scores = DistrictNoirEngine.computeScores(s.collected);
+          const resolved = DistrictNoirEngine.resolveWinnerByPoints(scores);
+          s.phase = 'gameover';
+          s.winReason = 'points';
+          s.winnerSeat = resolved.winnerSeat;
+          s.tiebreakerText = resolved.tiebreakerText;
+          s.turnDeadline = null;
+        }
+      }
+
+      executeTimeoutFallback() {
+        const s = this.state;
+        if (!s || s.phase !== 'playing') return false;
+        const seat = s.turnSeat;
+        if (s.hands[seat].length > 0) {
+          const randCard = s.hands[seat][Math.floor(Math.random() * s.hands[seat].length)];
+          return this.playCard(seat, randCard.id).ok;
+        }
+        if (!s.hasTaken[seat] && s.line.length > 0) {
+          return this.takeCards(seat).ok;
+        }
+        return false;
+      }
+
+      getViewForSeat(seat) {
+        const s = this.state;
+        if (!s) return null;
+        const opp = 1 - seat;
+        const scores = DistrictNoirEngine.computeScores(s.collected);
+        return {
+          matchId: s.matchId,
+          mySeat: seat,
+          myHand: s.hands[seat].map(c => ({ ...c })),
+          opponentHandCount: s.hands[opp].length,
+          deckCount: s.deck.length,
+          removedCount: s.removedCards.length,
+          removedCards: s.phase === 'gameover' ? s.removedCards.map(c => ({ ...c })) : null,
+          line: s.line.map(c => ({ ...c })),
+          collected: [
+            s.collected[0].map(c => ({ ...c })),
+            s.collected[1].map(c => ({ ...c }))
+          ],
+          scores,
+          players: s.players.map(p => ({ ...p })),
+          round: s.round,
+          firstPlayer: s.firstPlayer,
+          turnSeat: s.turnSeat,
+          hasTaken: s.hasTaken.slice(),
+          phase: s.phase,
+          winReason: s.winReason,
+          winnerSeat: s.winnerSeat,
+          tiebreakerText: s.tiebreakerText,
+          lastAction: s.lastAction,
+          roundBannerSeq: s.roundBannerSeq,
+          settings: { ...s.settings },
+          turnDeadline: s.turnDeadline,
+          rematchRequestedBy: s.rematchRequestedBy
+        };
+      }
+    }
+
+    /* ==========================================================================
+       3. BOT AI HEURISTIC (LOCAL TRAINING MODE)
+       ========================================================================== */
+    const NoirBot = {
+      chooseAction(view) {
+        const botSeat = view.mySeat;
+        const hand = view.myHand;
+        const canTake = !view.hasTaken[botSeat] && view.line.length > 0;
+        const takeSlice = view.line.slice(-5);
+
+        if (hand.length === 0 && canTake) {
+          return { type: 'TAKE' };
+        }
+
+        if (canTake) {
+          const myCities = new Set(view.collected[botSeat].filter(c => c.type === 'city').map(c => c.cityKey));
+          const sliceCities = takeSlice.filter(c => c.type === 'city' && !myCities.has(c.cityKey));
+          // Immediate sudden death win!
+          if (myCities.size + sliceCities.length >= 3) {
+            return { type: 'TAKE' };
+          }
+          // Evaluate slice value
+          let scoreGain = 0;
+          takeSlice.forEach(c => {
+            if (c.type === 'alliance' || c.type === 'betrayal') scoreGain += c.value;
+            else if (c.type === 'city') scoreGain += 4;
+            else if (c.type === 'support') scoreGain += (c.value >= 7 ? 3.5 : 2.2);
+          });
+          if (takeSlice.length >= 4 && scoreGain >= 5) {
+            return { type: 'TAKE' };
+          }
+          if (takeSlice.length === 5 && scoreGain >= 2) {
+            return { type: 'TAKE' };
+          }
+        }
+
+        // Play least risky / bait card
+        const sorted = hand.slice().sort((a, b) => {
+          const rank = c => {
+            if (c.type === 'betrayal') return -10 + c.value; // dump betrayals when line isn't good
+            if (c.type === 'support') return c.value;
+            if (c.type === 'alliance') return 10 + c.value;
+            return 20; // save city cards if possible
+          };
+          return rank(a) - rank(b);
+        });
+        return { type: 'PLAY', cardId: sorted[0].id };
+      }
+    };
+
+    /* ==========================================================================
+       4. MULTIPLAYER NETWORKING (PeerJS Host-Authoritative)
+       ========================================================================== */
+    const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const PEER_PREFIX = 'dn-noir-v1';
+
+    function generateRoomCode() {
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+      }
+      return code;
+    }
+
+    function getTabUid() {
+      let uid = null;
+      try {
+        uid = sessionStorage.getItem('dn_tab_uid');
+        if (!uid) {
+          uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          sessionStorage.setItem('dn_tab_uid', uid);
+        }
+      } catch (_) {
+        uid = 'u_' + Math.random().toString(36).slice(2, 10);
+      }
+      return uid;
+    }
+
+    const NetworkManager = (() => {
+      const PEER_CONFIG = {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' }
+          ]
+        }
+      };
+
+      let peer = null;
+      let conn = null; // Host holds guest conn; Client holds host conn
+      let role = null; // 'host' | 'guest' | null
+      let roomCode = null;
+      let heartbeatTimer = null;
+      let lastPongAt = 0;
+      let reconnectAttempts = 0;
+      let reconnectTimer = null;
+      let onMessageCb = null;
+      let onStatusCb = null;
+
+      function clearTimers() {
+        if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      }
+
+      function setStatus(status, detail = '') {
+        if (onStatusCb) onStatusCb(status, detail);
+      }
+
+      function startHeartbeat() {
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        lastPongAt = Date.now();
+        heartbeatTimer = setInterval(() => {
+          if (!conn || !conn.open) return;
+          try {
+            conn.send({ type: 'PING', t: Date.now() });
+          } catch (_) {}
+          if (Date.now() - lastPongAt > 9500) {
+            setStatus('unstable', 'Conexão instável...');
+          }
+        }, 3000);
+      }
+
+      function destroy() {
+        clearTimers();
+        if (conn) {
+          try { conn.close(); } catch (_) {}
+          conn = null;
+        }
+        if (peer) {
+          try { peer.destroy(); } catch (_) {}
+          peer = null;
+        }
+        role = null;
+        roomCode = null;
+        reconnectAttempts = 0;
+      }
+
+      function hostRoom(code, handlers) {
+        destroy();
+        role = 'host';
+        roomCode = code;
+        onMessageCb = handlers.onMessage;
+        onStatusCb = handlers.onStatus;
+
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          peer = new Peer(`${PEER_PREFIX}-room-${code}`, PEER_CONFIG);
+
+          const openTimeout = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              try { peer.destroy(); } catch (_) {}
+              reject(new Error('Tempo esgotado ao conectar ao servidor de sinalização.'));
+            }
+          }, 12000);
+
+          peer.on('open', id => {
+            clearTimeout(openTimeout);
+            settled = true;
+            setStatus('connected');
+            resolve(id);
+          });
+
+          peer.on('connection', incoming => {
+            incoming.on('open', () => {
+              // Wait for HELLO before accepting or replacing
+            });
+
+            incoming.on('data', data => {
+              if (!data || typeof data !== 'object') return;
+              if (data.type === 'PING') {
+                lastPongAt = Date.now();
+                try { incoming.send({ type: 'PONG', t: data.t }); } catch (_) {}
+                return;
+              }
+              if (data.type === 'PONG') {
+                lastPongAt = Date.now();
+                setStatus('connected');
+                return;
+              }
+              if (data.type === 'HELLO' || data.type === 'REJOIN') {
+                const accepted = handlers.onGuestHello(data, incoming);
+                if (accepted) {
+                  if (conn && conn !== incoming) {
+                    try { conn.close(); } catch (_) {}
+                  }
+                  conn = incoming;
+                  startHeartbeat();
+                  setStatus('connected');
+                }
+                return;
+              }
+              if (conn === incoming && onMessageCb) {
+                onMessageCb(data);
+              }
+            });
+
+            incoming.on('close', () => {
+              if (conn === incoming) {
+                conn = null;
+                if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+                handlers.onGuestDisconnect();
+              }
+            });
+
+            incoming.on('error', () => {
+              if (conn === incoming) {
+                conn = null;
+                handlers.onGuestDisconnect();
+              }
+            });
+          });
+
+          peer.on('disconnected', () => {
+            setStatus('reconnecting', 'Reconectando sinalização...');
+            try { peer.reconnect(); } catch (_) {}
+          });
+
+          peer.on('error', err => {
+            clearTimeout(openTimeout);
+            if (!settled) {
+              settled = true;
+              reject(err);
+            } else {
+              setStatus('error', err.type || 'Erro de rede');
+            }
+          });
+        });
+      }
+
+      function connectToHost(code, profile, uid, handlers, isRejoin = false) {
+        if (!isRejoin) destroy();
+        else {
+          clearTimers();
+          if (conn) { try { conn.close(); } catch (_) {} conn = null; }
+        }
+
+        role = 'guest';
+        roomCode = code;
+        onMessageCb = handlers.onMessage;
+        onStatusCb = handlers.onStatus;
+
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const myPeerId = `${PEER_PREFIX}-peer-${code}-${uid}-${Math.random().toString(36).slice(2, 5)}`;
+          if (peer) { try { peer.destroy(); } catch (_) {} }
+          peer = new Peer(myPeerId, PEER_CONFIG);
+
+          const openTimeout = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              reject(new Error('Tempo esgotado ao conectar à sala.'));
+            }
+          }, 12000);
+
+          peer.on('open', () => {
+            const targetId = `${PEER_PREFIX}-room-${code}`;
+            const c = peer.connect(targetId, { reliable: true });
+            conn = c;
+
+            c.on('open', () => {
+              clearTimeout(openTimeout);
+              reconnectAttempts = 0;
+              c.send({
+                type: isRejoin ? 'REJOIN' : 'HELLO',
+                uid,
+                nickname: profile.nickname,
+                avatar: profile.avatar
+              });
+              startHeartbeat();
+              setStatus('connected');
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            });
+
+            c.on('data', data => {
+              if (!data || typeof data !== 'object') return;
+              if (data.type === 'PING') {
+                lastPongAt = Date.now();
+                try { c.send({ type: 'PONG', t: data.t }); } catch (_) {}
+                return;
+              }
+              if (data.type === 'PONG') {
+                lastPongAt = Date.now();
+                setStatus('connected');
+                return;
+              }
+              if (onMessageCb) onMessageCb(data);
+            });
+
+            c.on('close', () => {
+              if (conn === c) {
+                conn = null;
+                if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+                scheduleGuestReconnect(code, profile, uid, handlers);
+              }
+            });
+
+            c.on('error', () => {
+              if (conn === c) {
+                conn = null;
+                scheduleGuestReconnect(code, profile, uid, handlers);
+              }
+            });
+          });
+
+          peer.on('disconnected', () => {
+            setStatus('reconnecting', 'Reconectando...');
+            try { peer.reconnect(); } catch (_) {}
+          });
+
+          peer.on('error', err => {
+            clearTimeout(openTimeout);
+            if (!settled) {
+              settled = true;
+              reject(err);
+            } else if (role === 'guest') {
+              scheduleGuestReconnect(code, profile, uid, handlers);
+            }
+          });
+        });
+      }
+
+      function scheduleGuestReconnect(code, profile, uid, handlers) {
+        if (role !== 'guest' || roomCode !== code) return;
+        if (reconnectTimer) return;
+        if (reconnectAttempts >= 8) {
+          setStatus('disconnected', 'Conexão perdida com o Host.');
+          return;
+        }
+        reconnectAttempts += 1;
+        const delay = Math.min(8000, 900 * Math.pow(1.4, reconnectAttempts - 1));
+        setStatus('reconnecting', `Reconectando à sala (${reconnectAttempts}/8)...`);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connectToHost(code, profile, uid, handlers, true).catch(() => {
+            scheduleGuestReconnect(code, profile, uid, handlers);
+          });
+        }, delay);
+      }
+
+      function send(payload) {
+        if (conn && conn.open) {
+          try {
+            conn.send(payload);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+        return false;
+      }
+
+      function checkVisibilityReconnect(profile, uid, handlers) {
+        if (!role || !roomCode) return;
+        if (role === 'host' && peer && peer.disconnected) {
+          try { peer.reconnect(); } catch (_) {}
+        }
+        if (role === 'guest' && (!conn || !conn.open)) {
+          reconnectAttempts = 0;
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          connectToHost(roomCode, profile, uid, handlers, true).catch(() => {});
+        }
+      }
+
+      return {
+        hostRoom,
+        connectToHost,
+        send,
+        destroy,
+        checkVisibilityReconnect,
+        getRole: () => role,
+        getRoomCode: () => roomCode,
+        isConnected: () => !!(conn && conn.open)
+      };
+    })();
+
+    /* ==========================================================================
+       5. CARD & UI RENDERING HELPERS
+       ========================================================================== */
+    const AVATARS = ['🕵️', '🎩', '🕶️', '🦊', '🐈‍⬛', '🃏', '💎', '🌹'];
+
+    function getCardTheme(card) {
+      if (card.type === 'support') {
+        const themes = {
+          5: { cls: 'card-support-5', icon: '👁️', accent: 'text-blue-300', badge: 'bg-blue-500/20 text-blue-200 border-blue-400/40' },
+          6: { cls: 'card-support-6', icon: '⛓️', accent: 'text-teal-300', badge: 'bg-teal-500/20 text-teal-200 border-teal-400/40' },
+          7: { cls: 'card-support-7', icon: '⚖️', accent: 'text-purple-300', badge: 'bg-purple-500/20 text-purple-200 border-purple-400/40' },
+          8: { cls: 'card-support-8', icon: '👑', accent: 'text-amber-300', badge: 'bg-amber-500/20 text-amber-200 border-amber-400/40' }
+        };
+        return themes[card.value];
+      }
+      if (card.type === 'alliance') {
+        return { cls: 'card-alliance', icon: '🤝', accent: 'text-emerald-300', badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' };
+      }
+      if (card.type === 'betrayal') {
+        return { cls: 'card-betrayal', icon: '🗡️', accent: 'text-rose-300', badge: 'bg-rose-500/20 text-rose-200 border-rose-400/40' };
+      }
+      return { cls: 'card-city', icon: card.icon || '🏛️', accent: 'text-gold-300', badge: 'bg-gold-500/25 text-gold-200 border-gold-400/60' };
+    }
+
+    function renderCardHTML(card, opts = {}) {
+      const t = getCardTheme(card);
+      const size = opts.size || 'hand'; // 'hand' | 'line' | 'mini'
+      const selected = !!opts.selected;
+      const inTakeZone = !!opts.inTakeZone;
+      const isNew = !!opts.isNew;
+
+      if (size === 'mini') {
+        const mainText = card.type === 'city' ? (card.icon || '🏛️') : (card.type === 'support' ? card.value : card.label);
+        return `
+          <div class="w-9 h-12 rounded-lg border ${t.cls} flex flex-col items-center justify-center p-0.5 shrink-0 shadow">
+            <span class="text-[11px] font-black ${t.accent} leading-none">${mainText}</span>
+            <span class="text-[8px] text-slate-300/90 mt-0.5 truncate max-w-full">${card.type === 'city' ? 'Cidade' : t.icon}</span>
+          </div>
+        `;
+      }
+
+      if (size === 'line') {
+        const mainText = card.type === 'city' ? card.icon : (card.type === 'support' ? card.value : card.label);
+        const subText = card.type === 'city' ? card.label.replace(/^As |^A /, '') : card.sublabel.replace('Apoiador ', 'Ap. ');
+        return `
+          <div class="relative w-[58px] h-[84px] sm:w-[64px] sm:h-[92px] rounded-xl border-2 ${t.cls} shrink-0 flex flex-col justify-between p-1.5 shadow-lg ${inTakeZone ? 'ring-1 ring-gold-400/60' : 'opacity-80'} ${isNew ? 'animate-card-enter' : ''}">
+            <div class="flex items-center justify-between leading-none">
+              <span class="text-[11px] font-black ${t.accent}">${card.type === 'city' ? '★' : mainText}</span>
+              <span class="text-[11px]">${t.icon}</span>
+            </div>
+            <div class="text-center my-auto">
+              <div class="${card.type === 'city' ? 'text-xl' : 'text-xl font-display font-black'} ${t.accent} leading-none">${mainText}</div>
+            </div>
+            <div class="text-[8px] font-bold text-center text-slate-200/90 truncate tracking-tight leading-none">
+              ${subText}
+            </div>
+          </div>
+        `;
+      }
+
+      // 'hand' size (responsive inside 5-col grid)
+      const mainText = card.type === 'city' ? card.icon : (card.type === 'support' ? card.value : card.label);
+      const bottomText = card.type === 'city' ? card.label.replace(/^As |^A /, '') : card.label;
+      return `
+        <button
+          type="button"
+          onclick="App.onHandCardTap('${card.id}')"
+          class="hand-card relative w-full h-[94px] sm:h-[108px] rounded-xl border-2 ${t.cls} flex flex-col justify-between p-1.5 text-left shadow-xl ${selected ? '-translate-y-2.5 ring-2 ring-gold-300 border-gold-300 shadow-gold-500/25' : 'hover:-translate-y-0.5'} active:scale-95"
+        >
+          <div class="flex items-center justify-between w-full leading-none">
+            <span class="text-[11px] sm:text-xs font-black ${t.accent}">${card.type === 'city' ? '★' : mainText}</span>
+            <span class="text-xs sm:text-sm">${t.icon}</span>
+          </div>
+          <div class="w-full text-center my-auto">
+            <div class="${card.type === 'city' ? 'text-2xl' : 'text-2xl sm:text-3xl font-display font-black'} ${t.accent} leading-none drop-shadow">
+              ${mainText}
+            </div>
+          </div>
+          <div class="w-full text-center">
+            <span class="block text-[9px] sm:text-[10px] font-bold text-slate-200 truncate leading-none">
+              ${bottomText}
+            </span>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderCompactStrip(scoreObj, oppScoreObj) {
+      const supHTML = [5, 6, 7, 8].map(v => {
+        const myC = scoreObj.supportCounts[v];
+        const oppC = oppScoreObj.supportCounts[v];
+        const hasMaj = myC > oppC;
+        return `
+          <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded ${hasMaj ? 'bg-gold-500/20 text-gold-300 border border-gold-400/40' : 'bg-noir-900/80 text-slate-400 border border-white/5'}">
+            <span class="opacity-75">${v}:</span>
+            <span class="font-extrabold ${hasMaj ? 'text-white' : ''}">${myC}</span>
+            ${hasMaj ? '<span class="text-[9px]">👑</span>' : ''}
+          </span>
+        `;
+      }).join('');
+
+      const setsHTML = `<span class="text-amber-300" title="Conjuntos completos (5+6+7+8)">Set:${scoreObj.setsCount}</span>`;
+      const allyHTML = `<span class="text-emerald-400">+${scoreObj.allianceScore}</span>`;
+      const betHTML = `<span class="text-rose-400">${scoreObj.betrayalScore}</span>`;
+
+      return `${supHTML}<span class="flex items-center gap-1.5">${setsHTML}${allyHTML}${betHTML}</span>`;
+    }
+
+    function renderCityBadges(cityCards) {
+      const keys = new Set(cityCards.map(c => c.cityKey));
+      const all = [
+        { k: 'city_docks', icon: '⚓', title: 'As Docas' },
+        { k: 'city_police', icon: '🛡️', title: 'A Delegacia' },
+        { k: 'city_hall', icon: '🏛️', title: 'A Prefeitura' }
+      ];
+      return all.map(item => {
+        const owned = keys.has(item.k);
+        return `<span title="${item.title}" class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[11px] ${owned ? 'bg-gold-500/25 border border-gold-400 text-gold-200 shadow-sm' : 'bg-noir-900/70 border border-white/10 opacity-30 grayscale'}">${item.icon}</span>`;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       6. UI CONTROLLER
+       ========================================================================== */
+    const UI = {
+      toastTimer: null,
+      confettiActive: false,
+
+      showScreen(name) {
+        document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
+        const target = document.getElementById(`screen-${name}`);
+        if (target) target.classList.remove('hidden');
+      },
+
+      toast(msg, duration = 2400) {
+        const box = document.getElementById('toast-box');
+        box.textContent = msg;
+        box.classList.remove('hidden');
+        if (this.toastTimer) clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => box.classList.add('hidden'), duration);
+      },
+
+      toggleMute() {
+        const muted = SoundEngine.toggleMute();
+        this.syncMuteButtons();
+        this.toast(muted ? '🔇 Som desativado' : '🔊 Som ativado', 1400);
+      },
+
+      syncMuteButtons() {
+        const muted = SoundEngine.isMuted();
+        document.querySelectorAll('.btn-mute').forEach(btn => {
+          btn.textContent = muted ? '🔇' : '🔊';
+        });
+      },
+
+      openRules() {
+        document.getElementById('modal-rules').classList.remove('hidden');
+      },
+
+      closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      },
+
+      toggleReactionPicker() {
+        document.getElementById('reaction-picker').classList.toggle('hidden');
+      },
+
+      spawnFloatingReaction(emoji, isMine) {
+        const layer = document.getElementById('reactions-layer');
+        const el = document.createElement('div');
+        const leftPct = isMine ? (18 + Math.random() * 55) : (25 + Math.random() * 55);
+        const topPct = isMine ? 68 : 22;
+        el.className = 'animate-float-emoji absolute text-3xl sm:text-4xl drop-shadow-lg';
+        el.style.left = `${leftPct}%`;
+        el.style.top = `${topPct}%`;
+        el.textContent = emoji;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2300);
+      },
+
+      showRoundBanner(round) {
+        const overlay = document.getElementById('round-banner-overlay');
+        const box = document.getElementById('round-banner-box');
+        document.getElementById('round-banner-title').textContent = `Rodada ${round} de 4`;
+        document.getElementById('round-banner-sub').textContent =
+          round === 1 ? 'Que comecem os acordos no submundo' : 'Cartas restantes permanecem na Fila!';
+        overlay.classList.remove('hidden');
+        box.classList.remove('animate-banner-pop');
+        void box.offsetWidth;
+        box.classList.add('animate-banner-pop');
+        setTimeout(() => overlay.classList.add('hidden'), 1950);
+      },
+
+      setReconnectBanner(visible, text = 'Reconectando à sala...') {
+        const banner = document.getElementById('reconnect-banner');
+        if (visible) {
+          document.getElementById('reconnect-text').textContent = text;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      },
+
+      launchConfetti() {
+        const colors = ['#f7d58b', '#e5a93c', '#10b981', '#60a5fa', '#f4efe6'];
+        for (let i = 0; i < 36; i++) {
+          const p = document.createElement('div');
+          p.className = 'confetti-piece rounded-sm';
+          p.style.left = `${Math.random() * 100}vw`;
+          p.style.width = `${6 + Math.random() * 6}px`;
+          p.style.height = `${8 + Math.random() * 8}px`;
+          p.style.backgroundColor = colors[i % colors.length];
+          p.style.animationDuration = `${2.2 + Math.random() * 1.8}s`;
+          p.style.animationDelay = `${Math.random() * 0.5}s`;
+          document.body.appendChild(p);
+          setTimeout(() => p.remove(), 4500);
+        }
+      },
+
+      openTableauModal(relIdx) {
+        const view = App.currentView;
+        if (!view) return;
+        const mySeat = view.mySeat;
+        const oppSeat = 1 - mySeat;
+        const targetSeat = relIdx === 0 ? mySeat : oppSeat;
+        const otherSeat = 1 - targetSeat;
+        const player = view.players[targetSeat];
+        const cards = view.collected[targetSeat];
+        const sc = view.scores[targetSeat];
+        const oppSc = view.scores[otherSeat];
+
+        document.getElementById('tableau-modal-title').textContent = `${player.avatar} Cartas de ${player.nickname}`;
+
+        const groups = {
+          city: cards.filter(c => c.type === 'city'),
+          support: cards.filter(c => c.type === 'support').sort((a, b) => a.value - b.value),
+          alliance: cards.filter(c => c.type === 'alliance').sort((a, b) => a.value - b.value),
+          betrayal: cards.filter(c => c.type === 'betrayal').sort((a, b) => a.value - b.value)
+        };
+
+        const renderSection = (title, list) => {
+          if (list.length === 0) return '';
+          return `
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">${title} (${list.length})</p>
+              <div class="flex flex-wrap gap-1.5">${list.map(c => renderCardHTML(c, { size: 'mini' })).join('')}</div>
+            </div>
+          `;
+        };
+
+        const breakdownHTML = `
+          <div class="rounded-xl bg-noir-900 p-3 border border-white/10 space-y-1.5">
+            <div class="flex justify-between font-bold text-gold-300 border-b border-white/10 pb-1">
+              <span>Pontuação Parcial</span>
+              <span>${sc.total} pts</span>
+            </div>
+            ${[8, 7, 6, 5].map(v => {
+              const myC = sc.supportCounts[v];
+              const opC = oppSc.supportCounts[v];
+              const won = myC > opC;
+              return `<div class="flex justify-between"><span>Maioria de ${v} (${myC} vs ${opC})</span><span class="${won ? 'text-gold-300 font-bold' : 'text-slate-500'}">${won ? '+' + v : '0'}</span></div>`;
+            }).join('')}
+            <div class="flex justify-between"><span>Conjuntos completos (${sc.setsCount} × 5)</span><span class="text-amber-300 font-bold">+${sc.setsScore}</span></div>
+            <div class="flex justify-between"><span>Alianças</span><span class="text-emerald-400 font-bold">+${sc.allianceScore}</span></div>
+            <div class="flex justify-between"><span>Traições</span><span class="text-rose-400 font-bold">${sc.betrayalScore}</span></div>
+          </div>
+        `;
+
+        const emptyHTML = cards.length === 0 ? '<p class="text-center text-slate-400 py-4">Nenhuma carta coletada ainda.</p>' : '';
+
+        document.getElementById('tableau-modal-body').innerHTML =
+          breakdownHTML +
+          emptyHTML +
+          renderSection('Cartas de Cidade', groups.city) +
+          renderSection('Apoiadores (5-8)', groups.support) +
+          renderSection('Alianças (+)', groups.alliance) +
+          renderSection('Traições (-)', groups.betrayal);
+
+        document.getElementById('modal-tableau').classList.remove('hidden');
+      }
+    };
+
+    /* ==========================================================================
+       7. APPLICATION CONTROLLER (Home -> Lobby -> Match -> GameOver)
+       ========================================================================== */
+    const App = {
+      uid: getTabUid(),
+      profile: {
+        nickname: 'Detetive',
+        avatar: '🕵️'
+      },
+      mode: null, // 'online' | 'bot'
+      role: null, // 'host' | 'guest' | 'bot_host'
+      roomCode: null,
+      lobbyState: {
+        players: [], // [{ uid, nickname, avatar, connected, seat }]
+        settings: { firstPlayerMode: 'random', turnTimer: 0 }
+      },
+      engine: new DistrictNoirEngine(),
+      currentView: null,
+      selectedCardId: null,
+      lastKnownRound: 0,
+      lastKnownTurnSeat: null,
+      lastKnownLineLen: 0,
+      turnTimerInterval: null,
+      hostTimeoutInterval: null,
+      botTimeout: null,
+      gameOverCelebratedMatchId: null,
+
+      init() {
+        // Restore profile
+        try {
+          const savedNick = localStorage.getItem('dn_nickname');
+          const savedAvatar = localStorage.getItem('dn_avatar');
+          if (savedNick) this.profile.nickname = savedNick;
+          if (savedAvatar && AVATARS.includes(savedAvatar)) this.profile.avatar = savedAvatar;
+        } catch (_) {}
+
+        const nickInput = document.getElementById('input-nickname');
+        nickInput.value = this.profile.nickname;
+        nickInput.addEventListener('input', e => {
+          this.profile.nickname = e.target.value.trim() || 'Detetive';
+          try { localStorage.setItem('dn_nickname', e.target.value); } catch (_) {}
+        });
+
+        this.renderAvatars();
+        UI.syncMuteButtons();
+
+        // Check ?room=XXXX
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        const roomInput = document.getElementById('input-room-code');
+        roomInput.addEventListener('input', e => {
+          e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        });
+
+        if (roomParam.length === 4) {
+          roomInput.value = roomParam;
+          document.getElementById('invite-room-label').textContent = roomParam;
+          document.getElementById('invite-banner').classList.remove('hidden');
+
+          // Check if mobile user had an active guest session for this room
+          try {
+            const last = JSON.parse(localStorage.getItem('dn_last_session') || 'null');
+            if (last && last.roomCode === roomParam && last.role === 'guest' && Date.now() - last.timestamp < 3600000) {
+              this.uid = last.uid;
+            }
+          } catch (_) {}
+        }
+
+        if (typeof navigator.share === 'function') {
+          document.getElementById('btn-native-share').classList.remove('hidden');
+        }
+
+        // Unlock Web Audio on first user interaction
+        const unlockOnce = () => {
+          SoundEngine.unlock();
+          window.removeEventListener('pointerdown', unlockOnce);
+        };
+        window.addEventListener('pointerdown', unlockOnce);
+
+        // Resilience for screen sleep / tab switch / network recovery
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && this.mode === 'online') {
+            NetworkManager.checkVisibilityReconnect(this.profile, this.uid, this._guestHandlers());
+          }
+        });
+        window.addEventListener('online', () => {
+          if (this.mode === 'online') {
+            NetworkManager.checkVisibilityReconnect(this.profile, this.uid, this._guestHandlers());
+          }
+        });
+
+        UI.showScreen('home');
+      },
+
+      renderAvatars() {
+        const container = document.getElementById('avatar-picker');
+        container.innerHTML = AVATARS.map(av => {
+          const active = this.profile.avatar === av;
+          return `
+            <button
+              type="button"
+              onclick="App.selectAvatar('${av}')"
+              class="min-h-[44px] rounded-xl border text-xl flex items-center justify-center transition active:scale-90 ${active ? 'bg-gold-500/25 border-gold-400 ring-1 ring-gold-400' : 'bg-noir-900 border-white/10 hover:border-white/25'}"
+            >${av}</button>
+          `;
+        }).join('');
+      },
+
+      selectAvatar(av) {
+        SoundEngine.select();
+        this.profile.avatar = av;
+        try { localStorage.setItem('dn_avatar', av); } catch (_) {}
+        this.renderAvatars();
+      },
+
+      _syncProfileFromInput() {
+        const val = document.getElementById('input-nickname').value.trim();
+        this.profile.nickname = val || 'Detetive';
+      },
+
+      _saveSession(roomCode, role) {
+        try {
+          localStorage.setItem('dn_last_session', JSON.stringify({
+            roomCode,
+            role,
+            uid: this.uid,
+            nickname: this.profile.nickname,
+            avatar: this.profile.avatar,
+            timestamp: Date.now()
+          }));
+        } catch (_) {}
+      },
+
+      /* -------------------- ROOM CREATION & JOINING -------------------- */
+      async createRoom() {
+        this._syncProfileFromInput();
+        SoundEngine.select();
+        const btn = document.getElementById('btn-create-room');
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>Criando sala...</span>';
+
+        this.mode = 'online';
+        this.role = 'host';
+        this.roomCode = generateRoomCode();
+        this.lobbyState = {
+          players: [{
+            seat: 0,
+            uid: this.uid,
+            nickname: this.profile.nickname,
+            avatar: this.profile.avatar,
+            connected: true
+          }],
+          settings: { firstPlayerMode: 'random', turnTimer: 0 }
+        };
+
+        try {
+          try {
+            await NetworkManager.hostRoom(this.roomCode, this._hostHandlers());
+          } catch (firstErr) {
+            if (firstErr && firstErr.type === 'unavailable-id') {
+              this.roomCode = generateRoomCode();
+              await NetworkManager.hostRoom(this.roomCode, this._hostHandlers());
+            } else {
+              throw firstErr;
+            }
+          }
+          this._saveSession(this.roomCode, 'host');
+          this.renderLobby();
+          UI.showScreen('lobby');
+          UI.toast(`Sala ${this.roomCode} criada!`);
+        } catch (err) {
+          UI.toast('Erro ao criar sala. Verifique sua conexão e tente novamente.');
+          SoundEngine.error();
+          NetworkManager.destroy();
+          this.mode = null;
+          this.role = null;
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🎩</span><span>Criar Sala Online</span>';
+        }
+      },
+
+      async joinRoomFromInput() {
+        this._syncProfileFromInput();
+        const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+        if (code.length !== 4) {
+          SoundEngine.error();
+          UI.toast('Digite o código de 4 caracteres da sala.');
+          return;
+        }
+        SoundEngine.select();
+        const btn = document.getElementById('btn-join-room');
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>Entrando...</span>';
+
+        this.mode = 'online';
+        this.role = 'guest';
+        this.roomCode = code;
+
+        try {
+          await NetworkManager.connectToHost(code, this.profile, this.uid, this._guestHandlers(), false);
+          this._saveSession(code, 'guest');
+        } catch (err) {
+          SoundEngine.error();
+          UI.toast('Sala não encontrada ou Host offline.');
+          NetworkManager.destroy();
+          this.mode = null;
+          this.role = null;
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🚪</span><span>Entrar na Sala</span>';
+        }
+      },
+
+      _hostHandlers() {
+        return {
+          onGuestHello: (msg, incomingConn) => {
+            const players = this.lobbyState.players;
+            // Check reconnect by uid or nickname if seat 1 exists
+            if (players.length === 2) {
+              const seat1 = players[1];
+              const canReattach = !seat1.connected || seat1.uid === msg.uid;
+              if (!canReattach) {
+                try { incomingConn.send({ type: 'ERROR', message: 'Sala cheia (2/2 jogadores).' }); } catch (_) {}
+                setTimeout(() => { try { incomingConn.close(); } catch (_) {} }, 150);
+                return false;
+              }
+              seat1.uid = msg.uid;
+              seat1.nickname = msg.nickname || seat1.nickname;
+              seat1.avatar = msg.avatar || seat1.avatar;
+              seat1.connected = true;
+            } else {
+              players.push({
+                seat: 1,
+                uid: msg.uid,
+                nickname: (msg.nickname || 'Convidado').slice(0, 16),
+                avatar: msg.avatar || '🎩',
+                connected: true
+              });
+            }
+
+            if (this.engine.state) {
+              this.engine.state.players[1].connected = true;
+              this.engine.state.players[1].uid = players[1].uid;
+              this.engine.state.players[1].nickname = players[1].nickname;
+              this.engine.state.players[1].avatar = players[1].avatar;
+            }
+
+            SoundEngine.yourTurn();
+            UI.toast(`${players[1].avatar} ${players[1].nickname} entrou na sala!`);
+
+            setTimeout(() => {
+              this._broadcastHostState();
+              this.renderLobby();
+            }, 60);
+            return true;
+          },
+
+          onGuestDisconnect: () => {
+            if (this.lobbyState.players[1]) {
+              this.lobbyState.players[1].connected = false;
+            }
+            if (this.engine.state && this.engine.state.players[1]) {
+              this.engine.state.players[1].connected = false;
+            }
+            UI.toast('Oponente desconectou temporariamente...');
+            this.renderLobby();
+            if (this.currentView && this.engine.state) {
+              this.currentView = this.engine.getViewForSeat(0);
+              this.renderMatch();
+            }
+          },
+
+          onMessage: data => {
+            if (data.type === 'ACTION') {
+              this._handleHostAction(1, data);
+            } else if (data.type === 'REACTION') {
+              UI.spawnFloatingReaction(data.emoji, false);
+              SoundEngine.reaction();
+            } else if (data.type === 'REMATCH_REQ') {
+              if (this.engine.state && this.engine.state.phase === 'gameover') {
+                this.engine.state.rematchRequestedBy = 1;
+                this._broadcastHostState();
+                UI.toast('Oponente quer jogar novamente!');
+              }
+            }
+          },
+
+          onStatus: (status, detail) => {
+            if (status === 'reconnecting') UI.setReconnectBanner(true, detail);
+            else if (status === 'connected') UI.setReconnectBanner(false);
+          }
+        };
+      },
+
+      _guestHandlers() {
+        return {
+          onMessage: data => {
+            if (data.type === 'ERROR') {
+              SoundEngine.error();
+              UI.toast(data.message || 'Erro na sala.');
+              this.leaveRoom();
+              return;
+            }
+            if (data.type === 'LOBBY_SYNC') {
+              this.lobbyState = data.lobbyState;
+              this.engine.state = null;
+              this.currentView = null;
+              this.renderLobby();
+              UI.showScreen('lobby');
+              return;
+            }
+            if (data.type === 'STATE_SYNC') {
+              this._applyClientView(data.view);
+              return;
+            }
+            if (data.type === 'REACTION') {
+              UI.spawnFloatingReaction(data.emoji, false);
+              SoundEngine.reaction();
+            }
+          },
+          onStatus: (status, detail) => {
+            if (status === 'reconnecting' || status === 'disconnected') {
+              UI.setReconnectBanner(true, detail);
+            } else if (status === 'connected') {
+              UI.setReconnectBanner(false);
+            }
+          }
+        };
+      },
+
+      manualReconnect() {
+        if (this.mode === 'online') {
+          NetworkManager.checkVisibilityReconnect(this.profile, this.uid, this._guestHandlers());
+          UI.toast('Tentando reconectar...');
+        }
+      },
+
+      leaveRoom() {
+        this._stopTimers();
+        NetworkManager.destroy();
+        this.mode = null;
+        this.role = null;
+        this.roomCode = null;
+        this.engine.state = null;
+        this.currentView = null;
+        this.selectedCardId = null;
+        UI.setReconnectBanner(false);
+        UI.showScreen('home');
+      },
+
+      confirmLeaveGame() {
+        if (this.mode === 'bot' || confirm('Deseja sair da partida atual?')) {
+          this.leaveRoom();
+        }
+      },
+
+      /* -------------------- LOBBY -------------------- */
+      _getInviteUrl() {
+        const base = window.location.href.split('?')[0].split('#')[0];
+        return `${base}?room=${this.roomCode}`;
+      },
+
+      copyInviteLink() {
+        const url = this._getInviteUrl();
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            ta.remove();
+            if (ok) {
+              SoundEngine.select();
+              UI.toast('🔗 Link de convite copiado!');
+              return;
+            }
+          } catch (_) {}
+          UI.toast(`Código da sala: ${this.roomCode}`);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => {
+            SoundEngine.select();
+            UI.toast('🔗 Link de convite copiado!');
+          }).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      },
+
+      shareInviteLink() {
+        const url = this._getInviteUrl();
+        if (navigator.share) {
+          navigator.share({
+            title: 'District Noir — Convite',
+            text: `Entre na minha sala de District Noir (${this.roomCode})!`,
+            url
+          }).catch(() => {});
+        }
+      },
+
+      updateSetting(key, val) {
+        if (this.role !== 'host') return;
+        SoundEngine.select();
+        this.lobbyState.settings[key] = val;
+        this.renderLobby();
+        this._broadcastHostState();
+      },
+
+      renderLobby() {
+        document.getElementById('lobby-room-code').textContent = this.roomCode || '----';
+        const players = this.lobbyState.players;
+        const connectedCount = players.filter(p => p.connected).length;
+        document.getElementById('lobby-player-count').textContent = `${players.length}/2`;
+
+        const listEl = document.getElementById('lobby-players-list');
+        let html = '';
+        for (let i = 0; i < 2; i++) {
+          const p = players[i];
+          if (p) {
+            html += `
+              <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-noir-900 border ${p.connected ? 'border-white/10' : 'border-amber-500/40'}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl">${p.avatar}</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-sm font-bold text-white truncate">${this._esc(p.nickname)}</span>
+                      ${i === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-gold-500/20 text-gold-300 font-bold">HOST</span>' : ''}
+                    </div>
+                    <span class="text-[10px] ${p.connected ? 'text-emerald-400' : 'text-amber-400'} font-semibold">
+                      ${p.connected ? '● Conectado' : '◌ Reconectando...'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-noir-900/50 border border-dashed border-white/15">
+                <div class="flex items-center gap-2.5 text-slate-500">
+                  <span class="text-xl animate-pulse">⏳</span>
+                  <span class="text-xs font-medium">Aguardando oponente entrar...</span>
+                </div>
+              </div>
+            `;
+          }
+        }
+        listEl.innerHTML = html;
+
+        // Render settings pills
+        const st = this.lobbyState.settings;
+        const isHost = this.role === 'host';
+        document.getElementById('lobby-settings-badge').textContent = isHost ? 'Você controla' : 'Host controla';
+
+        document.querySelectorAll('#setting-first-player .setting-btn').forEach(btn => {
+          const active = btn.dataset.val === st.firstPlayerMode;
+          btn.disabled = !isHost;
+          btn.className = `setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition ${active ? 'bg-gold-500 text-noir-950 font-bold' : 'text-slate-400'} ${!isHost ? 'opacity-80 cursor-default' : ''}`;
+        });
+        document.querySelectorAll('#setting-turn-timer .setting-btn').forEach(btn => {
+          const active = Number(btn.dataset.val) === Number(st.turnTimer);
+          btn.disabled = !isHost;
+          btn.className = `setting-btn min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition ${active ? 'bg-gold-500 text-noir-950 font-bold' : 'text-slate-400'} ${!isHost ? 'opacity-80 cursor-default' : ''}`;
+        });
+
+        const startBtn = document.getElementById('btn-start-match');
+        const guestMsg = document.getElementById('guest-waiting-msg');
+        if (isHost) {
+          startBtn.classList.remove('hidden');
+          guestMsg.classList.add('hidden');
+          startBtn.disabled = connectedCount < 2;
+          startBtn.textContent = connectedCount < 2 ? 'Aguardando 2º Jogador...' : 'Iniciar Partida';
+        } else {
+          startBtn.classList.add('hidden');
+          guestMsg.classList.remove('hidden');
+        }
+      },
+
+      /* -------------------- MATCH LIFECYCLE -------------------- */
+      startMatchFromLobby() {
+        if (this.role !== 'host' || this.lobbyState.players.length < 2) return;
+        SoundEngine.roundNew();
+        this.engine.startMatch(this.lobbyState.players, this.lobbyState.settings);
+        this.selectedCardId = null;
+        this.lastKnownRound = 0;
+        this.lastKnownTurnSeat = null;
+        this.lastKnownLineLen = 0;
+        this._broadcastHostState();
+        this._startHostTimeoutWatcher();
+      },
+
+      startBotGame() {
+        this._syncProfileFromInput();
+        SoundEngine.roundNew();
+        this._stopTimers();
+        NetworkManager.destroy();
+
+        this.mode = 'bot';
+        this.role = 'bot_host';
+        this.roomCode = null;
+        this.selectedCardId = null;
+        this.lastKnownRound = 0;
+        this.lastKnownTurnSeat = null;
+        this.lastKnownLineLen = 0;
+
+        const players = [
+          { seat: 0, uid: this.uid, nickname: this.profile.nickname, avatar: this.profile.avatar, connected: true },
+          { seat: 1, uid: 'bot_noir', nickname: 'Bot Noir', avatar: '🤖', connected: true, isBot: true }
+        ];
+        this.engine.startMatch(players, { firstPlayerMode: 'random', turnTimer: 0 });
+        this._applyClientView(this.engine.getViewForSeat(0));
+        this._maybeRunBotTurn();
+      },
+
+      _broadcastHostState() {
+        if (this.role !== 'host') return;
+        if (!this.engine.state) {
+          NetworkManager.send({ type: 'LOBBY_SYNC', lobbyState: this.lobbyState });
+          return;
+        }
+        const hostView = this.engine.getViewForSeat(0);
+        const guestView = this.engine.getViewForSeat(1);
+        NetworkManager.send({ type: 'STATE_SYNC', view: guestView });
+        this._applyClientView(hostView);
+      },
+
+      _handleHostAction(seat, data) {
+        if (!this.engine.state || this.engine.state.phase !== 'playing') return;
+        let res = { ok: false };
+        const act = data.action || data.type;
+        if (act === 'PLAY_CARD') {
+          res = this.engine.playCard(seat, data.cardId);
+        } else if (act === 'TAKE_CARDS') {
+          res = this.engine.takeCards(seat);
+        }
+        if (res.ok) {
+          this._broadcastHostState();
+        } else if (seat === 0) {
+          SoundEngine.error();
+          UI.toast(res.error);
+        }
+      },
+
+      _applyClientView(view) {
+        const prevView = this.currentView;
+        this.currentView = view;
+
+        // Sound & haptic cues on transitions
+        if (!prevView || prevView.matchId !== view.matchId || view.round > this.lastKnownRound) {
+          this.lastKnownRound = view.round;
+          if (view.phase === 'playing') {
+            UI.showRoundBanner(view.round);
+            if (prevView) SoundEngine.roundNew();
+          }
+        }
+
+        if (view.lastAction && (!prevView || !prevView.lastAction || prevView.lastAction.timestamp !== view.lastAction.timestamp)) {
+          if (view.lastAction.type === 'play') {
+            SoundEngine.playCard();
+            if (view.lastAction.card && view.lastAction.card.type === 'city') {
+              SoundEngine.cityCard();
+            }
+          } else if (view.lastAction.type === 'take') {
+            SoundEngine.takeCards(view.lastAction.count || 3);
+            if (view.lastAction.cards && view.lastAction.cards.some(c => c.type === 'city')) {
+              SoundEngine.cityCard();
+            }
+          }
+        }
+
+        if (view.phase === 'playing' && view.turnSeat === view.mySeat && this.lastKnownTurnSeat !== view.mySeat) {
+          if (prevView) {
+            SoundEngine.yourTurn();
+            Haptics.vibrate([22, 35, 22]);
+          }
+        }
+        this.lastKnownTurnSeat = view.turnSeat;
+
+        if (this.selectedCardId && !view.myHand.some(c => c.id === this.selectedCardId)) {
+          this.selectedCardId = null;
+        }
+
+        if (view.phase === 'playing') {
+          UI.showScreen('game');
+          this.renderMatch();
+          this._startClientTimerDisplay();
+        } else if (view.phase === 'gameover') {
+          this._stopTimers();
+          UI.showScreen('gameover');
+          this.renderGameOver();
+          if (this.gameOverCelebratedMatchId !== view.matchId) {
+            this.gameOverCelebratedMatchId = view.matchId;
+            if (view.winnerSeat === view.mySeat) {
+              SoundEngine.victory();
+              Haptics.vibrate([40, 40, 80]);
+              UI.launchConfetti();
+            } else {
+              SoundEngine.defeat();
+            }
+          }
+        }
+      },
+
+      /* -------------------- PLAYER ACTIONS -------------------- */
+      onHandCardTap(cardId) {
+        const v = this.currentView;
+        if (!v || v.phase !== 'playing') return;
+        if (v.turnSeat !== v.mySeat) {
+          SoundEngine.error();
+          UI.toast('Aguarde a vez do oponente.', 1300);
+          return;
+        }
+        if (this.selectedCardId === cardId) {
+          // Second tap plays immediately!
+          this.playSelectedCard();
+          return;
+        }
+        SoundEngine.select();
+        Haptics.vibrate(10);
+        this.selectedCardId = cardId;
+        this.renderMatch();
+      },
+
+      playSelectedCard() {
+        const v = this.currentView;
+        if (!v || v.phase !== 'playing' || v.turnSeat !== v.mySeat) return;
+        if (!this.selectedCardId) return;
+
+        const cardId = this.selectedCardId;
+        this.selectedCardId = null;
+        Haptics.vibrate(18);
+
+        if (this.mode === 'bot') {
+          const res = this.engine.playCard(0, cardId);
+          if (res.ok) {
+            this._applyClientView(this.engine.getViewForSeat(0));
+            this._maybeRunBotTurn();
+          }
+        } else if (this.role === 'host') {
+          this._handleHostAction(0, { action: 'PLAY_CARD', cardId });
+        } else {
+          NetworkManager.send({ type: 'ACTION', action: 'PLAY_CARD', cardId });
+        }
+      },
+
+      takeLineCards() {
+        const v = this.currentView;
+        if (!v || v.phase !== 'playing' || v.turnSeat !== v.mySeat) return;
+        if (v.hasTaken[v.mySeat] || v.line.length === 0) return;
+
+        this.selectedCardId = null;
+        Haptics.vibrate([25, 25, 35]);
+
+        if (this.mode === 'bot') {
+          const res = this.engine.takeCards(0);
+          if (res.ok) {
+            this._applyClientView(this.engine.getViewForSeat(0));
+            this._maybeRunBotTurn();
+          }
+        } else if (this.role === 'host') {
+          this._handleHostAction(0, { action: 'TAKE_CARDS' });
+        } else {
+          NetworkManager.send({ type: 'ACTION', action: 'TAKE_CARDS' });
+        }
+      },
+
+      _maybeRunBotTurn() {
+        if (this.mode !== 'bot' || !this.engine.state || this.engine.state.phase !== 'playing') return;
+        if (this.engine.state.turnSeat !== 1) return;
+
+        if (this.botTimeout) clearTimeout(this.botTimeout);
+        this.botTimeout = setTimeout(() => {
+          if (!this.engine.state || this.engine.state.phase !== 'playing' || this.engine.state.turnSeat !== 1) return;
+          const botView = this.engine.getViewForSeat(1);
+          const decision = NoirBot.chooseAction(botView);
+          if (decision.type === 'TAKE') {
+            this.engine.takeCards(1);
+          } else {
+            this.engine.playCard(1, decision.cardId);
+          }
+          this._applyClientView(this.engine.getViewForSeat(0));
+          this._maybeRunBotTurn();
+        }, 680);
+      },
+
+      sendReaction(emoji) {
+        UI.toggleReactionPicker();
+        SoundEngine.reaction();
+        UI.spawnFloatingReaction(emoji, true);
+        if (this.mode === 'online') {
+          NetworkManager.send({ type: 'REACTION', emoji });
+        }
+      },
+
+      playAgain() {
+        SoundEngine.select();
+        if (this.mode === 'bot') {
+          this.startBotGame();
+          return;
+        }
+        if (this.role === 'host') {
+          this.engine.startMatch(this.lobbyState.players, this.lobbyState.settings);
+          this.selectedCardId = null;
+          this.lastKnownRound = 0;
+          this.lastKnownTurnSeat = null;
+          this.lastKnownLineLen = 0;
+          this._broadcastHostState();
+          this._startHostTimeoutWatcher();
+        } else {
+          NetworkManager.send({ type: 'REMATCH_REQ' });
+          UI.toast('Pedido de revanche enviado ao Host!');
+        }
+      },
+
+      backToLobbyOrHome() {
+        SoundEngine.select();
+        if (this.mode === 'bot') {
+          this.leaveRoom();
+          return;
+        }
+        if (this.role === 'host') {
+          this._stopTimers();
+          this.engine.state = null;
+          this.currentView = null;
+          this._broadcastHostState();
+          this.renderLobby();
+          UI.showScreen('lobby');
+        } else {
+          this.leaveRoom();
+        }
+      },
+
+      /* -------------------- RENDERING MATCH & GAMEOVER -------------------- */
+      renderMatch() {
+        const v = this.currentView;
+        if (!v) return;
+        const me = v.mySeat;
+        const opp = 1 - me;
+        const myTurn = v.turnSeat === me;
+        const oppPlayer = v.players[opp];
+        const myPlayer = v.players[me];
+
+        // Header
+        document.getElementById('hud-round').textContent = `R${v.round}/4`;
+        document.getElementById('hud-deck').textContent = `🂠 ${v.deckCount}`;
+        const connDot = document.getElementById('hud-conn-dot');
+        if (this.mode === 'bot') {
+          connDot.className = 'w-2.5 h-2.5 rounded-full bg-blue-400 mr-0.5';
+        } else {
+          connDot.className = `w-2.5 h-2.5 rounded-full mr-0.5 ${oppPlayer.connected ? 'bg-emerald-400' : 'bg-amber-400 animate-ping'}`;
+        }
+
+        // Opponent panel
+        const oppPanel = document.getElementById('opponent-panel');
+        oppPanel.className = `shrink-0 rounded-2xl bg-noir-850/90 border px-2.5 py-1.5 cursor-pointer active:bg-noir-800 transition ${!myTurn ? 'border-gold-400/70 shadow-lg shadow-gold-500/10' : 'border-white/10'}`;
+        document.getElementById('opp-avatar').textContent = oppPlayer.avatar;
+        document.getElementById('opp-name').textContent = oppPlayer.nickname + (oppPlayer.connected ? '' : ' (off)');
+        document.getElementById('opp-first-badge').classList.toggle('hidden', v.firstPlayer !== opp);
+
+        const oppTakeBadge = document.getElementById('opp-take-badge');
+        if (v.hasTaken[opp]) {
+          oppTakeBadge.textContent = '✓ Coletou';
+          oppTakeBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-slate-700/80 text-slate-300';
+        } else {
+          oppTakeBadge.textContent = 'Pode coletar';
+          oppTakeBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-300';
+        }
+
+        let backsHTML = '';
+        for (let i = 0; i < v.opponentHandCount; i++) {
+          backsHTML += `<span class="inline-block w-3 h-4 rounded-[3px] bg-gradient-to-br from-gold-500/50 to-noir-700 border border-gold-400/40"></span>`;
+        }
+        if (v.opponentHandCount === 0) backsHTML = '<span class="text-[10px] text-slate-500">Sem cartas na mão</span>';
+        document.getElementById('opp-hand-backs').innerHTML = backsHTML;
+
+        document.getElementById('opp-cities').innerHTML = renderCityBadges(v.scores[opp].cityCards);
+        document.getElementById('opp-score-total').textContent = v.scores[opp].total;
+        document.getElementById('opp-strip').innerHTML = renderCompactStrip(v.scores[opp], v.scores[me]);
+
+        // Turn Banner & Last Action
+        const banner = document.getElementById('turn-banner');
+        const dot = document.getElementById('turn-dot');
+        const turnText = document.getElementById('turn-text');
+        if (myTurn) {
+          banner.className = 'shrink-0 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 transition-all border bg-gold-500/15 border-gold-400/60 text-gold-200 animate-pulse-gold';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-gold-400 animate-pulse shrink-0';
+          if (v.myHand.length === 0 && !v.hasTaken[me]) {
+            turnText.textContent = 'SUA VEZ — Você precisa Coletar!';
+          } else {
+            turnText.textContent = 'SUA VEZ — Jogue ou Colete';
+          }
+        } else {
+          banner.className = 'shrink-0 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 transition-all border bg-noir-850/90 border-white/10 text-slate-300';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
+          turnText.textContent = `Vez de ${oppPlayer.nickname}...`;
+        }
+
+        const lastEl = document.getElementById('last-action-text');
+        if (v.lastAction) {
+          const actorName = v.lastAction.seat === me ? 'Você' : oppPlayer.nickname;
+          if (v.lastAction.type === 'play') {
+            lastEl.textContent = `${actorName}: jogou ${v.lastAction.card.label}`;
+          } else {
+            lastEl.textContent = `${actorName}: coletou ${v.lastAction.count}`;
+          }
+        } else {
+          lastEl.textContent = 'Início da partida';
+        }
+
+        // Central Line
+        const lineEl = document.getElementById('central-line');
+        document.getElementById('line-count').textContent = v.line.length;
+        const takeCount = Math.min(5, v.line.length);
+        document.getElementById('take-zone-hint').textContent =
+          v.line.length === 0 ? 'Fila vazia' : `Coletar (${takeCount} da direita) →`;
+
+        if (v.line.length === 0) {
+          lineEl.innerHTML = `<div class="w-full text-center text-xs text-slate-500 italic py-6">Fila vazia — jogue a primeira carta</div>`;
+        } else {
+          const splitIdx = Math.max(0, v.line.length - 5);
+          const older = v.line.slice(0, splitIdx);
+          const zone = v.line.slice(splitIdx);
+          const isNewAdded = v.line.length > this.lastKnownLineLen;
+
+          const olderHTML = older.map(c => renderCardHTML(c, { size: 'line', inTakeZone: false })).join('');
+          const zoneHTML = zone.map((c, idx) =>
+            renderCardHTML(c, {
+              size: 'line',
+              inTakeZone: true,
+              isNew: isNewAdded && idx === zone.length - 1
+            })
+          ).join('');
+
+          lineEl.innerHTML = `
+            ${olderHTML}
+            <div class="flex items-end gap-1.5 px-1.5 py-1 rounded-2xl bg-gold-500/10 border border-dashed border-gold-400/50 shrink-0">
+              ${zoneHTML}
+            </div>
+          `;
+          requestAnimationFrame(() => {
+            lineEl.scrollLeft = lineEl.scrollWidth;
+          });
+        }
+        this.lastKnownLineLen = v.line.length;
+
+        // Action Buttons
+        const playBtn = document.getElementById('btn-play-card');
+        const playLabel = document.getElementById('btn-play-label');
+        const selectedCard = v.myHand.find(c => c.id === this.selectedCardId);
+
+        if (myTurn && selectedCard) {
+          playBtn.disabled = false;
+          playBtn.className = 'min-h-[48px] rounded-xl font-extrabold text-xs sm:text-sm transition active:scale-[0.97] flex items-center justify-center gap-1.5 border bg-emerald-500 border-emerald-400 text-noir-950 shadow-lg shadow-emerald-500/20';
+          playLabel.textContent = `Jogar ${selectedCard.type === 'support' ? selectedCard.value : selectedCard.label}`;
+        } else {
+          playBtn.disabled = true;
+          playBtn.className = 'min-h-[48px] rounded-xl font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 border disabled:opacity-40 disabled:cursor-not-allowed bg-noir-800 border-white/15 text-slate-300';
+          playLabel.textContent = myTurn ? (v.myHand.length ? 'Toque na carta' : 'Sem cartas') : 'Aguarde...';
+        }
+
+        const takeBtn = document.getElementById('btn-take-cards');
+        const takeLabel = document.getElementById('btn-take-label');
+        const canTake = myTurn && !v.hasTaken[me] && v.line.length > 0;
+        takeBtn.disabled = !canTake;
+
+        if (v.hasTaken[me]) {
+          takeLabel.textContent = '✓ Já Coletou';
+          takeBtn.className = 'min-h-[48px] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border disabled:opacity-45 bg-noir-800 border-white/10 text-slate-400';
+        } else if (v.line.length === 0) {
+          takeLabel.textContent = 'Fila Vazia';
+          takeBtn.className = 'min-h-[48px] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border disabled:opacity-45 bg-noir-800 border-white/10 text-slate-400';
+        } else {
+          const hasCityInZone = v.line.slice(-5).some(c => c.type === 'city');
+          takeLabel.textContent = `Coletar (${takeCount})${hasCityInZone ? ' ★' : ''}`;
+          takeBtn.className = canTake
+            ? 'min-h-[48px] rounded-xl font-extrabold text-xs sm:text-sm transition active:scale-[0.97] flex items-center justify-center gap-1.5 border bg-gradient-to-r from-gold-500 to-amber-500 border-gold-300 text-noir-950 shadow-lg shadow-gold-500/20'
+            : 'min-h-[48px] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border disabled:opacity-40 bg-gold-500/15 border-gold-400/40 text-gold-300';
+        }
+
+        // My Collected Strip
+        document.getElementById('my-avatar-mini').textContent = myPlayer.avatar;
+        document.getElementById('my-name-mini').textContent = myPlayer.nickname;
+        document.getElementById('my-first-badge').classList.toggle('hidden', v.firstPlayer !== me);
+        const myTakeBadge = document.getElementById('my-take-badge');
+        if (v.hasTaken[me]) {
+          myTakeBadge.textContent = '✓ Coletou';
+          myTakeBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-slate-700/80 text-slate-300';
+        } else {
+          myTakeBadge.textContent = 'Pode coletar';
+          myTakeBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-300';
+        }
+        document.getElementById('my-cities').innerHTML = renderCityBadges(v.scores[me].cityCards);
+        document.getElementById('my-score-total').textContent = v.scores[me].total;
+        document.getElementById('my-strip').innerHTML = renderCompactStrip(v.scores[me], v.scores[opp]);
+
+        // My Hand
+        const handEl = document.getElementById('my-hand');
+        if (v.myHand.length === 0) {
+          handEl.innerHTML = `<div class="col-span-5 text-center text-xs text-slate-400 py-6 rounded-xl border border-dashed border-white/10">Mão vazia nesta rodada</div>`;
+        } else {
+          handEl.innerHTML = v.myHand.map(c =>
+            renderCardHTML(c, { size: 'hand', selected: c.id === this.selectedCardId })
+          ).join('');
+        }
+      },
+
+      renderGameOver() {
+        const v = this.currentView;
+        if (!v) return;
+        const me = v.mySeat;
+        const opp = 1 - me;
+        const myP = v.players[me];
+        const oppP = v.players[opp];
+        const myS = v.scores[me];
+        const oppS = v.scores[opp];
+
+        const trophy = document.getElementById('go-trophy');
+        const headline = document.getElementById('go-headline');
+        const reason = document.getElementById('go-reason');
+
+        if (v.winnerSeat === me) {
+          trophy.textContent = '🏆';
+          headline.textContent = 'Você Venceu!';
+          headline.className = 'font-display text-2xl font-black text-gold-300 tracking-wide';
+        } else if (v.winnerSeat === opp) {
+          trophy.textContent = '🎩';
+          headline.textContent = `${oppP.nickname} Venceu`;
+          headline.className = 'font-display text-2xl font-black text-rose-300 tracking-wide';
+        } else {
+          trophy.textContent = '⚖️';
+          headline.textContent = 'Empate Absoluto!';
+          headline.className = 'font-display text-2xl font-black text-slate-200 tracking-wide';
+        }
+
+        if (v.winReason === 'city_control') {
+          reason.textContent = '⚡ Morte Súbita: 3 Cartas de Cidade!';
+        } else if (v.tiebreakerText) {
+          reason.textContent = v.tiebreakerText;
+        } else {
+          reason.textContent = 'Vitória por Pontuação Final';
+        }
+
+        const row = (label, a, b, highlight = false) => `
+          <div class="grid grid-cols-12 items-center py-1 ${highlight ? 'border-t border-gold-400/30 pt-2 mt-1 text-sm font-extrabold text-gold-300' : 'border-b border-white/5 text-slate-300'}">
+            <span class="col-span-6 truncate">${label}</span>
+            <span class="col-span-3 text-center font-bold">${a}</span>
+            <span class="col-span-3 text-center font-bold">${b}</span>
+          </div>
+        `;
+
+        document.getElementById('go-score-table').innerHTML = `
+          <div class="grid grid-cols-12 items-center pb-1.5 border-b border-white/15 font-bold text-[11px] uppercase tracking-wider text-slate-400">
+            <span class="col-span-6">Categoria</span>
+            <span class="col-span-3 text-center text-white truncate">${myP.avatar} Você</span>
+            <span class="col-span-3 text-center text-white truncate">${oppP.avatar} ${this._esc(oppP.nickname)}</span>
+          </div>
+          ${[8, 7, 6, 5].map(val => row(
+            `Maioria de ${val}`,
+            `${myS.majorities[val] ? '+' + val : '0'} <span class="text-[10px] text-slate-500">(${myS.supportCounts[val]})</span>`,
+            `${oppS.majorities[val] ? '+' + val : '0'} <span class="text-[10px] text-slate-500">(${oppS.supportCounts[val]})</span>`
+          )).join('')}
+          ${row('Conjuntos (×5)', `+${myS.setsScore}`, `+${oppS.setsScore}`)}
+          ${row('Alianças (+)', `+${myS.allianceScore}`, `+${oppS.allianceScore}`)}
+          ${row('Traições (-)', `${myS.betrayalScore}`, `${oppS.betrayalScore}`)}
+          ${row('Cidades (⚓🛡️🏛️)', `${myS.cityCards.length}/3`, `${oppS.cityCards.length}/3`)}
+          ${row('TOTAL FINAL', `${myS.total} pts`, `${oppS.total} pts`, true)}
+        `;
+
+        const remEl = document.getElementById('go-removed-cards');
+        remEl.innerHTML = (v.removedCards || []).map(c => renderCardHTML(c, { size: 'line', inTakeZone: true })).join('');
+
+        const btnAgain = document.getElementById('btn-play-again');
+        if (this.mode === 'online' && this.role === 'guest') {
+          btnAgain.textContent = v.rematchRequestedBy === 1 ? '⏳ Aguardando Host reiniciar...' : '✋ Pedir Revanche ao Host';
+        } else {
+          btnAgain.textContent = v.rematchRequestedBy === 1 ? '🔥 Aceitar Revanche Agora!' : '🔄 Jogar Novamente';
+        }
+      },
+
+      /* -------------------- TIMERS -------------------- */
+      _startClientTimerDisplay() {
+        if (this.turnTimerInterval) clearInterval(this.turnTimerInterval);
+        const timerBadge = document.getElementById('hud-timer');
+        const update = () => {
+          const v = this.currentView;
+          if (!v || v.phase !== 'playing' || !v.turnDeadline) {
+            timerBadge.classList.add('hidden');
+            return;
+          }
+          timerBadge.classList.remove('hidden');
+          const rem = Math.max(0, Math.ceil((v.turnDeadline - Date.now()) / 1000));
+          timerBadge.textContent = `${rem}s`;
+          timerBadge.className = `px-2 py-1 rounded-lg border font-mono font-bold text-xs whitespace-nowrap ${rem <= 7 ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse' : 'bg-noir-850 border-white/10 text-slate-200'}`;
+        };
+        update();
+        this.turnTimerInterval = setInterval(update, 400);
+      },
+
+      _startHostTimeoutWatcher() {
+        if (this.hostTimeoutInterval) clearInterval(this.hostTimeoutInterval);
+        this.hostTimeoutInterval = setInterval(() => {
+          const s = this.engine.state;
+          if (!s || s.phase !== 'playing' || !s.turnDeadline) return;
+          if (Date.now() >= s.turnDeadline) {
+            if (this.engine.executeTimeoutFallback()) {
+              this._broadcastHostState();
+              UI.toast('⏱️ Tempo esgotado — jogada automática executada.');
+            }
+          }
+        }, 500);
+      },
+
+      _stopTimers() {
+        if (this.turnTimerInterval) { clearInterval(this.turnTimerInterval); this.turnTimerInterval = null; }
+        if (this.hostTimeoutInterval) { clearInterval(this.hostTimeoutInterval); this.hostTimeoutInterval = null; }
+        if (this.botTimeout) { clearTimeout(this.botTimeout); this.botTimeout = null; }
+      },
+
+      _esc(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+    };
+
+    /* Export for Node.js verification if needed, and boot in browser */
+    if (typeof module !== 'undefined' && module.exports) {
+      module.exports = { DistrictNoirEngine, NoirBot };
+    }
+    if (typeof window !== 'undefined') {
+      window.DistrictNoirEngine = DistrictNoirEngine;
+      window.App = App;
+      window.UI = UI;
+      window.addEventListener('DOMContentLoaded', () => App.init());
+    }
+  </script>
+  <script src="../../portal-back.js" defer></script>
+</body>
+</html>

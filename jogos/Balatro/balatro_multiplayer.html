@@ -1,0 +1,2490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BALATRO MULTIPLAYER — Roguelike Pôquer PvP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=VT323&family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --chips: #009dff;
+      --mult: #fe5f55;
+      --gold: #f5b82e;
+      --felt: #16382b;
+      --panel: #1a2433;
+      --panel-dark: #101722;
+      --border: #33465f;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d1b16;
+      color: #f8fafc;
+      font-family: 'Chakra Petch', 'Inter', sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    /* Fundo hipnótico estilo Balatro */
+    .balatro-bg {
+      position: fixed;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(22, 101, 74, 0.75), transparent 50%),
+        radial-gradient(circle at 70% 70%, rgba(127, 29, 29, 0.55), transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9), #091512 80%);
+      animation: swirlBg 24s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .balatro-bg.boss-mode {
+      background:
+        radial-gradient(circle at 30% 30%, rgba(124, 45, 18, 0.8), transparent 50%),
+        radial-gradient(circle at 70% 70%, rgba(88, 28, 135, 0.75), transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.92), #14081a 80%);
+    }
+
+    @keyframes swirlBg {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.08); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+
+    /* Scanlines CRT sutis */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.11) 0px,
+        rgba(0, 0, 0, 0.11) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Painéis estilo arcade Balatro */
+    .b-panel {
+      background: linear-gradient(180deg, #1f2b3d 0%, #131b27 100%);
+      border: 2px solid #3c506b;
+      box-shadow: 0 4px 0 #090e15, inset 0 1px 0 rgba(255,255,255,0.12);
+      border-radius: 12px;
+    }
+
+    .b-btn {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.22);
+      box-shadow: 0 4px 0 rgba(0,0,0,0.55);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .b-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.6);
+    }
+    .b-btn:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .btn-blue { background: linear-gradient(180deg, #19aaff 0%, #0077cc 100%); color: #fff; }
+    .btn-red { background: linear-gradient(180deg, #ff6b61 0%, #d9382e 100%); color: #fff; }
+    .btn-gold { background: linear-gradient(180deg, #ffc947 0%, #d4900b 100%); color: #1a1200; }
+    .btn-green { background: linear-gradient(180deg, #22c55e 0%, #15803d 100%); color: #fff; }
+    .btn-slate { background: linear-gradient(180deg, #475569 0%, #273447 100%); color: #f1f5f9; }
+    .btn-purple { background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%); color: #fff; }
+
+    /* Cartas de Pôquer */
+    .playing-card {
+      position: relative;
+      width: 60px;
+      height: 88px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%);
+      border-radius: 9px;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.45), 0 8px 14px rgba(0,0,0,0.35);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.15s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 5px;
+    }
+
+    @media (min-width: 420px) {
+      .playing-card { width: 66px; height: 96px; }
+    }
+    @media (min-width: 640px) {
+      .playing-card { width: 76px; height: 110px; }
+    }
+
+    .playing-card.selected {
+      transform: translateY(-20px) scale(1.05);
+      border-color: #f5b82e;
+      box-shadow: 0 0 0 2px #f5b82e, 0 14px 18px rgba(0,0,0,0.55);
+      z-index: 20 !important;
+    }
+
+    .playing-card.scoring-pop {
+      transform: translateY(-28px) scale(1.12) rotate(-2deg);
+      border-color: #009dff;
+      box-shadow: 0 0 18px rgba(0, 157, 255, 0.85);
+      z-index: 30 !important;
+    }
+
+    .playing-card.debuffed {
+      filter: grayscale(0.85) brightness(0.7);
+      border-color: #ef4444;
+    }
+    .playing-card.debuffed::after {
+      content: '✕';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: rgba(239, 68, 68, 0.78);
+      pointer-events: none;
+    }
+
+    /* Aprimoramentos das cartas */
+    .enh-bonus { background: linear-gradient(160deg, #e0f2fe 0%, #bae6fd 100%); border-color: #0284c7; }
+    .enh-mult  { background: linear-gradient(160deg, #ffe4e6 0%, #fecdd3 100%); border-color: #e11d48; }
+    .enh-glass { background: linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(186,230,253,0.68) 50%, rgba(255,255,255,0.92) 100%); border-color: #38bdf8; }
+    .enh-gold  { background: linear-gradient(160deg, #fef08a 0%, #eab308 100%); border-color: #a16207; }
+
+    /* Edições de Jokers */
+    .ed-foil {
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8), inset 0 0 12px rgba(186, 230, 253, 0.6) !important;
+      border-color: #38bdf8 !important;
+    }
+    .ed-holo {
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.8), inset 0 0 12px rgba(251, 113, 133, 0.6) !important;
+      border-color: #f43f5e !important;
+    }
+    .ed-poly {
+      border-color: #facc15 !important;
+      background-image: linear-gradient(125deg, rgba(255,0,128,0.28), rgba(0,255,255,0.28), rgba(255,255,0,0.28), rgba(168,85,247,0.35)) !important;
+      box-shadow: 0 0 14px rgba(192, 132, 252, 0.9) !important;
+    }
+
+    .joker-slot {
+      width: 58px;
+      height: 74px;
+      border-radius: 9px;
+      border: 2px solid #475569;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 3px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .joker-slot.joker-pop {
+      transform: translateY(-8px) scale(1.16) rotate(3deg);
+      box-shadow: 0 0 18px #f5b82e !important;
+      z-index: 30;
+    }
+
+    /* Animações de Juice */
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -10px) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    .float-text {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 1.2rem;
+      text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,0.8);
+      animation: floatUp 0.95s ease-out forwards;
+      z-index: 90;
+      white-space: nowrap;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 3px); }
+      40% { transform: translate(5px, -4px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 3px); }
+    }
+    .shake-hit {
+      animation: screenShake 0.35s ease-in-out;
+    }
+
+    @keyframes reactionFloat {
+      0% { opacity: 0; transform: translateY(20px) scale(0.6); }
+      15% { opacity: 1; transform: translateY(0) scale(1.1); }
+      80% { opacity: 1; transform: translateY(-35px) scale(1); }
+      100% { opacity: 0; transform: translateY(-60px) scale(0.85); }
+    }
+    .reaction-bubble {
+      animation: reactionFloat 2.2s ease-out forwards;
+    }
+
+    .retro-num {
+      font-family: 'VT323', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    /* Scroll interno suave apenas em modais */
+    .modal-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
+</head>
+<body>
+  <div id="bg-layer" class="balatro-bg"></div>
+  <div class="crt-overlay"></div>
+
+  <!-- Container Principal 100dvh -->
+  <div id="app-root" class="relative z-10 w-full h-[100dvh] flex flex-col overflow-hidden">
+
+    <!-- Banner de Modo Local (Sandbox/BroadcastChannel) -->
+    <div id="local-mode-banner" class="hidden bg-amber-500/90 text-slate-950 text-[11px] font-bold text-center py-0.5 px-2 tracking-wide">
+      ⚡ MODO LOCAL (ABAS / BOTS) — WebSockets indisponíveis neste ambiente; use múltiplas abas ou Bots IA
+    </div>
+
+    <!-- ==================== TELA INICIAL ==================== -->
+    <section id="screen-home" class="flex-1 flex flex-col items-center justify-center p-4 gap-4 max-w-md w-full mx-auto">
+      <div class="text-center select-none">
+        <div class="inline-block px-3 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-[11px] font-bold tracking-widest uppercase mb-1 shadow">
+          Multiplayer Versus • 2–6 Jogadores
+        </div>
+        <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-red-500 drop-shadow-[0_4px_0_rgba(0,0,0,0.85)]">
+          BALATRO
+        </h1>
+        <p class="text-xs text-emerald-200/90 font-semibold tracking-wider uppercase mt-0.5">
+          Roguelike Deckbuilder de Pôquer em Tempo Real
+        </p>
+      </div>
+
+      <div class="b-panel w-full p-4 flex flex-col gap-3">
+        <!-- Apelido e Avatar -->
+        <div class="flex gap-2 items-center">
+          <button id="btn-avatar-cycle" class="b-btn btn-slate w-12 h-12 text-2xl shrink-0" title="Trocar Avatar">🃏</button>
+          <div class="flex-1">
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-0.5">Seu Apelido</label>
+            <input id="input-nickname" type="text" maxlength="14" placeholder="Ex: Coringa99"
+              class="w-full h-11 px-3 rounded-lg bg-slate-900 border-2 border-slate-600 text-white font-bold focus:border-amber-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Criar Sala / Solo -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-create-room" class="b-btn btn-blue text-sm py-2.5">
+            ➕ Criar Sala
+          </button>
+          <button id="btn-solo-bots" class="b-btn btn-gold text-sm py-2.5">
+            🤖 Solo vs Bots
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 my-0.5">
+          <div class="h-px bg-slate-700 flex-1"></div>
+          <span class="text-[10px] text-slate-400 font-bold uppercase">ou entre com código</span>
+          <div class="h-px bg-slate-700 flex-1"></div>
+        </div>
+
+        <!-- Entrar em Sala -->
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="4" placeholder="BLTR"
+            class="w-28 h-11 px-3 rounded-lg bg-slate-900 border-2 border-slate-600 text-center text-lg font-black uppercase tracking-widest text-amber-300 focus:border-amber-400 focus:outline-none" />
+          <button id="btn-join-room" class="b-btn btn-green flex-1 text-sm">
+            🚀 Entrar na Sala
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs text-slate-300/80">
+        <button id="btn-home-mute" class="b-btn btn-slate px-3 py-1 text-xs min-h-[36px]">🔊 Som: ON</button>
+        <button id="btn-home-rules" class="b-btn btn-slate px-3 py-1 text-xs min-h-[36px]">📖 Como Jogar</button>
+      </div>
+    </section>
+
+    <!-- ==================== TELA DE LOBBY ==================== -->
+    <section id="screen-lobby" class="hidden flex-1 flex flex-col p-3 gap-3 max-w-md w-full mx-auto overflow-hidden">
+      <div class="flex items-center justify-between">
+        <button id="btn-lobby-leave" class="b-btn btn-slate px-3 text-xs">← Sair</button>
+        <div class="text-center">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Código da Sala</div>
+          <div id="lobby-room-code" class="text-2xl font-black tracking-widest text-amber-400 leading-none">----</div>
+        </div>
+        <button id="btn-copy-invite" class="b-btn btn-gold px-3 text-xs">🔗 Convite</button>
+      </div>
+
+      <!-- Lista de Jogadores -->
+      <div class="b-panel p-3 flex-1 flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase text-slate-300">Jogadores (<span id="lobby-player-count">1</span>/6)</span>
+          <span id="lobby-net-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 font-bold">P2P Online</span>
+        </div>
+        <div id="lobby-players-list" class="flex-1 modal-scroll flex flex-col gap-2 pr-1"></div>
+      </div>
+
+      <!-- Configurações do Host -->
+      <div id="lobby-host-controls" class="b-panel p-3 flex flex-col gap-2.5">
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Vidas Iniciais</label>
+            <div class="flex gap-1" id="cfg-lives-group">
+              <button data-lives="3" class="cfg-lives-btn b-btn btn-slate flex-1 min-h-[36px] text-xs">3❤️</button>
+              <button data-lives="4" class="cfg-lives-btn b-btn btn-blue flex-1 min-h-[36px] text-xs">4❤️</button>
+              <button data-lives="5" class="cfg-lives-btn b-btn btn-slate flex-1 min-h-[36px] text-xs">5❤️</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase font-bold mb-1">Dinheiro Inicial</label>
+            <div class="flex gap-1" id="cfg-money-group">
+              <button data-money="4" class="cfg-money-btn b-btn btn-blue flex-1 min-h-[36px] text-xs">$4</button>
+              <button data-money="6" class="cfg-money-btn b-btn btn-slate flex-1 min-h-[36px] text-xs">$6</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-add-bot" class="b-btn btn-purple flex-1 text-xs">🤖 + Bot IA</button>
+          <button id="btn-start-game" class="b-btn btn-green flex-[1.4] text-sm">▶ INICIAR JOGO</button>
+        </div>
+      </div>
+
+      <div id="lobby-client-wait" class="hidden b-panel p-3 text-center text-xs text-amber-300 font-bold">
+        ⏳ Aguardando o Host iniciar a partida...
+      </div>
+    </section>
+
+    <!-- ==================== TELA DA PARTIDA + LOJA ==================== -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col max-w-lg w-full mx-auto px-2 pt-1.5 pb-2 gap-1.5 overflow-hidden">
+
+      <!-- BARRA SUPERIOR -->
+      <header class="b-panel px-2.5 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
+        <button id="btn-open-standings" class="flex items-center gap-1.5 text-left active:scale-95 transition">
+          <div id="hud-blind-badge" class="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-black uppercase leading-tight">
+            ANTE 1
+          </div>
+          <div>
+            <div id="hud-blind-name" class="text-xs font-black text-white leading-none">Small Blind</div>
+            <div id="hud-pvp-rank" class="text-[10px] text-amber-300 font-bold leading-tight">🏆 Ver Placar</div>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <div class="text-right">
+            <div id="hud-lives" class="text-xs leading-none">❤️❤️❤️❤️</div>
+            <div id="hud-money" class="text-sm font-black text-amber-400 leading-tight">$4</div>
+          </div>
+          <button id="btn-reactions-toggle" class="b-btn btn-slate w-9 h-9 min-w-[36px] min-h-[36px] text-base p-0" title="Reações">😎</button>
+          <button id="btn-hands-info" class="b-btn btn-slate w-9 h-9 min-w-[36px] min-h-[36px] text-sm p-0" title="Tabela de Mãos">ℹ️</button>
+          <button id="btn-game-mute" class="b-btn btn-slate w-9 h-9 min-w-[36px] min-h-[36px] text-sm p-0" title="Som">🔊</button>
+        </div>
+      </header>
+
+      <!-- FAIXA DE JOKERS (sempre visível na partida e na loja) -->
+      <div class="b-panel px-2 py-1.5 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-bold uppercase text-slate-400">Jokers (<span id="hud-joker-count">0</span>/5)</span>
+          <span id="hud-boss-desc" class="text-[10px] font-bold text-rose-300 truncate max-w-[68%]"></span>
+        </div>
+        <div id="joker-strip" class="flex items-center justify-center gap-1.5 min-h-[76px]"></div>
+      </div>
+
+      <!-- ===== ÁREA DE JOGO (BLIND ATIVO) ===== -->
+      <div id="play-area" class="flex-1 flex flex-col justify-between gap-1.5 overflow-hidden">
+
+        <!-- VISOR DE PONTUAÇÃO BALATRO -->
+        <div class="b-panel p-2.5 flex flex-col gap-1.5 shrink-0">
+          <!-- Meta / Progresso / Timer -->
+          <div class="flex items-center justify-between text-xs">
+            <div>
+              <span class="text-slate-400 font-bold text-[10px] uppercase">Pontuação: </span>
+              <span id="hud-score" class="retro-num text-2xl font-bold text-white leading-none">0</span>
+              <span class="text-slate-400 text-xs"> / </span>
+              <span id="hud-target" class="retro-num text-xl font-bold text-amber-400 leading-none">300</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div id="hud-timer-box" class="hidden px-2 py-0.5 rounded bg-rose-600/90 text-white font-black text-xs">
+                ⏱ <span id="hud-timer">90</span>s
+              </div>
+              <div class="flex gap-1.5 text-[11px] font-bold">
+                <span class="px-1.5 py-0.5 rounded bg-sky-900/90 border border-sky-500/40 text-sky-300">✋ <span id="hud-hands">4</span></span>
+                <span class="px-1.5 py-0.5 rounded bg-rose-900/90 border border-rose-500/40 text-rose-300">🗑 <span id="hud-discards">3</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra de Progresso -->
+          <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-700">
+            <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-sky-500 via-amber-400 to-rose-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <!-- Preview da Mão + Chips x Mult -->
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex flex-col min-w-0">
+              <div id="preview-hand-name" class="text-sm sm:text-base font-black text-amber-300 truncate leading-tight">
+                Selecione cartas
+              </div>
+              <div id="preview-hand-lvl" class="text-[10px] text-slate-400 font-bold">
+                Até 5 cartas • Toque para escolher
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <div id="box-chips" class="min-w-[66px] px-2 py-1 rounded-lg bg-[#009dff] text-white text-center shadow-[0_3px_0_#005a99]">
+                <div id="val-chips" class="retro-num text-2xl leading-none font-bold">0</div>
+              </div>
+              <span class="text-rose-400 font-black text-lg">×</span>
+              <div id="box-mult" class="min-w-[60px] px-2 py-1 rounded-lg bg-[#fe5f55] text-white text-center shadow-[0_3px_0_#9e261f]">
+                <div id="val-mult" class="retro-num text-2xl leading-none font-bold">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MÃO DE CARTAS (8 CARTAS) -->
+        <div class="flex-1 flex flex-col items-center justify-center relative overflow-visible px-1">
+          <!-- Status de espera quando já terminou o blind -->
+          <div id="blind-done-banner" class="hidden b-panel p-4 text-center max-w-xs w-full z-30">
+            <div id="blind-done-icon" class="text-3xl mb-1">✅</div>
+            <div id="blind-done-title" class="text-base font-black text-emerald-400">Blind Vencido!</div>
+            <div id="blind-done-sub" class="text-xs text-slate-300 mt-1">Aguardando os outros jogadores terminarem...</div>
+          </div>
+
+          <div id="hand-container" class="flex items-end justify-center w-full py-2"></div>
+        </div>
+
+        <!-- CONTROLES INFERIORES -->
+        <div class="grid grid-cols-4 gap-1.5 shrink-0">
+          <button id="btn-play-hand" class="b-btn btn-blue col-span-2 text-sm py-2.5" disabled>
+            ▶ JOGAR MÃO
+          </button>
+          <button id="btn-sort-hand" class="b-btn btn-slate text-xs py-2.5">
+            ⇅ Valor
+          </button>
+          <button id="btn-discard" class="b-btn btn-red text-xs py-2.5" disabled>
+            🗑 Descartar
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== ÁREA DA LOJA (SHOP) ===== -->
+      <div id="shop-area" class="hidden flex-1 flex flex-col justify-between gap-2 overflow-hidden">
+        <div class="b-panel p-2.5 flex items-center justify-between shrink-0">
+          <div>
+            <div class="text-sm font-black text-amber-300">🛒 LOJA ENTRE BLINDS</div>
+            <div id="shop-reward-summary" class="text-[10px] text-emerald-300 font-bold">Recompensa recebida!</div>
+          </div>
+          <button id="btn-shop-reroll" class="b-btn btn-green px-3 text-xs">
+            🔄 Reroll ($5)
+          </button>
+        </div>
+
+        <!-- Itens à venda -->
+        <div class="flex-1 flex flex-col gap-2 overflow-hidden">
+          <div class="b-panel p-2 flex-1 flex flex-col justify-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Jokers Disponíveis</div>
+            <div id="shop-jokers-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+          <div class="b-panel p-2 flex-1 flex flex-col justify-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Planetas & Tarôs (Uso Imediato)</div>
+            <div id="shop-consumables-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <button id="btn-shop-ready" class="b-btn btn-gold w-full text-sm py-3 shrink-0">
+          ✅ PRONTO PARA O PRÓXIMO BLIND (<span id="shop-ready-count">0/0</span>)
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TELA DE FIM DE JOGO ==================== -->
+    <section id="screen-gameover" class="hidden flex-1 flex flex-col items-center justify-center p-4 gap-3 max-w-md w-full mx-auto">
+      <div class="text-center">
+        <div class="text-5xl mb-1">👑</div>
+        <h2 class="text-3xl font-black text-amber-400 uppercase tracking-wide">Fim de Jogo!</h2>
+        <p id="gameover-winner-text" class="text-sm text-emerald-300 font-bold mt-1"></p>
+      </div>
+
+      <div class="b-panel w-full p-3 max-h-[48dvh] modal-scroll flex flex-col gap-2" id="gameover-standings"></div>
+
+      <div class="flex gap-2 w-full">
+        <button id="btn-play-again" class="hidden b-btn btn-green flex-1 text-sm">🔄 Jogar Novamente</button>
+        <button id="btn-gameover-home" class="b-btn btn-slate flex-1 text-sm">🏠 Menu Inicial</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MENU FLUTUANTE DE REAÇÕES ==================== -->
+  <div id="reactions-bar" class="hidden fixed bottom-20 right-3 z-40 b-panel p-2 flex gap-1.5">
+    <button class="react-btn text-2xl p-1 active:scale-125 transition" data-emoji="🔥">🔥</button>
+    <button class="react-btn text-2xl p-1 active:scale-125 transition" data-emoji="🤡">🤡</button>
+    <button class="react-btn text-2xl p-1 active:scale-125 transition" data-emoji="😱">😱</button>
+    <button class="react-btn text-2xl p-1 active:scale-125 transition" data-emoji="💀">💀</button>
+    <button class="react-btn text-2xl p-1 active:scale-125 transition" data-emoji="👑">👑</button>
+  </div>
+
+  <!-- Container de Reações Flutuantes -->
+  <div id="reactions-stage" class="fixed inset-x-0 top-16 pointer-events-none z-40 flex flex-col items-center gap-1"></div>
+
+  <!-- ==================== MODAL GENÉRICO ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="b-panel w-full max-w-md max-h-[82dvh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-700">
+        <h3 id="modal-title" class="text-sm font-black uppercase text-amber-300">Detalhes</h3>
+        <button id="btn-modal-close" class="b-btn btn-slate w-8 h-8 min-w-[32px] min-h-[32px] text-xs p-0">✕</button>
+      </div>
+      <div id="modal-body" class="p-4 modal-scroll text-xs text-slate-200 flex flex-col gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast de Mensagens -->
+  <div id="toast-box" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-xl bg-slate-900/95 border-2 border-amber-400 text-amber-200 text-xs font-bold shadow-xl text-center max-w-[90vw]"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. CONSTANTES E DADOS DO JOGO (BALATRO)
+       ========================================================================= */
+    const AVATARS = ['🃏','👑','🦊','🐉','💀','🤖','👾','🧙','🎩','🔥','💎','🦅'];
+    const SUITS = [
+      { id: 'S', sym: '♠', name: 'Espadas', color: '#0f172a' },
+      { id: 'H', sym: '♥', name: 'Copas',   color: '#dc2626' },
+      { id: 'C', sym: '♣', name: 'Paus',    color: '#1e3a8a' },
+      { id: 'D', sym: '♦', name: 'Ouros',   color: '#d97706' }
+    ];
+    const RANKS = [
+      { val: 2,  lbl: '2',  chips: 2  },
+      { val: 3,  lbl: '3',  chips: 3  },
+      { val: 4,  lbl: '4',  chips: 4  },
+      { val: 5,  lbl: '5',  chips: 5  },
+      { val: 6,  lbl: '6',  chips: 6  },
+      { val: 7,  lbl: '7',  chips: 7  },
+      { val: 8,  lbl: '8',  chips: 8  },
+      { val: 9,  lbl: '9',  chips: 9  },
+      { val: 10, lbl: '10', chips: 10 },
+      { val: 11, lbl: 'J',  chips: 10, face: true },
+      { val: 12, lbl: 'Q',  chips: 10, face: true },
+      { val: 13, lbl: 'K',  chips: 10, face: true },
+      { val: 14, lbl: 'A',  chips: 11 }
+    ];
+
+    const HAND_TYPES = {
+      five_of_a_kind: { name: 'Five of a Kind', baseChips: 120, baseMult: 12, lvlChips: 35, lvlMult: 3, planet: 'Eris' },
+      royal_flush:    { name: 'Royal Flush',    baseChips: 100, baseMult: 8,  lvlChips: 40, lvlMult: 4, planet: 'Netuno' },
+      straight_flush: { name: 'Straight Flush', baseChips: 100, baseMult: 8,  lvlChips: 40, lvlMult: 4, planet: 'Netuno' },
+      four_of_a_kind: { name: 'Quadra',         baseChips: 60,  baseMult: 7,  lvlChips: 30, lvlMult: 3, planet: 'Marte' },
+      full_house:     { name: 'Full House',     baseChips: 40,  baseMult: 4,  lvlChips: 25, lvlMult: 2, planet: 'Terra' },
+      flush:          { name: 'Flush',          baseChips: 35,  baseMult: 4,  lvlChips: 15, lvlMult: 2, planet: 'Júpiter' },
+      straight:       { name: 'Sequência',      baseChips: 30,  baseMult: 4,  lvlChips: 30, lvlMult: 3, planet: 'Saturno' },
+      three_of_a_kind:{ name: 'Trinca',         baseChips: 30,  baseMult: 3,  lvlChips: 20, lvlMult: 2, planet: 'Vênus' },
+      two_pair:       { name: 'Dois Pares',     baseChips: 20,  baseMult: 2,  lvlChips: 20, lvlMult: 1, planet: 'Urano' },
+      pair:           { name: 'Par',            baseChips: 10,  baseMult: 2,  lvlChips: 15, lvlMult: 1, planet: 'Mercúrio' },
+      high_card:      { name: 'Carta Alta',     baseChips: 5,   baseMult: 1,  lvlChips: 10, lvlMult: 1, planet: 'Plutão' }
+    };
+
+    const ANTE_TARGETS = [300, 800, 2000, 5000, 11000, 20000, 35000, 50000];
+
+    const BOSS_MODIFIERS = [
+      { id: 'wall',    name: 'O Muro',          desc: 'Meta extra +50% + PvP Showdown!', icon: '🧱' },
+      { id: 'club',    name: 'O Clube',         desc: 'Todas as cartas de Paus (♣) debilitadas.', icon: '♣️', debuffSuit: 'C' },
+      { id: 'window',  name: 'A Janela',        desc: 'Todas as cartas de Ouros (♦) debilitadas.', icon: '♦️', debuffSuit: 'D' },
+      { id: 'goad',    name: 'A Ponta',         desc: 'Todas as cartas de Espadas (♠) debilitadas.', icon: '♠️', debuffSuit: 'S' },
+      { id: 'head',    name: 'A Cabeça',        desc: 'Todas as cartas de Copas (♥) debilitadas.', icon: '♥️', debuffSuit: 'H' },
+      { id: 'psychic', name: 'A Mão Psíquica',  desc: 'Obrigatório jogar exatamente 5 cartas.', icon: '🔮' },
+      { id: 'hook',    name: 'O Gancho',        desc: 'Descarta 1 carta aleatória após cada mão.', icon: '🪝' }
+    ];
+
+    /* 25 JOKERS DISTINTOS E FUNCIONAIS */
+    const JOKER_CATALOG = [
+      { id: 'joker',      name: 'Curinga',          icon: '🃏', cost: 2, desc: '+4 Mult' },
+      { id: 'greedy',     name: 'Ganancioso',       icon: '♦️', cost: 5, desc: '+3 Mult por carta de ♦ pontuada' },
+      { id: 'lusty',      name: 'Luxurioso',        icon: '♥️', cost: 5, desc: '+3 Mult por carta de ♥ pontuada' },
+      { id: 'wrathful',   name: 'Furioso',          icon: '♠️', cost: 5, desc: '+3 Mult por carta de ♠ pontuada' },
+      { id: 'gluttonous', name: 'Guloso',           icon: '♣️', cost: 5, desc: '+3 Mult por carta de ♣ pontuada' },
+      { id: 'jolly',      name: 'Alegre',           icon: '😄', cost: 3, desc: '+8 Mult se a mão contém um Par' },
+      { id: 'zany',       name: 'Maluco',           icon: '🤪', cost: 4, desc: '+12 Mult se a mão contém uma Trinca' },
+      { id: 'mad',        name: 'Louco',            icon: '😵', cost: 4, desc: '+10 Mult se a mão contém Dois Pares' },
+      { id: 'crazy',      name: 'Doido',            icon: '🌀', cost: 4, desc: '+12 Mult se a mão contém Sequência' },
+      { id: 'droll',      name: 'Engraçado',        icon: '🎭', cost: 4, desc: '+10 Mult se a mão contém Flush' },
+      { id: 'half',       name: 'Meio Curinga',     icon: '✂️', cost: 5, desc: '+20 Mult se jogar 3 ou menos cartas' },
+      { id: 'banner',     name: 'Bandeira',         icon: '🚩', cost: 5, desc: '+30 Chips por cada descarte restante' },
+      { id: 'mystic',     name: 'Cume Místico',     icon: '🏔️', cost: 5, desc: '+15 Mult quando tiver 0 descartes' },
+      { id: 'fibonacci',  name: 'Fibonacci',        icon: '🐚', cost: 8, desc: '+8 Mult por cada A, 2, 3, 5 ou 8 pontuado' },
+      { id: 'scary',      name: 'Rosto Assustador', icon: '👻', cost: 4, desc: '+30 Chips por cada figura (J, Q, K) pontuada' },
+      { id: 'even',       name: 'Parzinho',         icon: '⚖️', cost: 4, desc: '+4 Mult por cada carta par (2,4,6,8,10)' },
+      { id: 'odd',        name: 'Ímpar',            icon: '🎯', cost: 4, desc: '+31 Chips por cada carta ímpar (A,3,5,7,9)' },
+      { id: 'abstract',   name: 'Abstrato',         icon: '🎨', cost: 4, desc: '+3 Mult para cada Joker que você possui' },
+      { id: 'duo',        name: 'A Dupla',          icon: '👯', cost: 8, desc: 'X2 Mult se a mão contém um Par' },
+      { id: 'trio',       name: 'O Trio',           icon: '🔱', cost: 8, desc: 'X3 Mult se a mão contém uma Trinca' },
+      { id: 'cavendish',  name: 'Cavendish',        icon: '🍌', cost: 4, desc: 'X3 Mult sempre!' },
+      { id: 'golden',     name: 'Curinga Dourado',  icon: '💰', cost: 6, desc: 'Ganha +$4 ao final de cada Blind' },
+      { id: 'bull',       name: 'Touro',            icon: '🐂', cost: 6, desc: '+2 Chips por cada $1 que você possui' },
+      { id: 'blackboard', name: 'Quadro Negro',     icon: '⬛', cost: 6, desc: 'X3 Mult se todas as cartas na mão forem ♠ ou ♣' },
+      { id: 'blueprint',  name: 'Blueprint',        icon: '📘', cost: 10, desc: 'Copia a habilidade do Joker à direita' }
+    ];
+
+    const PLANET_ITEMS = [
+      { id: 'pluto',   hand: 'high_card',       name: 'Plutão',   icon: '🪐', cost: 3, desc: '+1 Nv. Carta Alta' },
+      { id: 'mercury', hand: 'pair',            name: 'Mercúrio', icon: '☿️', cost: 3, desc: '+1 Nv. Par' },
+      { id: 'uranus',  hand: 'two_pair',        name: 'Urano',    icon: '🔵', cost: 3, desc: '+1 Nv. Dois Pares' },
+      { id: 'venus',   hand: 'three_of_a_kind', name: 'Vênus',    icon: '🟡', cost: 3, desc: '+1 Nv. Trinca' },
+      { id: 'saturn',  hand: 'straight',        name: 'Saturno',  icon: '🪐', cost: 3, desc: '+1 Nv. Sequência' },
+      { id: 'jupiter', hand: 'flush',           name: 'Júpiter',  icon: '🟠', cost: 3, desc: '+1 Nv. Flush' },
+      { id: 'earth',   hand: 'full_house',      name: 'Terra',    icon: '🌍', cost: 3, desc: '+1 Nv. Full House' },
+      { id: 'mars',    hand: 'four_of_a_kind',  name: 'Marte',    icon: '🔴', cost: 3, desc: '+1 Nv. Quadra' },
+      { id: 'neptune', hand: 'straight_flush',  name: 'Netuno',   icon: '🌌', cost: 4, desc: '+1 Nv. Straight Flush' }
+    ];
+
+    const TAROT_ITEMS = [
+      { id: 'empress',    name: 'A Imperatriz',    icon: '👸', cost: 3, desc: 'Aprimora 2 cartas do baralho (+4 Mult)' },
+      { id: 'hierophant', name: 'O Hierofante',    icon: '🧙', cost: 3, desc: 'Aprimora 2 cartas do baralho (+30 Chips)' },
+      { id: 'justice',    name: 'A Justiça',       icon: '⚔️', cost: 3, desc: 'Transforma 1 carta em Vidro (X2 Mult)' },
+      { id: 'hermit',     name: 'O Eremita',       icon: '🕯️', cost: 3, desc: 'Dobra seu dinheiro atual (máx +$20)' },
+      { id: 'temperance', name: 'A Temperança',    icon: '🏺', cost: 3, desc: 'Ganha o valor de venda dos seus Jokers' },
+      { id: 'wheel',      name: 'Roda da Fortuna', icon: '🎡', cost: 3, desc: '25% chance de dar Foil/Holo/Poly a um Joker' }
+    ];
+
+    /* =========================================================================
+       2. ÁUDIO SINTETIZADO (WEB AUDIO API) + HÁPTICA
+       ========================================================================= */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur = 0.08, type = 'triangle', vol = 0.14, slide = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      click()    { this.tone(420, 0.04, 'square', 0.07); },
+      select()   { this.tone(520, 0.06, 'triangle', 0.1, 680); vibrate(10); },
+      deselect() { this.tone(440, 0.06, 'triangle', 0.08, 300); },
+      discard()  { this.tone(240, 0.12, 'sawtooth', 0.09, 120); vibrate(18); },
+      chip(i=0)  { this.tone(440 + i * 55, 0.08, 'sine', 0.14, 520 + i * 65); vibrate(8); },
+      mult(i=0)  { this.tone(330 + i * 45, 0.1, 'triangle', 0.15, 480 + i * 50); vibrate(14); },
+      xmult()    { this.tone(520, 0.18, 'sawtooth', 0.14, 880); vibrate([20, 30, 35]); },
+      cash()     { this.tone(780, 0.07, 'sine', 0.12); setTimeout(() => this.tone(1040, 0.14, 'sine', 0.14), 70); vibrate(15); },
+      win()      { [523, 659, 784, 1046].forEach((f, idx) => setTimeout(() => this.tone(f, 0.14, 'triangle', 0.14), idx * 80)); vibrate([25, 40, 40]); },
+      lose()     { [320, 260, 190].forEach((f, idx) => setTimeout(() => this.tone(f, 0.18, 'sawtooth', 0.13), idx * 120)); vibrate([60, 40, 80]); },
+      fanfare()  { [523, 659, 784, 1046, 1318].forEach((f, idx) => setTimeout(() => this.tone(f, 0.22, 'triangle', 0.16), idx * 100)); vibrate([40, 30, 40, 30, 80]); }
+    };
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+    }
+
+    /* =========================================================================
+       3. UTILITÁRIOS E MOTOR DE PÔQUER / BALATRO
+       ========================================================================= */
+    const uid = () => Math.random().toString(36).slice(2, 10);
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const shuffle = arr => {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+
+    function createStandardDeck() {
+      const deck = [];
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          deck.push({
+            id: uid(),
+            suit: s.id,
+            val: r.val,
+            lbl: r.lbl,
+            chips: r.chips,
+            face: !!r.face,
+            enh: null // 'bonus' | 'mult' | 'glass' | 'gold'
+          });
+        }
+      }
+      return shuffle(deck);
+    }
+
+    function evaluatePokerHand(cards) {
+      if (!cards || cards.length === 0) return null;
+      const byVal = {};
+      const bySuit = {};
+      for (const c of cards) {
+        (byVal[c.val] = byVal[c.val] || []).push(c);
+        (bySuit[c.suit] = bySuit[c.suit] || []).push(c);
+      }
+
+      const groups = Object.values(byVal).sort((a, b) => b.length - a.length || b[0].val - a[0].val);
+      const isFlush = cards.length === 5 && Object.keys(bySuit).length === 1;
+
+      let isStraight = false;
+      if (cards.length === 5 && groups.length === 5) {
+        const vals = cards.map(c => c.val).sort((a, b) => a - b);
+        const normal = vals[4] - vals[0] === 4;
+        const wheel = vals[0] === 2 && vals[1] === 3 && vals[2] === 4 && vals[3] === 5 && vals[4] === 14;
+        isStraight = normal || wheel;
+      }
+
+      if (groups[0].length === 5) {
+        return { type: 'five_of_a_kind', scoringIds: cards.map(c => c.id), hasPair: true, hasThree: true, hasTwoPair: false, hasStraight: false, hasFlush: isFlush };
+      }
+      if (isFlush && isStraight) {
+        const vals = cards.map(c => c.val).sort((a, b) => a - b);
+        const isRoyal = vals[0] === 10 && vals[4] === 14;
+        return { type: isRoyal ? 'royal_flush' : 'straight_flush', scoringIds: cards.map(c => c.id), hasPair: false, hasThree: false, hasTwoPair: false, hasStraight: true, hasFlush: true };
+      }
+      if (groups[0].length === 4) {
+        return { type: 'four_of_a_kind', scoringIds: groups[0].map(c => c.id), hasPair: true, hasThree: true, hasTwoPair: false, hasStraight: false, hasFlush: false };
+      }
+      if (groups[0].length === 3 && groups[1] && groups[1].length === 2) {
+        return { type: 'full_house', scoringIds: cards.map(c => c.id), hasPair: true, hasThree: true, hasTwoPair: true, hasStraight: false, hasFlush: false };
+      }
+      if (isFlush) {
+        return { type: 'flush', scoringIds: cards.map(c => c.id), hasPair: false, hasThree: false, hasTwoPair: false, hasStraight: false, hasFlush: true };
+      }
+      if (isStraight) {
+        return { type: 'straight', scoringIds: cards.map(c => c.id), hasPair: false, hasThree: false, hasTwoPair: false, hasStraight: true, hasFlush: false };
+      }
+      if (groups[0].length === 3) {
+        return { type: 'three_of_a_kind', scoringIds: groups[0].map(c => c.id), hasPair: true, hasThree: true, hasTwoPair: false, hasStraight: false, hasFlush: false };
+      }
+      if (groups[0].length === 2 && groups[1] && groups[1].length === 2) {
+        return { type: 'two_pair', scoringIds: [...groups[0], ...groups[1]].map(c => c.id), hasPair: true, hasThree: false, hasTwoPair: true, hasStraight: false, hasFlush: false };
+      }
+      if (groups[0].length === 2) {
+        return { type: 'pair', scoringIds: groups[0].map(c => c.id), hasPair: true, hasThree: false, hasTwoPair: false, hasStraight: false, hasFlush: false };
+      }
+      // Carta Alta: apenas a maior carta pontua
+      const highest = [...cards].sort((a, b) => b.val - a.val)[0];
+      return { type: 'high_card', scoringIds: [highest.id], hasPair: false, hasThree: false, hasTwoPair: false, hasStraight: false, hasFlush: false };
+    }
+
+    function getHandStats(type, handLevels) {
+      const def = HAND_TYPES[type];
+      const lvl = (handLevels && handLevels[type]) || 1;
+      return {
+        name: def.name,
+        level: lvl,
+        chips: def.baseChips + (lvl - 1) * def.lvlChips,
+        mult: def.baseMult + (lvl - 1) * def.lvlMult
+      };
+    }
+
+    function scorePlayedHand(player, playedCards, remainingHand, bossMod) {
+      const evalRes = evaluatePokerHand(playedCards);
+      const base = getHandStats(evalRes.type, player.handLevels);
+      let chips = base.chips;
+      let mult = base.mult;
+      const steps = [];
+      const brokenCardIds = [];
+
+      const scoringCards = playedCards.filter(c => evalRes.scoringIds.includes(c.id));
+
+      // 1. Pontuação carta por carta
+      for (const card of scoringCards) {
+        const isDebuffed = bossMod && bossMod.debuffSuit && card.suit === bossMod.debuffSuit;
+        if (isDebuffed) {
+          steps.push({ kind: 'card', cardId: card.id, text: 'Debilitada', color: '#ef4444', chips, mult });
+          continue;
+        }
+        let cAdd = card.chips;
+        let mAdd = 0;
+        let xMult = 1;
+
+        if (card.enh === 'bonus') cAdd += 30;
+        if (card.enh === 'mult') mAdd += 4;
+        if (card.enh === 'glass') {
+          xMult = 2;
+          if (Math.random() < 0.25) brokenCardIds.push(card.id);
+        }
+
+        chips += cAdd;
+        if (mAdd) mult += mAdd;
+        if (xMult > 1) mult = Math.round(mult * xMult * 10) / 10;
+
+        const label = xMult > 1 ? `X${xMult} Mult!` : (mAdd ? `+${cAdd}c +${mAdd}m` : `+${cAdd}`);
+        steps.push({ kind: 'card', cardId: card.id, text: label, color: xMult > 1 ? '#f43f5e' : '#38bdf8', chips, mult, isX: xMult > 1 });
+
+        // Jokers que ativam por carta pontuada
+        player.jokers.forEach((jk, idx) => {
+          const effId = resolveJokerId(player.jokers, idx);
+          if (!effId) return;
+          let jChips = 0, jMult = 0;
+          if (effId === 'greedy' && card.suit === 'D') jMult = 3;
+          if (effId === 'lusty' && card.suit === 'H') jMult = 3;
+          if (effId === 'wrathful' && card.suit === 'S') jMult = 3;
+          if (effId === 'gluttonous' && card.suit === 'C') jMult = 3;
+          if (effId === 'fibonacci' && [14, 2, 3, 5, 8].includes(card.val)) jMult = 8;
+          if (effId === 'scary' && card.face) jChips = 30;
+          if (effId === 'even' && [2, 4, 6, 8, 10].includes(card.val)) jMult = 4;
+          if (effId === 'odd' && [14, 3, 5, 7, 9].includes(card.val)) jChips = 31;
+
+          if (jChips || jMult) {
+            chips += jChips;
+            mult += jMult;
+            steps.push({
+              kind: 'joker',
+              jokerIdx: idx,
+              text: jChips ? `+${jChips} Chips` : `+${jMult} Mult`,
+              color: jChips ? '#009dff' : '#fe5f55',
+              chips,
+              mult
+            });
+          }
+        });
+      }
+
+      // 2. Jokers independentes (da esquerda para a direita)
+      player.jokers.forEach((jk, idx) => {
+        const effId = resolveJokerId(player.jokers, idx);
+
+        // Edição do Joker (Foil / Holo)
+        if (jk.edition === 'foil') {
+          chips += 50;
+          steps.push({ kind: 'joker', jokerIdx: idx, text: 'Foil +50', color: '#38bdf8', chips, mult });
+        } else if (jk.edition === 'holo') {
+          mult += 10;
+          steps.push({ kind: 'joker', jokerIdx: idx, text: 'Holo +10m', color: '#fb7185', chips, mult });
+        }
+
+        let jChips = 0, jMult = 0, jX = 1;
+        if (effId === 'joker') jMult = 4;
+        if (effId === 'jolly' && evalRes.hasPair) jMult = 8;
+        if (effId === 'zany' && evalRes.hasThree) jMult = 12;
+        if (effId === 'mad' && evalRes.hasTwoPair) jMult = 10;
+        if (effId === 'crazy' && evalRes.hasStraight) jMult = 12;
+        if (effId === 'droll' && evalRes.hasFlush) jMult = 10;
+        if (effId === 'half' && playedCards.length <= 3) jMult = 20;
+        if (effId === 'banner' && player.discardsLeft > 0) jChips = player.discardsLeft * 30;
+        if (effId === 'mystic' && player.discardsLeft === 0) jMult = 15;
+        if (effId === 'abstract') jMult = player.jokers.length * 3;
+        if (effId === 'duo' && evalRes.hasPair) jX = 2;
+        if (effId === 'trio' && evalRes.hasThree) jX = 3;
+        if (effId === 'cavendish') jX = 3;
+        if (effId === 'bull' && player.money > 0) jChips = player.money * 2;
+        if (effId === 'blackboard') {
+          const allDark = remainingHand.length > 0 && remainingHand.every(c => c.suit === 'S' || c.suit === 'C');
+          if (allDark) jX = 3;
+        }
+
+        if (jChips || jMult || jX > 1) {
+          chips += jChips;
+          mult += jMult;
+          if (jX > 1) mult = Math.round(mult * jX * 10) / 10;
+          steps.push({
+            kind: 'joker',
+            jokerIdx: idx,
+            text: jX > 1 ? `X${jX} Mult!` : (jChips ? `+${jChips} Chips` : `+${jMult} Mult`),
+            color: jX > 1 ? '#facc15' : (jChips ? '#009dff' : '#fe5f55'),
+            chips,
+            mult,
+            isX: jX > 1
+          });
+        }
+
+        // Edição Policromática (X1.5)
+        if (jk.edition === 'poly') {
+          mult = Math.round(mult * 1.5 * 10) / 10;
+          steps.push({ kind: 'joker', jokerIdx: idx, text: 'Poly X1.5!', color: '#c084fc', chips, mult, isX: true });
+        }
+      });
+
+      const total = Math.floor(chips * mult);
+      return {
+        handType: evalRes.type,
+        handName: base.name,
+        level: base.level,
+        baseChips: base.chips,
+        baseMult: base.mult,
+        finalChips: chips,
+        finalMult: mult,
+        total,
+        steps,
+        brokenCardIds
+      };
+    }
+
+    function resolveJokerId(jokers, idx) {
+      const jk = jokers[idx];
+      if (!jk) return null;
+      if (jk.id === 'blueprint') {
+        const right = jokers[idx + 1];
+        if (!right || right.id === 'blueprint' || right.id === 'golden') return null;
+        return right.id;
+      }
+      return jk.id;
+    }
+
+    function rollShopForPlayer(player) {
+      const ownedIds = new Set(player.jokers.map(j => j.id));
+      const pool = JOKER_CATALOG.filter(j => !ownedIds.has(j.id));
+      const pickedJokers = shuffle(pool.length >= 2 ? pool : JOKER_CATALOG).slice(0, 2).map(j => {
+        const r = Math.random();
+        let edition = 'base';
+        let extraCost = 0;
+        if (r < 0.06) { edition = 'poly'; extraCost = 3; }
+        else if (r < 0.14) { edition = 'holo'; extraCost = 2; }
+        else if (r < 0.24) { edition = 'foil'; extraCost = 1; }
+        return { ...j, shopId: uid(), edition, cost: j.cost + extraCost, sold: false };
+      });
+
+      const planet = { ...pick(PLANET_ITEMS), kind: 'planet', shopId: uid(), sold: false };
+      const tarot  = { ...pick(TAROT_ITEMS),  kind: 'tarot',  shopId: uid(), sold: false };
+
+      return {
+        jokers: pickedJokers,
+        consumables: [planet, tarot]
+      };
+    }
+
+    /* =========================================================================
+       4. TRANSPORTE MULTIPLAYER (PEERJS + FALLBACK BROADCASTCHANNEL)
+       ========================================================================= */
+    function canUseWebSockets() {
+      try {
+        if (typeof window.WebSocket !== 'function') return false;
+        if (typeof window.Peer !== 'function') return false;
+        // Em alguns iframes sandbox sem rede, PeerJS pode falhar; tratamos via fallback dinâmico também
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    const Net = {
+      mode: 'peerjs', // 'peerjs' | 'local'
+      isHost: false,
+      roomCode: '',
+      myId: '',
+      peer: null,
+      conns: new Map(), // host: playerId -> DataConnection
+      hostConn: null,   // client -> host DataConnection
+      bc: null,         // BroadcastChannel fallback
+      onHostMsg: null,
+      onClientMsg: null,
+      onPeerOpen: null,
+
+      cleanup() {
+        if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
+        if (this.bc) { try { this.bc.close(); } catch (_) {} this.bc = null; }
+        this.conns.clear();
+        this.hostConn = null;
+      },
+
+      switchToLocal(roomCode, isHost, myId, readyCb) {
+        this.cleanup();
+        this.mode = 'local';
+        this.isHost = isHost;
+        this.roomCode = roomCode;
+        this.myId = myId;
+        document.getElementById('local-mode-banner').classList.remove('hidden');
+        const badge = document.getElementById('lobby-net-badge');
+        if (badge) {
+          badge.textContent = 'Modo Local (Abas/Bots)';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded bg-amber-900/80 text-amber-300 border border-amber-500/40 font-bold';
+        }
+        if (typeof BroadcastChannel !== 'undefined') {
+          this.bc = new BroadcastChannel('balatro_mp_v1_' + roomCode);
+          this.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || msg.from === this.myId) return;
+            if (this.isHost) {
+              if (this.onHostMsg) this.onHostMsg(msg.from, msg.payload);
+            } else {
+              if (!msg.to || msg.to === this.myId) {
+                if (this.onClientMsg) this.onClientMsg(msg.payload);
+              }
+            }
+          };
+        }
+        if (readyCb) readyCb();
+      },
+
+      startHost(roomCode, myId, onReady) {
+        this.cleanup();
+        this.isHost = true;
+        this.roomCode = roomCode;
+        this.myId = myId;
+
+        if (!canUseWebSockets()) {
+          this.switchToLocal(roomCode, true, myId, onReady);
+          return;
+        }
+
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            this.switchToLocal(roomCode, true, myId, onReady);
+          }
+        }, 3800);
+
+        try {
+          this.mode = 'peerjs';
+          const peerId = 'bltr-mp-' + roomCode.toLowerCase();
+          this.peer = new Peer(peerId, { debug: 0 });
+
+          this.peer.on('open', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
+            if (onReady) onReady();
+          });
+
+          this.peer.on('connection', (conn) => {
+            conn.on('data', (data) => {
+              if (data && data.playerId) {
+                this.conns.set(data.playerId, conn);
+              }
+              if (this.onHostMsg) this.onHostMsg(data.playerId || conn.peer, data);
+            });
+            conn.on('close', () => {
+              // Mantém jogador na sala para permitir reconexão
+            });
+          });
+
+          this.peer.on('error', () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(fallbackTimer);
+              this.switchToLocal(roomCode, true, myId, onReady);
+            }
+          });
+        } catch (_) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(fallbackTimer);
+            this.switchToLocal(roomCode, true, myId, onReady);
+          }
+        }
+      },
+
+      joinRoom(roomCode, myId, joinPayload, onConnected, onFail) {
+        this.cleanup();
+        this.isHost = false;
+        this.roomCode = roomCode;
+        this.myId = myId;
+
+        if (!canUseWebSockets()) {
+          this.switchToLocal(roomCode, false, myId, () => {
+            this.sendToHost(joinPayload);
+            if (onConnected) onConnected();
+          });
+          return;
+        }
+
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            this.switchToLocal(roomCode, false, myId, () => {
+              this.sendToHost(joinPayload);
+              if (onConnected) onConnected();
+            });
+          }
+        }, 4200);
+
+        try {
+          this.mode = 'peerjs';
+          this.peer = new Peer(undefined, { debug: 0 });
+          this.peer.on('open', () => {
+            const hostPeerId = 'bltr-mp-' + roomCode.toLowerCase();
+            const conn = this.peer.connect(hostPeerId, { reliable: true });
+            this.hostConn = conn;
+            conn.on('open', () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(fallbackTimer);
+              conn.send(joinPayload);
+              if (onConnected) onConnected();
+            });
+            conn.on('data', (data) => {
+              if (this.onClientMsg) this.onClientMsg(data);
+            });
+            conn.on('error', () => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(fallbackTimer);
+                if (onFail) onFail();
+              }
+            });
+          });
+          this.peer.on('error', () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(fallbackTimer);
+              this.switchToLocal(roomCode, false, myId, () => {
+                this.sendToHost(joinPayload);
+                if (onConnected) onConnected();
+              });
+            }
+          });
+        } catch (_) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(fallbackTimer);
+            this.switchToLocal(roomCode, false, myId, () => {
+              this.sendToHost(joinPayload);
+              if (onConnected) onConnected();
+            });
+          }
+        }
+      },
+
+      sendToHost(payload) {
+        const msg = { ...payload, playerId: this.myId };
+        if (this.isHost) {
+          if (this.onHostMsg) this.onHostMsg(this.myId, msg);
+          return;
+        }
+        if (this.mode === 'local') {
+          if (this.bc) this.bc.postMessage({ from: this.myId, payload: msg });
+        } else if (this.hostConn && this.hostConn.open) {
+          this.hostConn.send(msg);
+        }
+      },
+
+      sendToClient(playerId, payload) {
+        if (playerId === this.myId) {
+          if (this.onClientMsg) this.onClientMsg(payload);
+          return;
+        }
+        if (this.mode === 'local') {
+          if (this.bc) this.bc.postMessage({ from: this.myId, to: playerId, payload });
+        } else {
+          const conn = this.conns.get(playerId);
+          if (conn && conn.open) conn.send(payload);
+        }
+      }
+    };
+
+    /* =========================================================================
+       5. MOTOR HOST-AUTORITATIVO (FONTE ÚNICA DA VERDADE)
+       ========================================================================= */
+    const HostEngine = {
+      state: null,
+      pvpInterval: null,
+      botInterval: null,
+
+      createRoom(hostPlayer) {
+        const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randInt(0, 31)]).join('');
+        this.state = {
+          roomCode: code,
+          phase: 'lobby', // 'lobby' | 'blind' | 'shop' | 'gameover'
+          config: { startLives: 4, startMoney: 4, handsPerRound: 4, discardsPerRound: 3 },
+          ante: 1,
+          blindIndex: 0, // 0=Small, 1=Big, 2=PvP Boss
+          bossMod: null,
+          pvpTimer: 90,
+          winnerId: null,
+          players: [this.makePlayer(hostPlayer.id, hostPlayer.name, hostPlayer.avatar, true, false)]
+        };
+        return code;
+      },
+
+      makePlayer(id, name, avatar, isHost = false, isBot = false) {
+        const levels = {};
+        Object.keys(HAND_TYPES).forEach(k => levels[k] = 1);
+        return {
+          id, name, avatar, isHost, isBot,
+          lives: 4,
+          money: 4,
+          score: 0,
+          bestHand: 0,
+          anteReached: 1,
+          status: 'lobby', // 'lobby' | 'playing' | 'cleared' | 'failed' | 'shop' | 'ready' | 'eliminated'
+          deck: [],
+          drawPile: [],
+          hand: [],
+          jokers: [],
+          handLevels: levels,
+          handsLeft: 4,
+          discardsLeft: 3,
+          shop: null,
+          lastRewardText: '',
+          lastPlayAnim: null
+        };
+      },
+
+      addBot() {
+        if (!this.state || this.state.phase !== 'lobby' || this.state.players.length >= 6) return;
+        const botNames = ['Bot Coringa', 'Bot Ás', 'Bot Flush', 'Bot Quadra', 'Bot Royal'];
+        const idx = this.state.players.filter(p => p.isBot).length;
+        const bot = this.makePlayer('bot_' + uid(), botNames[idx % botNames.length], AVATARS[(idx + 5) % AVATARS.length], false, true);
+        this.state.players.push(bot);
+        this.broadcastState();
+      },
+
+      startMatch() {
+        if (!this.state || this.state.players.length < 1) return;
+        this.state.ante = 1;
+        this.state.blindIndex = 0;
+        this.state.winnerId = null;
+
+        for (const p of this.state.players) {
+          p.lives = this.state.config.startLives;
+          p.money = this.state.config.startMoney;
+          p.score = 0;
+          p.bestHand = 0;
+          p.anteReached = 1;
+          p.jokers = [];
+          p.deck = createStandardDeck();
+          Object.keys(HAND_TYPES).forEach(k => p.handLevels[k] = 1);
+          p.status = 'playing';
+        }
+        this.startBlind();
+      },
+
+      getBlindTarget() {
+        const base = ANTE_TARGETS[Math.min(this.state.ante - 1, ANTE_TARGETS.length - 1)];
+        if (this.state.blindIndex === 0) return base;
+        if (this.state.blindIndex === 1) return Math.round(base * 1.5);
+        // Boss PvP
+        const mult = (this.state.bossMod && this.state.bossMod.id === 'wall') ? 2.5 : 2;
+        return Math.round(base * mult);
+      },
+
+      startBlind() {
+        this.clearTimers();
+        this.state.phase = 'blind';
+        this.state.bossMod = this.state.blindIndex === 2 ? pick(BOSS_MODIFIERS) : null;
+        this.state.pvpTimer = 90;
+
+        for (const p of this.state.players) {
+          if (p.lives <= 0) {
+            p.status = 'eliminated';
+            continue;
+          }
+          p.anteReached = this.state.ante;
+          p.score = 0;
+          p.handsLeft = this.state.config.handsPerRound;
+          p.discardsLeft = this.state.config.discardsPerRound;
+          p.drawPile = shuffle([...p.deck]);
+          p.hand = p.drawPile.splice(0, 8);
+          p.status = 'playing';
+          p.lastPlayAnim = null;
+        }
+
+        if (this.state.blindIndex === 2) {
+          this.pvpInterval = setInterval(() => {
+            if (!this.state || this.state.phase !== 'blind') return;
+            this.state.pvpTimer = Math.max(0, this.state.pvpTimer - 1);
+            if (this.state.pvpTimer <= 0) {
+              for (const p of this.state.players) {
+                if (p.status === 'playing') p.status = 'cleared';
+              }
+              this.checkBlindCompletion();
+            } else {
+              this.broadcastState();
+            }
+          }, 1000);
+        }
+
+        this.startBotLoop();
+        this.broadcastState();
+      },
+
+      clearTimers() {
+        if (this.pvpInterval) { clearInterval(this.pvpInterval); this.pvpInterval = null; }
+        if (this.botInterval) { clearInterval(this.botInterval); this.botInterval = null; }
+      },
+
+      handleAction(playerId, msg) {
+        if (!this.state) return;
+        const type = msg.type;
+
+        if (type === 'join') {
+          let existing = this.state.players.find(p => p.id === playerId);
+          if (existing) {
+            existing.name = msg.name || existing.name;
+            existing.avatar = msg.avatar || existing.avatar;
+          } else if (this.state.phase === 'lobby' && this.state.players.length < 6) {
+            this.state.players.push(this.makePlayer(playerId, msg.name || 'Jogador', msg.avatar || '🃏', false, false));
+          }
+          this.broadcastState();
+          return;
+        }
+
+        if (type === 'reaction') {
+          const sender = this.state.players.find(p => p.id === playerId);
+          if (!sender) return;
+          for (const p of this.state.players) {
+            if (!p.isBot) {
+              Net.sendToClient(p.id, { type: 'reaction', name: sender.name, avatar: sender.avatar, emoji: msg.emoji });
+            }
+          }
+          return;
+        }
+
+        const player = this.state.players.find(p => p.id === playerId);
+        if (!player) return;
+
+        // Ações de Host no Lobby
+        if (player.isHost && this.state.phase === 'lobby') {
+          if (type === 'config') {
+            if (msg.startLives) this.state.config.startLives = msg.startLives;
+            if (msg.startMoney) this.state.config.startMoney = msg.startMoney;
+            this.broadcastState();
+            return;
+          }
+          if (type === 'add_bot') { this.addBot(); return; }
+          if (type === 'start_game') { this.startMatch(); return; }
+        }
+
+        if (player.isHost && this.state.phase === 'gameover' && type === 'play_again') {
+          this.startMatch();
+          return;
+        }
+
+        // Ações durante o Blind
+        if (this.state.phase === 'blind' && player.status === 'playing') {
+          if (type === 'play_hand') {
+            const ids = msg.cardIds || [];
+            if (ids.length < 1 || ids.length > 5 || player.handsLeft <= 0) return;
+            if (this.state.bossMod && this.state.bossMod.id === 'psychic' && ids.length !== 5) return;
+
+            const played = ids.map(id => player.hand.find(c => c.id === id)).filter(Boolean);
+            if (played.length !== ids.length) return;
+
+            const remaining = player.hand.filter(c => !ids.includes(c.id));
+            const res = scorePlayedHand(player, played, remaining, this.state.bossMod);
+
+            player.handsLeft--;
+            player.score += res.total;
+            if (res.total > player.bestHand) player.bestHand = res.total;
+
+            // Quebrar cartas de vidro no baralho permanente
+            if (res.brokenCardIds.length > 0) {
+              player.deck = player.deck.filter(c => !res.brokenCardIds.includes(c.id));
+            }
+
+            // Remover cartas jogadas da mão
+            player.hand = remaining;
+
+            // Modificador "O Gancho": descarta 1 carta aleatória da mão
+            if (this.state.bossMod && this.state.bossMod.id === 'hook' && player.hand.length > 0) {
+              const dropIdx = randInt(0, player.hand.length - 1);
+              player.hand.splice(dropIdx, 1);
+            }
+
+            // Comprar até 8 cartas
+            while (player.hand.length < 8 && player.drawPile.length > 0) {
+              player.hand.push(player.drawPile.shift());
+            }
+
+            player.lastPlayAnim = { id: uid(), playedCards: played, result: res };
+
+            // Verificar fim do Blind para o jogador
+            const target = this.getBlindTarget();
+            if (this.state.blindIndex < 2) {
+              if (player.score >= target) {
+                player.status = 'cleared';
+              } else if (player.handsLeft <= 0) {
+                player.status = 'failed';
+              }
+            } else {
+              // PvP Showdown: joga até acabar as mãos (para maximizar pontuação!)
+              if (player.handsLeft <= 0) {
+                player.status = 'cleared';
+              }
+            }
+
+            this.broadcastState();
+            this.checkBlindCompletion();
+            return;
+          }
+
+          if (type === 'discard') {
+            const ids = msg.cardIds || [];
+            if (ids.length < 1 || ids.length > 5 || player.discardsLeft <= 0) return;
+            player.discardsLeft--;
+            player.hand = player.hand.filter(c => !ids.includes(c.id));
+            while (player.hand.length < 8 && player.drawPile.length > 0) {
+              player.hand.push(player.drawPile.shift());
+            }
+            player.lastPlayAnim = null;
+            this.broadcastState();
+            return;
+          }
+        }
+
+        // Gerenciamento de Jokers (tanto na partida quanto na loja)
+        if (type === 'move_joker') {
+          const i = msg.index;
+          const dir = msg.dir; // -1 ou +1
+          const targetIdx = i + dir;
+          if (i >= 0 && i < player.jokers.length && targetIdx >= 0 && targetIdx < player.jokers.length) {
+            [player.jokers[i], player.jokers[targetIdx]] = [player.jokers[targetIdx], player.jokers[i]];
+            this.broadcastState();
+          }
+          return;
+        }
+        if (type === 'sell_joker') {
+          const i = msg.index;
+          if (i >= 0 && i < player.jokers.length) {
+            const jk = player.jokers.splice(i, 1)[0];
+            player.money += Math.max(1, Math.floor(jk.cost / 2));
+            this.broadcastState();
+          }
+          return;
+        }
+
+        // Ações na Loja
+        if (this.state.phase === 'shop' && player.status === 'shop') {
+          if (type === 'buy_joker') {
+            const item = player.shop && player.shop.jokers.find(j => j.shopId === msg.shopId && !j.sold);
+            if (!item || player.money < item.cost || player.jokers.length >= 5) return;
+            player.money -= item.cost;
+            item.sold = true;
+            player.jokers.push({ id: item.id, name: item.name, icon: item.icon, cost: item.cost, desc: item.desc, edition: item.edition });
+            this.broadcastState();
+            return;
+          }
+
+          if (type === 'buy_consumable') {
+            const item = player.shop && player.shop.consumables.find(c => c.shopId === msg.shopId && !c.sold);
+            if (!item || player.money < item.cost) return;
+            player.money -= item.cost;
+            item.sold = true;
+            this.applyConsumable(player, item);
+            this.broadcastState();
+            return;
+          }
+
+          if (type === 'reroll_shop') {
+            if (player.money < 5) return;
+            player.money -= 5;
+            player.shop = rollShopForPlayer(player);
+            this.broadcastState();
+            return;
+          }
+
+          if (type === 'shop_ready') {
+            player.status = 'ready';
+            this.broadcastState();
+            this.checkShopCompletion();
+            return;
+          }
+        }
+      },
+
+      applyConsumable(player, item) {
+        if (item.kind === 'planet') {
+          player.handLevels[item.hand] = (player.handLevels[item.hand] || 1) + 1;
+          return;
+        }
+        // Tarôs
+        if (item.id === 'empress') {
+          shuffle(player.deck).slice(0, 2).forEach(c => c.enh = 'mult');
+        } else if (item.id === 'hierophant') {
+          shuffle(player.deck).slice(0, 2).forEach(c => c.enh = 'bonus');
+        } else if (item.id === 'justice') {
+          const c = pick(player.deck);
+          if (c) c.enh = 'glass';
+        } else if (item.id === 'hermit') {
+          player.money += Math.min(20, player.money);
+        } else if (item.id === 'temperance') {
+          const val = player.jokers.reduce((acc, j) => acc + Math.max(1, Math.floor(j.cost / 2)), 0);
+          player.money += Math.min(30, val);
+        } else if (item.id === 'wheel') {
+          const baseJokers = player.jokers.filter(j => j.edition === 'base');
+          if (baseJokers.length > 0 && Math.random() < 0.25) {
+            pick(baseJokers).edition = pick(['foil', 'holo', 'poly']);
+          }
+        }
+      },
+
+      checkBlindCompletion() {
+        const alive = this.state.players.filter(p => p.status !== 'eliminated');
+        const stillPlaying = alive.some(p => p.status === 'playing');
+        if (stillPlaying) return;
+
+        this.clearTimers();
+
+        // Resolver vidas perdidas
+        if (this.state.blindIndex < 2) {
+          for (const p of alive) {
+            if (p.status === 'failed') p.lives = Math.max(0, p.lives - 1);
+          }
+        } else {
+          // PvP Boss Showdown: menor pontuação perde 1 vida (empate na última posição = ninguém perde)
+          if (alive.length > 1) {
+            const minScore = Math.min(...alive.map(p => p.score));
+            const losers = alive.filter(p => p.score === minScore);
+            if (losers.length === 1) {
+              losers[0].lives = Math.max(0, losers[0].lives - 1);
+            }
+          }
+        }
+
+        // Marcar eliminados
+        for (const p of this.state.players) {
+          if (p.lives <= 0) p.status = 'eliminated';
+        }
+
+        const survivors = this.state.players.filter(p => p.lives > 0);
+        const isMulti = this.state.players.length > 1;
+        if (survivors.length === 0 || (isMulti && survivors.length === 1) || (this.state.ante >= 8 && this.state.blindIndex === 2)) {
+          this.state.phase = 'gameover';
+          const sorted = [...this.state.players].sort((a, b) => b.lives - a.lives || b.anteReached - a.anteReached || b.bestHand - a.bestHand);
+          this.state.winnerId = sorted[0].id;
+          this.broadcastState();
+          return;
+        }
+
+        // Abrir fase da Loja
+        this.state.phase = 'shop';
+        const baseReward = this.state.blindIndex === 0 ? 3 : (this.state.blindIndex === 1 ? 4 : 5);
+        for (const p of survivors) {
+          const interest = Math.min(5, Math.floor(p.money / 5));
+          const handsBonus = p.handsLeft;
+          const goldenJokers = p.jokers.filter(j => j.id === 'golden').length * 4;
+          const goldCards = p.hand.filter(c => c.enh === 'gold').length * 3;
+          const totalReward = baseReward + interest + handsBonus + goldenJokers + goldCards;
+          p.money += totalReward;
+          p.lastRewardText = `+$${totalReward} (Blind $${baseReward} + Juros $${interest} + Mãos $${handsBonus}${goldenJokers + goldCards ? ` + Bônus $${goldenJokers + goldCards}` : ''})`;
+          p.shop = rollShopForPlayer(p);
+          p.status = 'shop';
+          p.lastPlayAnim = null;
+        }
+
+        this.startBotLoop();
+        this.broadcastState();
+      },
+
+      checkShopCompletion() {
+        const alive = this.state.players.filter(p => p.lives > 0);
+        if (alive.every(p => p.status === 'ready')) {
+          if (this.state.blindIndex < 2) {
+            this.state.blindIndex++;
+          } else {
+            this.state.blindIndex = 0;
+            this.state.ante++;
+          }
+          this.startBlind();
+        }
+      },
+
+      /* IA dos Bots */
+      startBotLoop() {
+        if (this.botInterval) clearInterval(this.botInterval);
+        this.botInterval = setInterval(() => {
+          if (!this.state) return;
+          const bots = this.state.players.filter(p => p.isBot && p.lives > 0);
+          for (const bot of bots) {
+            if (this.state.phase === 'blind' && bot.status === 'playing') {
+              const bestIds = this.pickBestBotMove(bot);
+              this.handleAction(bot.id, { type: 'play_hand', cardIds: bestIds });
+            } else if (this.state.phase === 'shop' && bot.status === 'shop') {
+              // Bot compra 1 joker ou planeta se puder e fica pronto
+              if (bot.jokers.length < 5 && bot.shop) {
+                const affordable = bot.shop.jokers.find(j => !j.sold && bot.money >= j.cost);
+                if (affordable) this.handleAction(bot.id, { type: 'buy_joker', shopId: affordable.shopId });
+              }
+              if (bot.shop) {
+                const cons = bot.shop.consumables.find(c => !c.sold && bot.money >= c.cost);
+                if (cons) this.handleAction(bot.id, { type: 'buy_consumable', shopId: cons.shopId });
+              }
+              this.handleAction(bot.id, { type: 'shop_ready' });
+            }
+          }
+        }, 1600);
+      },
+
+      pickBestBotMove(bot) {
+        const hand = bot.hand;
+        if (hand.length <= 5) return hand.map(c => c.id);
+        // Testa algumas combinações de 5 cartas (priorizando pares/naipes)
+        const byVal = {};
+        hand.forEach(c => (byVal[c.val] = byVal[c.val] || []).push(c));
+        const sortedGroups = Object.values(byVal).sort((a, b) => b.length - a.length || b[0].val - a[0].val);
+        const chosen = [];
+        for (const g of sortedGroups) {
+          for (const c of g) {
+            if (chosen.length < 5) chosen.push(c.id);
+          }
+        }
+        return chosen;
+      },
+
+      buildSnapshotFor(playerId) {
+        const me = this.state.players.find(p => p.id === playerId);
+        return {
+          type: 'state',
+          publicState: {
+            roomCode: this.state.roomCode,
+            phase: this.state.phase,
+            config: this.state.config,
+            ante: this.state.ante,
+            blindIndex: this.state.blindIndex,
+            blindTarget: this.getBlindTarget(),
+            bossMod: this.state.bossMod,
+            pvpTimer: this.state.pvpTimer,
+            winnerId: this.state.winnerId,
+            players: this.state.players.map(p => ({
+              id: p.id,
+              name: p.name,
+              avatar: p.avatar,
+              isHost: p.isHost,
+              isBot: p.isBot,
+              lives: p.lives,
+              money: p.money,
+              score: p.score,
+              bestHand: p.bestHand,
+              anteReached: p.anteReached,
+              status: p.status,
+              jokers: p.jokers.map(j => ({ name: j.name, icon: j.icon, edition: j.edition }))
+            }))
+          },
+          privateState: me ? {
+            id: me.id,
+            status: me.status,
+            lives: me.lives,
+            money: me.money,
+            score: me.score,
+            handsLeft: me.handsLeft,
+            discardsLeft: me.discardsLeft,
+            hand: me.hand,
+            deckCount: me.drawPile.length,
+            jokers: me.jokers,
+            handLevels: me.handLevels,
+            shop: me.shop,
+            lastRewardText: me.lastRewardText,
+            lastPlayAnim: me.lastPlayAnim
+          } : null
+        };
+      },
+
+      broadcastState() {
+        if (!this.state) return;
+        for (const p of this.state.players) {
+          if (!p.isBot) {
+            Net.sendToClient(p.id, this.buildSnapshotFor(p.id));
+          }
+        }
+      }
+    };
+
+    /* =========================================================================
+       6. ESTADO LOCAL DO CLIENTE E INTERFACE (UI/UX)
+       ========================================================================= */
+    const Client = {
+      myId: localStorage.getItem('bltr_pid') || ('p_' + uid()),
+      nickname: localStorage.getItem('bltr_name') || '',
+      avatarIdx: Number(localStorage.getItem('bltr_avatar_idx') || 0),
+      sortMode: 'rank', // 'rank' | 'suit'
+      selectedIds: new Set(),
+      pub: null,
+      priv: null,
+      lastAnimId: null,
+      isAnimating: false
+    };
+    localStorage.setItem('bltr_pid', Client.myId);
+
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg) {
+      const box = $('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function showScreen(name) {
+      ['screen-home', 'screen-lobby', 'screen-game', 'screen-gameover'].forEach(s => {
+        $(s).classList.toggle('hidden', s !== name);
+      });
+    }
+
+    function openModal(title, html) {
+      $('modal-title').textContent = title;
+      $('modal-body').innerHTML = html;
+      $('modal-backdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      $('modal-backdrop').classList.add('hidden');
+    }
+
+    function spawnFloatText(x, y, text, color = '#fff') {
+      const el = document.createElement('div');
+      el.className = 'float-text';
+      el.textContent = text;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.color = color;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 980);
+    }
+
+    function spawnReaction(name, avatar, emoji) {
+      const stage = $('reactions-stage');
+      const el = document.createElement('div');
+      el.className = 'reaction-bubble b-panel px-3 py-1 flex items-center gap-1.5 text-xs font-bold shadow-lg';
+      el.innerHTML = `<span>${avatar}</span><span class="text-amber-300">${name}:</span><span class="text-xl">${emoji}</span>`;
+      stage.appendChild(el);
+      setTimeout(() => el.remove(), 2250);
+    }
+
+    /* Renderização Principal */
+    function renderAll() {
+      if (!Client.pub) return;
+      const pub = Client.pub;
+      const priv = Client.priv;
+
+      // Fundo Boss
+      $('bg-layer').classList.toggle('boss-mode', pub.phase === 'blind' && pub.blindIndex === 2);
+
+      if (pub.phase === 'lobby') {
+        showScreen('screen-lobby');
+        renderLobby();
+      } else if (pub.phase === 'blind' || pub.phase === 'shop') {
+        showScreen('screen-game');
+        renderGameHeader();
+        renderJokers();
+        if (pub.phase === 'blind') {
+          $('play-area').classList.remove('hidden');
+          $('shop-area').classList.add('hidden');
+          renderBlindArea();
+        } else {
+          $('play-area').classList.add('hidden');
+          $('shop-area').classList.remove('hidden');
+          renderShopArea();
+        }
+      } else if (pub.phase === 'gameover') {
+        showScreen('screen-gameover');
+        renderGameOver();
+      }
+    }
+
+    function renderLobby() {
+      const pub = Client.pub;
+      $('lobby-room-code').textContent = pub.roomCode;
+      $('lobby-player-count').textContent = pub.players.length;
+
+      const list = $('lobby-players-list');
+      list.innerHTML = pub.players.map(p => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">${p.avatar}</span>
+            <div>
+              <div class="text-sm font-bold text-white">${p.name} ${p.id === Client.myId ? '<span class="text-amber-400 text-[10px]">(Você)</span>' : ''}</div>
+              <div class="text-[10px] text-slate-400">${p.isHost ? '👑 Host' : (p.isBot ? '🤖 Bot IA' : '📱 Jogador')}</div>
+            </div>
+          </div>
+          <span class="text-xs font-bold text-emerald-400">Pronto</span>
+        </div>
+      `).join('');
+
+      const amHost = pub.players.some(p => p.id === Client.myId && p.isHost);
+      $('lobby-host-controls').classList.toggle('hidden', !amHost);
+      $('lobby-client-wait').classList.toggle('hidden', amHost);
+
+      // Atualizar botões de config
+      document.querySelectorAll('.cfg-lives-btn').forEach(b => {
+        const active = Number(b.dataset.lives) === pub.config.startLives;
+        b.classList.toggle('btn-blue', active);
+        b.classList.toggle('btn-slate', !active);
+      });
+      document.querySelectorAll('.cfg-money-btn').forEach(b => {
+        const active = Number(b.dataset.money) === pub.config.startMoney;
+        b.classList.toggle('btn-blue', active);
+        b.classList.toggle('btn-slate', !active);
+      });
+    }
+
+    function renderGameHeader() {
+      const pub = Client.pub;
+      const priv = Client.priv;
+      if (!priv) return;
+
+      const blindNames = ['Small Blind', 'Big Blind', 'PvP Boss Showdown'];
+      const badgeColors = ['bg-sky-600', 'bg-amber-600', 'bg-rose-600'];
+      const badge = $('hud-blind-badge');
+      badge.textContent = `ANTE ${pub.ante}`;
+      badge.className = `px-2 py-0.5 rounded text-[10px] font-black uppercase leading-tight ${badgeColors[pub.blindIndex]}`;
+      $('hud-blind-name').textContent = pub.bossMod ? `${pub.bossMod.icon} ${pub.bossMod.name}` : blindNames[pub.blindIndex];
+      $('hud-boss-desc').textContent = pub.bossMod ? pub.bossMod.desc : (pub.phase === 'shop' ? 'Fase da Loja' : '');
+
+      const alive = pub.players.filter(p => p.lives > 0);
+      const rank = [...alive].sort((a, b) => b.score - a.score).findIndex(p => p.id === Client.myId) + 1;
+      $('hud-pvp-rank').textContent = `🏆 #${rank || '-'} de ${alive.length} vivos • Placar`;
+
+      $('hud-lives').textContent = priv.lives > 0 ? '❤️'.repeat(priv.lives) : '💀';
+      $('hud-money').textContent = `$${priv.money}`;
+    }
+
+    function renderJokers() {
+      const priv = Client.priv;
+      if (!priv) return;
+      $('hud-joker-count').textContent = priv.jokers.length;
+      const strip = $('joker-strip');
+      strip.innerHTML = '';
+
+      for (let i = 0; i < 5; i++) {
+        const jk = priv.jokers[i];
+        const slot = document.createElement('div');
+        if (jk) {
+          const edClass = jk.edition === 'foil' ? 'ed-foil' : (jk.edition === 'holo' ? 'ed-holo' : (jk.edition === 'poly' ? 'ed-poly' : ''));
+          slot.className = `joker-slot ${edClass}`;
+          slot.dataset.jokerIdx = i;
+          slot.innerHTML = `
+            <span class="text-xl leading-none">${jk.icon}</span>
+            <span class="text-[9px] font-bold text-center leading-tight text-slate-100 line-clamp-2">${jk.name}</span>
+          `;
+          slot.onclick = () => openJokerModal(jk, i);
+        } else {
+          slot.className = 'joker-slot opacity-30 border-dashed cursor-default';
+          slot.innerHTML = `<span class="text-xs text-slate-500 my-auto">+</span>`;
+        }
+        strip.appendChild(slot);
+      }
+    }
+
+    function openJokerModal(jk, idx) {
+      SoundFX.click();
+      const sellVal = Math.max(1, Math.floor(jk.cost / 2));
+      const edText = jk.edition === 'foil' ? '✨ Foil (+50 Chips)' : (jk.edition === 'holo' ? '🔥 Holográfico (+10 Mult)' : (jk.edition === 'poly' ? '🌈 Policromático (X1.5 Mult)' : 'Edição Padrão'));
+      openModal(`${jk.icon} ${jk.name}`, `
+        <div class="text-center py-2">
+          <div class="text-5xl mb-2">${jk.icon}</div>
+          <div class="text-sm font-black text-amber-300">${jk.desc}</div>
+          <div class="text-[11px] text-sky-300 font-bold mt-1">${edText}</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button id="m-jk-left" class="b-btn btn-slate text-xs" ${idx === 0 ? 'disabled' : ''}>⬅ Mover Esq.</button>
+          <button id="m-jk-right" class="b-btn btn-slate text-xs" ${idx === Client.priv.jokers.length - 1 ? 'disabled' : ''}>Mover Dir. ➡</button>
+        </div>
+        <button id="m-jk-sell" class="b-btn btn-red w-full text-xs mt-1">💰 Vender por $${sellVal}</button>
+      `);
+      $('m-jk-left').onclick = () => { Net.sendToHost({ type: 'move_joker', index: idx, dir: -1 }); closeModal(); };
+      $('m-jk-right').onclick = () => { Net.sendToHost({ type: 'move_joker', index: idx, dir: 1 }); closeModal(); };
+      $('m-jk-sell').onclick = () => { SoundFX.cash(); Net.sendToHost({ type: 'sell_joker', index: idx }); closeModal(); };
+    }
+
+    function renderBlindArea() {
+      const pub = Client.pub;
+      const priv = Client.priv;
+      if (!priv) return;
+
+      $('hud-score').textContent = priv.score.toLocaleString('pt-BR');
+      $('hud-target').textContent = pub.blindTarget.toLocaleString('pt-BR');
+      $('hud-hands').textContent = priv.handsLeft;
+      $('hud-discards').textContent = priv.discardsLeft;
+
+      const pct = Math.min(100, Math.round((priv.score / Math.max(1, pub.blindTarget)) * 100));
+      $('hud-progress-bar').style.width = pct + '%';
+
+      const timerBox = $('hud-timer-box');
+      if (pub.blindIndex === 2) {
+        timerBox.classList.remove('hidden');
+        $('hud-timer').textContent = pub.pvpTimer;
+      } else {
+        timerBox.classList.add('hidden');
+      }
+
+      // Se houve uma nova jogada, rodar animação sequencial ("Juice")
+      if (priv.lastPlayAnim && priv.lastPlayAnim.id !== Client.lastAnimId) {
+        Client.lastAnimId = priv.lastPlayAnim.id;
+        Client.selectedIds.clear();
+        runScoreAnimation(priv.lastPlayAnim);
+        return;
+      }
+
+      if (Client.isAnimating) return;
+
+      // Verificar se o jogador já terminou o Blind
+      const doneBanner = $('blind-done-banner');
+      const handCont = $('hand-container');
+      if (priv.status !== 'playing') {
+        doneBanner.classList.remove('hidden');
+        handCont.classList.add('hidden');
+        if (priv.status === 'cleared') {
+          $('blind-done-icon').textContent = '✅';
+          $('blind-done-title').textContent = pub.blindIndex === 2 ? 'Mãos Finalizadas!' : 'Blind Vencido!';
+          $('blind-done-title').className = 'text-base font-black text-emerald-400';
+          $('blind-done-sub').textContent = 'Aguardando os outros jogadores terminarem...';
+        } else if (priv.status === 'failed') {
+          $('blind-done-icon').textContent = '💔';
+          $('blind-done-title').textContent = 'Blind Não Atingido (-1 ❤️)';
+          $('blind-done-title').className = 'text-base font-black text-rose-400';
+          $('blind-done-sub').textContent = 'Aguardando os outros jogadores...';
+        } else {
+          $('blind-done-icon').textContent = '💀';
+          $('blind-done-title').textContent = 'Você foi Eliminado';
+          $('blind-done-title').className = 'text-base font-black text-slate-400';
+          $('blind-done-sub').textContent = 'Assistindo a partida...';
+        }
+        $('btn-play-hand').disabled = true;
+        $('btn-discard').disabled = true;
+        return;
+      }
+
+      doneBanner.classList.add('hidden');
+      handCont.classList.remove('hidden');
+      renderHandCards();
+      updateHandPreview();
+    }
+
+    function renderHandCards() {
+      const priv = Client.priv;
+      const pub = Client.pub;
+      const handCont = $('hand-container');
+      handCont.innerHTML = '';
+
+      // Limpar seleções de cartas que não estão mais na mão
+      const validIds = new Set(priv.hand.map(c => c.id));
+      for (const id of [...Client.selectedIds]) {
+        if (!validIds.has(id)) Client.selectedIds.delete(id);
+      }
+
+      const sorted = [...priv.hand].sort((a, b) => {
+        if (Client.sortMode === 'rank') return b.val - a.val || a.suit.localeCompare(b.suit);
+        return a.suit.localeCompare(b.suit) || b.val - a.val;
+      });
+
+      const overlap = sorted.length > 6 ? -16 : -8;
+
+      sorted.forEach((card, idx) => {
+        const suitObj = SUITS.find(s => s.id === card.suit);
+        const isSel = Client.selectedIds.has(card.id);
+        const isDebuffed = pub.bossMod && pub.bossMod.debuffSuit === card.suit;
+        const enhClass = card.enh ? `enh-${card.enh}` : '';
+
+        const el = document.createElement('div');
+        el.className = `playing-card ${enhClass} ${isSel ? 'selected' : ''} ${isDebuffed ? 'debuffed' : ''}`;
+        el.style.marginLeft = idx === 0 ? '0px' : `${overlap}px`;
+        el.style.zIndex = idx + 1;
+        el.dataset.cardId = card.id;
+
+        const enhBadge = card.enh === 'bonus' ? '+30' : (card.enh === 'mult' ? '+4m' : (card.enh === 'glass' ? 'X2' : (card.enh === 'gold' ? '$3' : '')));
+
+        el.innerHTML = `
+          <div class="flex items-center justify-between leading-none" style="color:${suitObj.color}">
+            <span class="font-black text-sm sm:text-base">${card.lbl}</span>
+            <span class="text-xs sm:text-sm">${suitObj.sym}</span>
+          </div>
+          <div class="text-center text-2xl sm:text-3xl leading-none my-auto" style="color:${suitObj.color}">
+            ${suitObj.sym}
+          </div>
+          <div class="flex items-center justify-between leading-none">
+            <span class="text-[9px] font-black text-slate-600">${enhBadge}</span>
+            <span class="font-black text-xs rotate-180" style="color:${suitObj.color}">${card.lbl}</span>
+          </div>
+        `;
+
+        el.onclick = () => {
+          if (Client.isAnimating) return;
+          if (Client.selectedIds.has(card.id)) {
+            Client.selectedIds.delete(card.id);
+            SoundFX.deselect();
+          } else {
+            if (Client.selectedIds.size >= 5) {
+              showToast('Máximo de 5 cartas por jogada!');
+              return;
+            }
+            Client.selectedIds.add(card.id);
+            SoundFX.select();
+          }
+          renderHandCards();
+          updateHandPreview();
+        };
+        handCont.appendChild(el);
+      });
+    }
+
+    function updateHandPreview() {
+      const priv = Client.priv;
+      const pub = Client.pub;
+      const selectedCards = priv.hand.filter(c => Client.selectedIds.has(c.id));
+      const count = selectedCards.length;
+
+      const mustFive = pub.bossMod && pub.bossMod.id === 'psychic';
+      $('btn-play-hand').disabled = count === 0 || priv.handsLeft <= 0 || (mustFive && count !== 5);
+      $('btn-discard').disabled = count === 0 || priv.discardsLeft <= 0;
+
+      if (count === 0) {
+        $('preview-hand-name').textContent = mustFive ? 'Selecione 5 cartas (Boss)' : 'Selecione cartas';
+        $('preview-hand-lvl').textContent = `Baralho: ${priv.deckCount} cartas`;
+        $('val-chips').textContent = '0';
+        $('val-mult').textContent = '0';
+        return;
+      }
+
+      const ev = evaluatePokerHand(selectedCards);
+      const st = getHandStats(ev.type, priv.handLevels);
+      $('preview-hand-name').textContent = st.name;
+      $('preview-hand-lvl').textContent = `Nv. ${st.level} • ${count} carta${count > 1 ? 's' : ''}`;
+      $('val-chips').textContent = st.chips;
+      $('val-mult').textContent = st.mult;
+    }
+
+    /* Animação Sequencial de Pontuação ("Juice" Balatro) */
+    async function runScoreAnimation(anim) {
+      Client.isAnimating = true;
+      $('btn-play-hand').disabled = true;
+      $('btn-discard').disabled = true;
+
+      const res = anim.result;
+      $('preview-hand-name').textContent = res.handName;
+      $('preview-hand-lvl').textContent = `Nv. ${res.level} • Pontuando...`;
+      $('val-chips').textContent = res.baseChips;
+      $('val-mult').textContent = res.baseMult;
+
+      // Renderiza as cartas jogadas no centro temporariamente
+      const handCont = $('hand-container');
+      handCont.innerHTML = '';
+      anim.playedCards.forEach((card, idx) => {
+        const suitObj = SUITS.find(s => s.id === card.suit);
+        const enhClass = card.enh ? `enh-${card.enh}` : '';
+        const el = document.createElement('div');
+        el.className = `playing-card ${enhClass}`;
+        el.style.marginLeft = idx === 0 ? '0px' : '4px';
+        el.dataset.animCardId = card.id;
+        el.innerHTML = `
+          <div class="flex items-center justify-between leading-none" style="color:${suitObj.color}">
+            <span class="font-black text-sm">${card.lbl}</span>
+            <span class="text-xs">${suitObj.sym}</span>
+          </div>
+          <div class="text-center text-2xl leading-none my-auto" style="color:${suitObj.color}">${suitObj.sym}</div>
+          <div class="text-right font-black text-xs rotate-180" style="color:${suitObj.color}">${card.lbl}</div>
+        `;
+        handCont.appendChild(el);
+      });
+
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      let pitchIdx = 0;
+
+      for (const step of res.steps) {
+        await sleep(230);
+        $('val-chips').textContent = step.chips;
+        $('val-mult').textContent = step.mult;
+
+        if (step.kind === 'card') {
+          const el = handCont.querySelector(`[data-anim-card-id="${step.cardId}"]`);
+          if (el) {
+            el.classList.add('scoring-pop');
+            const rect = el.getBoundingClientRect();
+            spawnFloatText(rect.left + rect.width / 2, rect.top, step.text, step.color);
+            setTimeout(() => el.classList.remove('scoring-pop'), 260);
+          }
+          if (step.isX) SoundFX.xmult(); else SoundFX.chip(pitchIdx++);
+        } else if (step.kind === 'joker') {
+          const el = document.querySelector(`[data-joker-idx="${step.jokerIdx}"]`);
+          if (el) {
+            el.classList.add('joker-pop');
+            const rect = el.getBoundingClientRect();
+            spawnFloatText(rect.left + rect.width / 2, rect.bottom + 4, step.text, step.color);
+            setTimeout(() => el.classList.remove('joker-pop'), 280);
+          }
+          if (step.isX) SoundFX.xmult(); else SoundFX.mult(pitchIdx++);
+        }
+      }
+
+      await sleep(280);
+      // Multiplicação final
+      const multBox = $('box-mult').getBoundingClientRect();
+      spawnFloatText(multBox.left, multBox.top - 10, `+${res.total.toLocaleString('pt-BR')}!`, '#facc15');
+      if (res.total >= 500) {
+        $('app-root').classList.add('shake-hit');
+        setTimeout(() => $('app-root').classList.remove('shake-hit'), 380);
+        SoundFX.win();
+      } else {
+        SoundFX.chip(6);
+      }
+
+      await sleep(520);
+      Client.isAnimating = false;
+      renderAll();
+    }
+
+    function renderShopArea() {
+      const pub = Client.pub;
+      const priv = Client.priv;
+      if (!priv || !priv.shop) return;
+
+      $('shop-reward-summary').textContent = priv.lastRewardText || 'Compre Jokers e aprimore suas mãos!';
+      $('btn-shop-reroll').disabled = priv.money < 5 || priv.status === 'ready';
+
+      const jGrid = $('shop-jokers-grid');
+      jGrid.innerHTML = priv.shop.jokers.map(j => {
+        const edLabel = j.edition !== 'base' ? ` • ${j.edition.toUpperCase()}` : '';
+        const edClass = j.edition === 'foil' ? 'ed-foil' : (j.edition === 'holo' ? 'ed-holo' : (j.edition === 'poly' ? 'ed-poly' : ''));
+        const canBuy = !j.sold && priv.money >= j.cost && priv.jokers.length < 5 && priv.status !== 'ready';
+        return `
+          <button data-buy-joker="${j.shopId}" class="b-panel ${edClass} p-2 text-left flex flex-col justify-between gap-1 ${j.sold ? 'opacity-30' : 'active:scale-95 transition'}" ${canBuy ? '' : 'disabled'}>
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">${j.icon}</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black">${j.sold ? 'VENDIDO' : '$' + j.cost}</span>
+            </div>
+            <div class="text-xs font-black text-white leading-tight">${j.name}<span class="text-[9px] text-sky-300">${edLabel}</span></div>
+            <div class="text-[10px] text-slate-300 leading-tight">${j.desc}</div>
+          </button>
+        `;
+      }).join('');
+
+      jGrid.querySelectorAll('[data-buy-joker]').forEach(btn => {
+        btn.onclick = () => {
+          SoundFX.cash();
+          Net.sendToHost({ type: 'buy_joker', shopId: btn.dataset.buyJoker });
+        };
+      });
+
+      const cGrid = $('shop-consumables-grid');
+      cGrid.innerHTML = priv.shop.consumables.map(c => {
+        const canBuy = !c.sold && priv.money >= c.cost && priv.status !== 'ready';
+        return `
+          <button data-buy-cons="${c.shopId}" class="b-panel p-2 text-left flex flex-col justify-between gap-1 ${c.sold ? 'opacity-30' : 'active:scale-95 transition'}" ${canBuy ? '' : 'disabled'}>
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">${c.icon}</span>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500 text-white text-[10px] font-black">${c.sold ? 'USADO' : '$' + c.cost}</span>
+            </div>
+            <div class="text-xs font-black text-amber-200 leading-tight">${c.name}</div>
+            <div class="text-[10px] text-slate-300 leading-tight">${c.desc}</div>
+          </button>
+        `;
+      }).join('');
+
+      cGrid.querySelectorAll('[data-buy-cons]').forEach(btn => {
+        btn.onclick = () => {
+          SoundFX.cash();
+          Net.sendToHost({ type: 'buy_consumable', shopId: btn.dataset.buyCons });
+        };
+      });
+
+      const alive = pub.players.filter(p => p.lives > 0);
+      const readyCount = alive.filter(p => p.status === 'ready').length;
+      $('shop-ready-count').textContent = `${readyCount}/${alive.length}`;
+      const readyBtn = $('btn-shop-ready');
+      readyBtn.disabled = priv.status === 'ready';
+      readyBtn.classList.toggle('btn-green', priv.status === 'ready');
+      readyBtn.classList.toggle('btn-gold', priv.status !== 'ready');
+    }
+
+    function renderGameOver() {
+      SoundFX.fanfare();
+      const pub = Client.pub;
+      const winner = pub.players.find(p => p.id === pub.winnerId);
+      $('gameover-winner-text').textContent = winner ? `${winner.avatar} ${winner.name} venceu a partida!` : 'Partida encerrada!';
+
+      const sorted = [...pub.players].sort((a, b) => b.lives - a.lives || b.anteReached - a.anteReached || b.bestHand - a.bestHand);
+      $('gameover-standings').innerHTML = sorted.map((p, i) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-lg ${i === 0 ? 'bg-amber-500/20 border border-amber-400' : 'bg-slate-900/80 border border-slate-700'}">
+          <div class="flex items-center gap-2">
+            <span class="font-black text-amber-400 w-5">#${i + 1}</span>
+            <span class="text-2xl">${p.avatar}</span>
+            <div>
+              <div class="text-sm font-bold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-400">Ante ${p.anteReached} • Melhor Mão: ${p.bestHand.toLocaleString('pt-BR')}</div>
+            </div>
+          </div>
+          <div class="text-xs font-bold">${p.lives > 0 ? '❤️'.repeat(p.lives) : '💀'}</div>
+        </div>
+      `).join('');
+
+      const amHost = pub.players.some(p => p.id === Client.myId && p.isHost);
+      $('btn-play-again').classList.toggle('hidden', !amHost);
+    }
+
+    /* =========================================================================
+       7. EVENTOS DE INTERFACE E CONEXÃO
+       ========================================================================= */
+    function saveProfile() {
+      Client.nickname = $('input-nickname').value.trim() || 'Jogador';
+      localStorage.setItem('bltr_name', Client.nickname);
+      localStorage.setItem('bltr_avatar_idx', String(Client.avatarIdx));
+    }
+
+    function bindEvents() {
+      // Inicializar campos salvos
+      $('input-nickname').value = Client.nickname;
+      $('btn-avatar-cycle').textContent = AVATARS[Client.avatarIdx % AVATARS.length];
+
+      $('btn-avatar-cycle').onclick = () => {
+        SoundFX.click();
+        Client.avatarIdx = (Client.avatarIdx + 1) % AVATARS.length;
+        $('btn-avatar-cycle').textContent = AVATARS[Client.avatarIdx];
+        saveProfile();
+      };
+
+      const toggleMute = () => {
+        SoundFX.muted = !SoundFX.muted;
+        $('btn-home-mute').textContent = SoundFX.muted ? '🔇 Som: OFF' : '🔊 Som: ON';
+        $('btn-game-mute').textContent = SoundFX.muted ? '🔇' : '🔊';
+      };
+      $('btn-home-mute').onclick = toggleMute;
+      $('btn-game-mute').onclick = toggleMute;
+
+      $('btn-home-rules').onclick = () => {
+        SoundFX.click();
+        openModal('📖 Como Jogar Balatro Multiplayer', `
+          <p><strong>Objetivo:</strong> Sobreviva aos Blinds atingindo a meta de pontos (<strong>Chips × Mult</strong>) e derrote os rivais no <strong>PvP Boss Showdown</strong>!</p>
+          <p><strong>Fases de cada Ante:</strong><br>
+          1️⃣ <b>Small Blind</b> & <b>Big Blind</b>: Atinja a meta antes de acabar suas 4 mãos, ou perca 1 ❤️.<br>
+          2️⃣ <b>PvP Boss Showdown</b>: Todos jogam sob um modificador de Boss. Quem fizer a <b>menor pontuação</b> perde 1 ❤️!</p>
+          <p><strong>Loja:</strong> Entre os Blinds, use seu dinheiro ($) para comprar <b>Jokers</b> (efeitos passivos e multiplicadores), <b>Planetas</b> (sobem o nível das mãos de pôquer) e <b>Tarôs</b> (aprimoram cartas do baralho).</p>
+        `);
+      };
+
+      // Criar Sala
+      $('btn-create-room').onclick = () => {
+        SoundFX.click();
+        saveProfile();
+        const code = HostEngine.createRoom({ id: Client.myId, name: Client.nickname, avatar: AVATARS[Client.avatarIdx] });
+        localStorage.setItem('bltr_room', code);
+        localStorage.setItem('bltr_ishost', '1');
+        Net.startHost(code, Client.myId, () => {
+          HostEngine.broadcastState();
+          showToast(`Sala ${code} criada!`);
+        });
+      };
+
+      // Jogar Solo vs Bots
+      $('btn-solo-bots').onclick = () => {
+        SoundFX.click();
+        saveProfile();
+        const code = HostEngine.createRoom({ id: Client.myId, name: Client.nickname, avatar: AVATARS[Client.avatarIdx] });
+        Net.switchToLocal(code, true, Client.myId, () => {
+          HostEngine.addBot();
+          HostEngine.addBot();
+          HostEngine.addBot();
+          HostEngine.startMatch();
+        });
+      };
+
+      // Entrar na Sala
+      $('btn-join-room').onclick = () => {
+        SoundFX.click();
+        saveProfile();
+        const code = $('input-room-code').value.trim().toUpperCase();
+        if (code.length !== 4) {
+          showToast('Digite o código de 4 caracteres da sala!');
+          return;
+        }
+        localStorage.setItem('bltr_room', code);
+        localStorage.setItem('bltr_ishost', '0');
+        showToast(`Conectando à sala ${code}...`);
+        Net.joinRoom(
+          code,
+          Client.myId,
+          { type: 'join', name: Client.nickname, avatar: AVATARS[Client.avatarIdx] },
+          () => showToast(`Conectado à sala ${code}!`),
+          () => showToast('Não foi possível conectar. Verifique o código.')
+        );
+      };
+
+      // Lobby controls
+      $('btn-lobby-leave').onclick = () => {
+        SoundFX.click();
+        Net.cleanup();
+        HostEngine.clearTimers();
+        Client.pub = null;
+        showScreen('screen-home');
+      };
+
+      $('btn-copy-invite').onclick = () => {
+        SoundFX.click();
+        const url = `${location.origin}${location.pathname}?room=${Client.pub.roomCode}`;
+        const tmp = document.createElement('input');
+        tmp.value = url;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        showToast('Link de convite copiado!');
+      };
+
+      document.querySelectorAll('.cfg-lives-btn').forEach(b => {
+        b.onclick = () => { SoundFX.click(); Net.sendToHost({ type: 'config', startLives: Number(b.dataset.lives) }); };
+      });
+      document.querySelectorAll('.cfg-money-btn').forEach(b => {
+        b.onclick = () => { SoundFX.click(); Net.sendToHost({ type: 'config', startMoney: Number(b.dataset.money) }); };
+      });
+      $('btn-add-bot').onclick = () => { SoundFX.click(); Net.sendToHost({ type: 'add_bot' }); };
+      $('btn-start-game').onclick = () => { SoundFX.win(); Net.sendToHost({ type: 'start_game' }); };
+
+      // Partida controls
+      $('btn-play-hand').onclick = () => {
+        if (Client.selectedIds.size === 0) return;
+        SoundFX.click();
+        Net.sendToHost({ type: 'play_hand', cardIds: [...Client.selectedIds] });
+      };
+
+      $('btn-discard').onclick = () => {
+        if (Client.selectedIds.size === 0) return;
+        SoundFX.discard();
+        const ids = [...Client.selectedIds];
+        Client.selectedIds.clear();
+        Net.sendToHost({ type: 'discard', cardIds: ids });
+      };
+
+      $('btn-sort-hand').onclick = () => {
+        SoundFX.click();
+        Client.sortMode = Client.sortMode === 'rank' ? 'suit' : 'rank';
+        $('btn-sort-hand').textContent = Client.sortMode === 'rank' ? '⇅ Valor' : '⇅ Naipe';
+        renderHandCards();
+      };
+
+      // Loja controls
+      $('btn-shop-reroll').onclick = () => { SoundFX.cash(); Net.sendToHost({ type: 'reroll_shop' }); };
+      $('btn-shop-ready').onclick = () => { SoundFX.click(); Net.sendToHost({ type: 'shop_ready' }); };
+
+      // Placar PvP Modal
+      $('btn-open-standings').onclick = () => {
+        SoundFX.click();
+        if (!Client.pub) return;
+        const sorted = [...Client.pub.players].sort((a, b) => b.lives - a.lives || b.score - a.score);
+        const statusMap = { playing: '🎮 Jogando', cleared: '✅ Concluiu', failed: '💔 Falhou', shop: '🛒 Na Loja', ready: '👍 Pronto', eliminated: '💀 Eliminado' };
+        openModal('🏆 Placar Ao Vivo', sorted.map((p, i) => `
+          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/90 border border-slate-700">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-black text-amber-400">#${i + 1}</span>
+              <span class="text-xl">${p.avatar}</span>
+              <div class="truncate">
+                <div class="font-bold text-white truncate">${p.name}</div>
+                <div class="text-[10px] text-slate-400">${statusMap[p.status] || p.status} • $${p.money} • ${p.jokers.map(j => j.icon).join('') || 'Sem Jokers'}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-black text-sky-300">${p.score.toLocaleString('pt-BR')}</div>
+              <div class="text-[10px]">${p.lives > 0 ? '❤️'.repeat(p.lives) : '💀'}</div>
+            </div>
+          </div>
+        `).join(''));
+      };
+
+      // Tabela de Mãos Modal
+      $('btn-hands-info').onclick = () => {
+        SoundFX.click();
+        const lvls = (Client.priv && Client.priv.handLevels) || {};
+        openModal('🃏 Níveis das Mãos de Pôquer', Object.keys(HAND_TYPES).map(k => {
+          const st = getHandStats(k, lvls);
+          return `
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded bg-slate-900/80 border border-slate-700">
+              <div>
+                <span class="font-bold text-white">${st.name}</span>
+                <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">Nv.${st.level}</span>
+              </div>
+              <div class="font-black">
+                <span class="text-sky-400">${st.chips}</span> × <span class="text-rose-400">${st.mult}</span>
+              </div>
+            </div>
+          `;
+        }).join(''));
+      };
+
+      // Reações rápidas
+      $('btn-reactions-toggle').onclick = () => {
+        SoundFX.click();
+        $('reactions-bar').classList.toggle('hidden');
+      };
+      document.querySelectorAll('.react-btn').forEach(btn => {
+        btn.onclick = () => {
+          SoundFX.click();
+          $('reactions-bar').classList.add('hidden');
+          Net.sendToHost({ type: 'reaction', emoji: btn.dataset.emoji });
+        };
+      });
+
+      // Fim de jogo
+      $('btn-play-again').onclick = () => { SoundFX.win(); Net.sendToHost({ type: 'play_again' }); };
+      $('btn-gameover-home').onclick = () => {
+        SoundFX.click();
+        Net.cleanup();
+        HostEngine.clearTimers();
+        showScreen('screen-home');
+      };
+
+      $('btn-modal-close').onclick = closeModal;
+      $('modal-backdrop').onclick = (e) => { if (e.target === $('modal-backdrop')) closeModal(); };
+    }
+
+    /* Callbacks de Rede */
+    Net.onHostMsg = (playerId, msg) => HostEngine.handleAction(playerId, msg);
+    Net.onClientMsg = (msg) => {
+      if (msg.type === 'state') {
+        Client.pub = msg.publicState;
+        Client.priv = msg.privateState;
+        renderAll();
+      } else if (msg.type === 'reaction') {
+        spawnReaction(msg.name, msg.avatar, msg.emoji);
+      }
+    };
+
+    /* Inicialização */
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      const params = new URLSearchParams(location.search);
+      const roomParam = params.get('room');
+      if (roomParam && roomParam.length === 4) {
+        $('input-room-code').value = roomParam.toUpperCase();
+        $('btn-join-room').focus();
+        showToast(`Sala ${roomParam.toUpperCase()} detectada! Digite seu apelido e clique em Entrar.`);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
