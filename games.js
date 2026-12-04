@@ -241,6 +241,32 @@ window.GAMES_CATALOG = [
       'Construção de distritos nobres, religiosos, comerciais e militares',
       'Mesa para 2 a 7 jogadores online P2P ou com Bots (IA)'
     ]
+  },
+  {
+    slug: 'truco',
+    title: 'Truco Raiz',
+    subtitle: 'Baralho & Duplas (1v1 / 2v2)',
+    category: 'Cartas & Blefe',
+    playersLabel: '2 ou 4 jogadores',
+    minPlayers: 2,
+    maxPlayers: 4,
+    durationLabel: '10–20 min',
+    durationMinutes: 15,
+    isDuel: true,
+    hasBots: true,
+    modes: ['Online P2P', 'Bots (IA)'],
+    accent: '#ef4444',
+    accentSoft: 'rgba(239, 68, 68, 0.24)',
+    bgTint: '#0d1f16',
+    featuredOrder: 10,
+    path: './jogos/truco/index.html',
+    description:
+      'Jogue Truco 1v1 ou em duplas 2v2: grite truco, controle a manilha e vença no blefe contra amigos ou Bots.',
+    highlights: [
+      'Modos 1v1 e em duplas 2v2 direto no navegador ou celular',
+      'Partidas rápidas de baralho com manilha, seis, nove e doze',
+      'Salas privadas Online P2P ou partidas instantâneas contra Bots'
+    ]
   }
 ];
 
@@ -471,6 +497,44 @@ const GAME_ART_MAP = {
       <circle cx="72" cy="112" r="14" fill="#f4d68c" fill-opacity="0.2" stroke="#f4d68c" stroke-width="1.8"/>
       <circle cx="72" cy="112" r="6" fill="#f4d68c"/>
       <rect x="308" y="68" width="38" height="54" rx="5" transform="rotate(10 308 68)" fill="#182742" stroke="#60a5fa" stroke-opacity="0.7" stroke-width="1.5"/>
+    </svg>`,
+
+  'truco': () => `
+    <svg viewBox="0 0 400 180" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="tr-bg" x1="0" y1="0" x2="400" y2="180" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#112b1e"/>
+          <stop offset="1" stop-color="#08150f"/>
+        </linearGradient>
+        <radialGradient id="tr-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(200 90) rotate(90) scale(78 135)">
+          <stop stop-color="#ef4444" stop-opacity="0.22"/>
+          <stop offset="1" stop-color="#0d1f16" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="400" height="180" fill="url(#tr-bg)"/>
+      <rect width="400" height="180" fill="url(#tr-glow)"/>
+      <ellipse cx="200" cy="108" rx="134" ry="44" fill="#133826" stroke="#f4d68c" stroke-opacity="0.24" stroke-width="1.5"/>
+      <g transform="translate(114 40) rotate(-14)">
+        <rect width="58" height="84" rx="8" fill="#faf6ee" stroke="#d8ccb8" stroke-width="1.5"/>
+        <path d="M29 26C21 35 19 42 24 47C27 50 31 50 34 47C39 42 37 35 29 26Z" fill="#ef4444"/>
+        <path d="M29 48L25 57H33L29 48Z" fill="#ef4444"/>
+      </g>
+      <g transform="translate(171 26)">
+        <rect width="60" height="88" rx="8" fill="#faf6ee" stroke="#f4d68c" stroke-width="2"/>
+        <path d="M30 28C22 36 20 43 24 47C27 50 30 49 30 49C30 49 33 50 36 47C40 43 38 36 30 28Z" fill="#111827"/>
+        <circle cx="24" cy="44" r="5" fill="#111827"/>
+        <circle cx="36" cy="44" r="5" fill="#111827"/>
+        <circle cx="30" cy="34" r="5" fill="#111827"/>
+        <path d="M30 47L26 58H34L30 47Z" fill="#111827"/>
+      </g>
+      <g transform="translate(228 40) rotate(14)">
+        <rect width="58" height="84" rx="8" fill="#faf6ee" stroke="#d8ccb8" stroke-width="1.5"/>
+        <polygon points="29,28 40,44 29,60 18,44" fill="#ef4444"/>
+      </g>
+      <circle cx="88" cy="126" r="15" fill="#ef4444" fill-opacity="0.24" stroke="#f4d68c" stroke-width="1.8"/>
+      <text x="88" y="130" text-anchor="middle" fill="#f4d68c" font-family="sans-serif" font-size="11" font-weight="700">3</text>
+      <circle cx="312" cy="126" r="15" fill="#f4d68c" fill-opacity="0.2" stroke="#f4d68c" stroke-width="1.8"/>
+      <text x="312" y="130" text-anchor="middle" fill="#f4d68c" font-family="sans-serif" font-size="10" font-weight="700">12</text>
     </svg>`
 };
 
