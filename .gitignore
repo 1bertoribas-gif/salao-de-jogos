@@ -1,0 +1,5 @@
+.vercel
+.netlify
+dist/
+node_modules/
+*.zip
